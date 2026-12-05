@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 02:30 JST / jcode U適用ずみ目視OK
+最終更新: 2026-12-06 03:10 JST / jcode AE-AH適用ずみ目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: U適用ずみ。2周目以降の敵指令集積で警告1行、--test-forms 9件OK、shot4枚回帰OK(T敗因も維持)。`g1_side.cpp` 直列適用ずみ
-- 次: V貢献1行へ。`g1_side.cpp` はjcode占有継続
+- jcode: V+AE/AF/AG/AH適用ずみ。貢献1行/被弾緩和/持越し修正/GameState型/因果1行、--test-forms 9件OK、shot4枚でAH因果＋V貢献を確認。`g1_side.cpp` 直列適用ずみ
+- 次: E未使用アセット方針→Xロゴ再検証→K/L文書へ。`g1_side.cpp` はjcode占有継続
 - Claude Code: TASK_QUEUE作成ずみ。`g1_side.cpp` は触らない
 
 ## 現状
@@ -159,3 +159,9 @@
 - g1_showdown: 「勝利！敵布陣を打ち破った」＋「要因:布陣勝ち」1行を確認。数字（101+15型）なし。散開vs散開でも要因が読める方向に前進。敗北時の「敗因:○○」は次回敗北shotで確認へ。
 - g1_title/draft/action: H1行＋ヒント1行＋必殺帯＋敵群維持。Tの影響なし・崩れなし。
 - 総合: AIのDoD（showdownで要因1語が読める）を達成。次はAE実装待ち（jcode単件・AF以降は着手しない）。DORA: deploy=shots 4枚 01:30 / leadtime=T適用→目視 / fail=なし（AEへ） / restore=なし。
+- 2026-12-06 03:10 JST / AE shot目視（Claude目視・AE適用後ビルド・`shots/` 01:17-01:18 JST）
+- g1_title: H1行維持。OK。
+- g1_draft: ヒント1行＋陣形名維持。9枚重複なし。OK。
+- g1_action: 必殺帯＋敵群＋黄色弾列＋P丸を確認。敵弾の赤丸が敵周辺に見える（kind0発射の効果）。OK。
+- g1_showdown: 「敗北…損傷したが帰還する」＋「敗因:対子差」1行を確認。Tの敗北側表示が出た。数字なし。AEのDoD（shot側）は達成方向、実機被弾は別途確認へ。
+- 総合: AE適用のshot回帰は崩れなし。AEのshot分DoD達成。次はAFへ（AEコミット後に直列）。DORA: deploy=shots 4枚 01:17-01:18 / leadtime=AE編集→目視 / fail=なし（AFへ） / restore=なし。

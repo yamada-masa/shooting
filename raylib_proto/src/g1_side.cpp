@@ -22,8 +22,10 @@ struct Particle { float x, y, vx, vy, life, maxLife; Color c; float size = 4; };
 struct Star { float x, y, s; int layer; };
 struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
+// AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
 enum State { ST_TITLE, ST_FLY, ST_DRAFT, ST_ACTION, ST_SHOWDOWN, ST_ENDING, ST_GAMEOVER };
+struct GameState { int hp = 100; int score = 0; int draftIdx = 0; std::vector<int> wall; std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles; };
 
 // ---- 隠し論理: 34種 (表記はチップのみ) ----
 static int TileColor(int id) {
@@ -513,6 +515,8 @@ int main(int argc, char **argv) {
     State st = ST_TITLE;
     float stateT = 0, timeAcc = 0, scroll = 0;
     float px = 240, py = 360, shootT = 0, spawnT = 0, capT = 3;
+    // AF: 持越し保存のみ。新規挙動なし。ACTIONレール上書きのワープを次FLYで戻す
+    float retPx = 240, retPy = 360;
     float flash = 0, shake = 0, titleT = 0;
     int frame = 0;
     int hp = 100, score = 0;
@@ -619,6 +623,8 @@ int main(int argc, char **argv) {
     };
 
     auto setupDraft = [&]() {
+        // AF(1): DRAFT突入前に位置保存。次FLYで復元してワープ感を消す
+        retPx = px; retPy = py;
         // 共有山136枚から引く。9枚内は重複禁止
         for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; offerOwner[i] = 0; }
         pickCount = 0; cursor = 4; draftT = 0; confirmT = 0; confirmed = false; confirmCool = 0; fullT = 0;
@@ -854,6 +860,8 @@ int main(int argc, char **argv) {
                     if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
+                        bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
                         {
                             float ay = (float)(300 + rng() % 120);
@@ -863,7 +871,8 @@ int main(int argc, char **argv) {
                             enemies.push_back({(float)W - 80, ay - 110, -40, 30, 30, 0});
                             enemies.push_back({(float)W - 80, ay + 110, -40, 30, 30, 0});
                         }
-                        spawnT = 0.9f;
+                        // AF(3): spawnT初期化で1周目/2周目の出現差を閉じる。loop側0.9fは維持
+                        spawnT = 0.6f;
                     }
                 }
             }
@@ -912,7 +921,11 @@ int main(int argc, char **argv) {
                 enemies.clear();
                 draftIdx++;
                 if (draftIdx >= kDrafts) setupShowdown();
-                else { st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 14.0f; }
+                else {
+                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
+                    // AF(1復元): ACTIONレール持越しを戻してワープ感を消す
+                    px = retPx; py = retPy;
+                }
             }
         } else if (st == ST_SHOWDOWN) {
             showT += rawDt;
@@ -947,6 +960,7 @@ int main(int argc, char **argv) {
                 if (e.kind == 2) e.y = 330 + sinf(e.t * 2.4f) * 180;
                 if (e.kind == 0) e.y += sinf(e.t * 3.0f) * 30 * dt;
                 if (e.x < -70) e.dead = true;
+                // AE: 敵弾存在保証。kind0/1、FLY/ACTION。式は既存流用、新規絵なし
                 if ((e.kind == 0 || e.kind == 1) && frame % 70 == 0 && (int)bullets.size() < 280 && (st == ST_FLY || st == ST_ACTION)) {
                     float dx = px - e.x, dy = py - e.y;
                     float d = sqrtf(dx * dx + dy * dy) + 1;
@@ -985,6 +999,7 @@ int main(int argc, char **argv) {
                 }
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
+            // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SHOWDOWNは安全
             if (!shotMode && (st == ST_FLY || st == ST_ACTION)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
@@ -1112,6 +1127,8 @@ int main(int argc, char **argv) {
             if (flash > 0) DrawRectangle(0, 0, W, H, Fade(WHITE, flash * 0.5f));
             DrawRectangle(0, 120, W, 70, {0, 0, 0, 150});
             jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(draftIdx + 1, 6)), W / 2, 132, 40, GOLD);
+            // AH: 因果1行を既存帯に乗せる。紅/蒼/碧/指令のDRAFT→次STG効果。数字なし、新規絵なし
+            if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 166, 18, WHITE);
         }
         for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
 
