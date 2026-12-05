@@ -105,6 +105,30 @@ static std::string TilesLine(const std::vector<int> &v) {
     return s;
 }
 
+// 履歴と役ヒント用: 今の手持ちに候補2枚を足したら何になるか
+static std::string HintFor(const std::vector<int> &mine, const std::vector<int> &cand) {
+    std::vector<int> t = mine;
+    t.insert(t.end(), cand.begin(), cand.end());
+    FormResult r = EvalForm(t);
+    char b[160];
+    snprintf(b, sizeof(b), "%s 力%d 同色%d 対%d 連%d", r.name.c_str(), r.score, r.maxColor, r.pairs, r.runs);
+    return std::string(b);
+}
+static std::string BestHint(const std::vector<int> &mine, const int offer[9]) {
+    // 9枚から2枚の全組み合わせで最良を1行表示 (36通りなので軽い)
+    int bi = -1, bj = -1, bs = -1;
+    std::string bn;
+    for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
+        std::vector<int> t = mine; t.push_back(offer[i]); t.push_back(offer[j]);
+        FormResult r = EvalForm(t);
+        if (r.score > bs) { bs = r.score; bi = i; bj = j; bn = r.name; }
+    }
+    if (bi < 0) return "候補なし";
+    char b[192];
+    snprintf(b, sizeof(b), "狙い目 %d+%d %s 力%d", bi + 1, bj + 1, bn.c_str(), bs);
+    return std::string(b);
+}
+
 static void SaveShot(const char *name) {
     Image img = LoadImageFromScreen();
     std::filesystem::create_directories("shots");
@@ -151,6 +175,15 @@ int main(int argc, char **argv) {
     int lastDrain = 0, lastExtra = 0;
     std::string lastMsg;
     int offerOwner[9] = {0}; // 0未定 1自軍 2敵軍 3第三 4友軍 5流し
+    int atkBoost = 0; // 紅: 次FLY攻撃強化
+    float shieldT = 0, dodgeT = 0; // 蒼障壁 碧機動の残り時間
+    int cmdStock = 0; // 指令=ボムの備蓄 (取った指令数)
+    int rerollStock = 0; // 敵破壊で得るリロール権 (次ドラフト1枚交換)
+    int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
+    int skillFull = 0, skillOne = 0; // 全体と個別
+    int skillFreeze = 0, skillCall = 0, skillWall = 0; // 凍結 色呼び 障壁
+    float freezeT = 0; // 時間凍結の残り
+    int barrierStock = 0; // 障壁の備蓄
     float actionT = 0;
     const float actionDur = 2.0f;
     int actionFx = 0;
@@ -184,13 +217,17 @@ int main(int argc, char **argv) {
 
     auto startRun = [&]() {
         hp = 100; score = 0; draftIdx = 0;
+        killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
+        skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
         buildWall();
         myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
         for (int i = 0; i < 2; i++) { myTiles.push_back(drawWall()); bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
-        stateT = 0; flyDur = shotMode ? 1.6f : 4.0f;
+        stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
         lastMsg = "";
+        // STG長め: 開始時リセット (12-18秒の間で調整、実機は14秒)
+        atkBoost = 0; shieldT = 0; dodgeT = 0;
         st = ST_FLY;
     };
 
@@ -218,10 +255,21 @@ int main(int argc, char **argv) {
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
         hp -= lastDrain;
-        int reds = 0;
-        for (int i = 0; i < 9; i++) if (picked[i] && TileColor(offer[i]) == 0) reds++;
+        int reds = 0, blus = 0, grns = 0, cmds = 0;
+        for (int i = 0; i < 9; i++) if (picked[i]) {
+            int c = TileColor(offer[i]);
+            if (c == 0) reds++; else if (c == 1) blus++; else if (c == 2) grns++; else cmds++;
+        }
         lastExtra = 0;
-        if (reds >= 2) { lastExtra = 4; hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！"; }
+        // 相互干渉: 取った色で次のSTG挙動を変える (見た目だけでなく戦果に効く)
+        atkBoost = reds;      // 紅: 次FLYの攻撃強化
+        shieldT = 6.0f + blus * 2.0f;   // 蒼: 障壁で被弾軽減タイマ (STG中持続)
+        dodgeT = 6.0f + grns * 2.0f;    // 碧: 回避と回収率上昇タイマ
+        cmdStock += cmds; // 指令はボム備蓄
+        if (reds >= 2) { lastExtra = 4; hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！攻撃強化！"; }
+        else if (blus >= 2) { hp = std::min(100, hp + 8); lastMsg = "蒼連動で障壁展開！小回復！"; }
+        else if (grns >= 2) { lastMsg = "碧連動で機動上昇！回収率上昇！"; }
+        else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
         else lastMsg = "布陣片を2枚確保！";
         score += 100;
         burst(px, py, WHITE, 30, 320);
@@ -289,9 +337,20 @@ int main(int argc, char **argv) {
             shootT -= dt;
             if (shootT <= 0 && (int)bullets.size() < 280) {
                 shootT = 0.12f;
-                bullets.push_back({px + 30, py - 2, 760, 0});
+                // 紅=火力: 弾数と弾速が上がる 碧=磁力で回収寄せは別処理
+                int extra = std::min(atkBoost, 2);
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60, 0});
                 bullets.push_back({px + 10, py - 14, 700, -40});
                 if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
+                if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
+                if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
+                // 指令=ボム: たまに全体攻撃 (所持数に応じて)
+                if (cmdStock > 0 && frame % 240 == 0) {
+                    cmdStock--;
+                    for (auto &e : enemies) { e.hp -= 2; }
+                    burst(px + 100, py, WHITE, 30, 400);
+                    ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
+                }
             }
             spawnT -= dt;
             if (spawnT <= 0) {
@@ -302,7 +361,10 @@ int main(int argc, char **argv) {
                 else if (k == 1) enemies.push_back({(float)W + 40, ey, -120, 3, 3, 1});
                 else enemies.push_back({(float)W + 40, 140, -160, 2, 2, 2, (float)(rng() % 100) / 100.0f});
             }
-            capT -= dt;
+            if (shieldT > 0) shieldT -= rawDt;
+            if (dodgeT > 0) dodgeT -= rawDt;
+            // 蒼障壁: 被弾軽減表示 碧機動: 敵弾が当たりにくく補給が出やすく
+            capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
             if (stateT >= flyDur) setupDraft();
@@ -348,6 +410,11 @@ int main(int argc, char **argv) {
                             else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                         }
                     }
+                    // STG戦果スキル: X=全体リロード C=個別リロード(カーソル)
+                    bool allKey = IsKeyPressed(KEY_X) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+                    bool oneKey = IsKeyPressed(KEY_C) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP);
+                    if (allKey && skillFull > 0) { skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawWall(); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
+                    if (oneKey && skillOne > 0) { skillOne--; offer[cursor] = drawWall(); picked[cursor] = false; if (pickCount > 0 && fullT > 0) { pickCount = 0; fullT = 0; } }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
                         // shot: 0と4を自動取得
@@ -452,6 +519,11 @@ int main(int argc, char **argv) {
                         b.dead = true; e.hp -= 1;
                         if (e.hp <= 0) {
                             e.dead = true; score += e.kind == 1 ? 150 : 100;
+                            killCount++; // STG戦果→スキル変換 (5種)
+                            if (killCount >= 5) { killCount = 0; if (skillCall < 3) skillCall++; ftexts.push_back({e.x, e.y - 24, 1.2f, "色呼び+1", GOLD}); }
+                            else if (killCount == 4) { skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
+                            else if (killCount == 3) { skillFreeze++; ftexts.push_back({e.x, e.y - 24, 1.0f, "時間凍結+1", WHITE}); }
+                            else if (killCount == 2) { skillOne++; skillWall++; ftexts.push_back({e.x, e.y - 24, 0.9f, "個別+障壁+1", GREEN}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
                             if (rng() % 3 == 0) caps.push_back({e.x, e.y});
                             ftexts.push_back({e.x, e.y, 0.8f, "+100", YELLOW});
@@ -482,10 +554,12 @@ int main(int argc, char **argv) {
                     if (e.dead) continue;
                     float dx = e.x - px, dy = e.y - py;
                     if (dx * dx + dy * dy < 30 * 30) {
-                        e.dead = true; hp -= 6;
+                        e.dead = true;
+                        int dmg = (shieldT > 0) ? 3 : 6; // 蒼障壁で半減
+                        hp -= dmg;
                         flash = 0.9f; shake = 10;
-                        burst(px, py, RED, 16, 300);
-                        ftexts.push_back({px, py - 24, 0.9f, "被弾-6", RED});
+                        burst(px, py, shieldT > 0 ? SKYBLUE : RED, 16, 300);
+                        ftexts.push_back({px, py - 24, 0.9f, shieldT > 0 ? "障壁-3" : "被弾-6", shieldT > 0 ? SKYBLUE : RED});
                     }
                 }
                 for (auto &b : bullets) {
@@ -646,7 +720,48 @@ int main(int argc, char **argv) {
             jp::TextC(font, TextFormat("強奪ドラフト %d/6 (9枚から2枚えらべ 背景はほぼ停止)", draftIdx + 1), W / 2, 102, 28, GOLD);
             jp::TextC(font, "残り7枚の奪い合い: 敵2・第三2・友軍2・流し1 補給-3〜4 紅2枚は追加-4!", W / 2, 140, 18, LIGHTGRAY);
             float cw2 = 150, ch2 = 120;
-            float ox = W / 2 - 240, oy = 190;
+            float ox = W / 2 - 140, oy = 190;
+            // 左余白: 履歴と今の陣形 (画面の余白を使う)
+            {
+                FormResult cur = EvalForm(myTiles);
+                DrawRectangle(30, 190, 280, 260, {10, 18, 36, 230});
+                DrawRectangleLines(30, 190, 280, 260, GRAY);
+                jp::Text(font, "取得履歴", 44, 200, 20, YELLOW);
+                jp::Text(font, TextFormat("%d/14枚", (int)myTiles.size()), 44, 228, 18, WHITE);
+                jp::Text(font, cur.name.c_str(), 44, 254, 20, GOLD);
+                jp::Text(font, TextFormat("力%d 同色%d 対%d 連%d", cur.score, cur.maxColor, cur.pairs, cur.runs), 44, 280, 15, LIGHTGRAY);
+                int y0h = 306;
+                int st0 = (int)myTiles.size() > 6 ? (int)myTiles.size() - 6 : 0;
+                for (int i = st0; i < (int)myTiles.size() && y0h < 430; i++, y0h += 22) {
+                    char b[48]; snprintf(b, sizeof(b), "%2d:%s%s", i + 1, ColorName(TileColor(myTiles[i])), KanjiNum(TileNum(myTiles[i])));
+                    jp::Text(font, b, 44, y0h, 17, LIGHTGRAY);
+                }
+            }
+            // 右余白: 狙い目ヒント
+            {
+                DrawRectangle(970, 190, 280, 200, {10, 18, 36, 230});
+                DrawRectangleLines(970, 190, 280, 200, GOLD);
+                jp::Text(font, "役ヒント", 984, 200, 20, GOLD);
+                jp::Text(font, BestHint(myTiles, offer).c_str(), 984, 230, 16, WHITE);
+                // カーソル2枚の仮評価
+                std::vector<int> cand;
+                for (int i = 0; i < 9; i++) if (picked[i]) cand.push_back(offer[i]);
+                if ((int)cand.size() == 1) {
+                    // 1枚確定時: カーソルを足した仮評価
+                    std::vector<int> t = cand; t.push_back(offer[cursor]);
+                    jp::Text(font, HintFor(myTiles, t).c_str(), 984, 260, 15, YELLOW);
+                    jp::Text(font, "仮:選択中+カーソル", 984, 284, 14, GRAY);
+                } else if ((int)cand.size() == 2) {
+                    jp::Text(font, HintFor(myTiles, cand).c_str(), 984, 260, 15, GREEN);
+                    jp::Text(font, "確定でこの陣形", 984, 284, 14, GRAY);
+                } else {
+                    jp::Text(font, "2枚選ぶと陣形表示", 984, 260, 15, GRAY);
+                }
+                FormResult cur2 = EvalForm(myTiles);
+                jp::Text(font, TextFormat("今:%s 力%d", cur2.name.c_str(), cur2.score), 984, 320, 15, LIGHTGRAY);
+                jp::Text(font, "1:紅火力 2:蒼回復", 984, 344, 14, GRAY);
+                jp::Text(font, "3:碧補給 指令は核", 984, 364, 14, GRAY);
+            }
             for (int i = 0; i < 9; i++) {
                 int col = i % 3, row = i / 3;
                 float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 14);
@@ -686,7 +801,33 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_SHOWDOWN) {
+            // 3D風ボス演出: 旗艦出現→自機突撃→とどめ (2Dで旗艦とビームを派手に)
+            float bk = showT;
+            float bossX = 980 - std::min(bk * 120.0f, 220.0f);
+            float selfX = 300 + std::min(std::max(bk - 0.6f, 0.0f) * 420.0f, 420.0f);
             DrawRectangle(0, 0, W, H, {0, 0, 0, 140});
+            // 背景の爆発残光
+            for (auto &p : parts) {
+                float a = p.life / p.maxLife;
+                DrawCircle((int)p.x, (int)p.y, (int)(p.size * a + 1), Fade(p.c, a));
+            }
+            // 敵旗艦 (右から出現)
+            DrawRectangleGradientH((int)bossX - 90, 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255});
+            DrawRectangle((int)bossX - 90, 330, 220, 30, {160, 40, 50, 255});
+            DrawCircle((int)bossX + 40, 345, 22, {255, 90, 90, 255});
+            DrawCircle((int)bossX + 40, 345, 12, WHITE);
+            for (int i = 0; i < 3; i++) DrawRectangle((int)bossX - 60 + i * 50, 400, 16, 40, {80, 30, 40, 255});
+            jp::TextC(font, "敵旗艦", (int)bossX, 280, 22, RED);
+            // 自機突撃
+            DrawCircleGradient((int)selfX, 345, 40, Fade(SKYBLUE, 0.6f), Fade(SKYBLUE, 0.0f));
+            DrawRectangle((int)selfX - 26, 336, 36, 18, WHITE);
+            DrawRectangle((int)selfX + 4, 333, 12, 24, {140, 190, 255, 255});
+            if (bk > 0.6f) DrawRectangle((int)selfX + 10, 342, (int)(bossX - selfX - 20), 6, showWin ? GOLD : GRAY);
+            if (bk > 1.2f && showWin) {
+                // とどめビーム
+                DrawRectangleGradientH((int)selfX, 338, W - (int)selfX, 14, WHITE, Fade(GOLD, 0.1f));
+                DrawCircle((int)bossX + 40, 345, 30 + (int)(8 * sinf(timeAcc * 20)), Fade(WHITE, 0.8f));
+            }
             DrawRectangle(0, 110, W, 470, {6, 12, 30, 240});
             DrawRectangle(0, 110, W, 3, RED);
             DrawRectangle(0, 577, W, 3, RED);

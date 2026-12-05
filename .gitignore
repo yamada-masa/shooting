@@ -1,3 +1,8 @@
 raylib_proto/build*/
 raylib_proto/shots/
-*.exe
+raylib_proto/build_fresh2/shots/
+# 中間exeは入れない。直下ROMだけ残す
+raylib_proto/build_fresh2/*.exe
+raylib_proto/build_fresh2/**/*.exe
+# 直下ROM shooting.exe は成果物として残す
+!shooting.exe
