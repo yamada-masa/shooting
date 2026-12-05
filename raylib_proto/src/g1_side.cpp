@@ -94,7 +94,7 @@ static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0,
 }
 
 struct FormResult { int score; std::string name; std::string ura; int mentsu; int pairs; int tanyao; int role; int kokProgress; bool kokPair; };
-// role: 0散開 1中堅 2連鎖 3完全 4三核 5天元 6指令刻みI-1 7一気通貫I-2 8対々和I-3
+// role: 0散開 1中堅 2連鎖 3完全 4三核 5天元 6指令刻みI-1 7一気通貫I-2 8対々和I-3 9混一色I-4 10清一色I-4
 static bool HasIkkiJun(const int cnt[34]) {
     for (int c = 0; c < 3; c++) {
         bool ok = true;
@@ -252,6 +252,16 @@ static FormResult EvalForm(const std::vector<int> &tiles) {
         }
     }
     if (foundDaisan) return {2000, "三核連結陣", "大三元相当", 4, 1, 0, 4, 0, false};
+    // I-4: 染め1-2家族。清一色は単色14枚、混一色は単色+指令。新規絵なし
+    if (found) {
+        bool hasHonor = false; for (int i = 27; i < 34; i++) if (cnt[i] > 0) hasHonor = true;
+        int useCol = -1; bool mixed = false;
+        for (int c = 0; c < 3; c++) { bool any = false; for (int n = 0; n < 9; n++) if (cnt[c * 9 + n] > 0) any = true; if (any) { if (useCol < 0) useCol = c; else mixed = true; } }
+        if (useCol >= 0 && !mixed) {
+            if (!hasHonor) return {1200, "清一色陣", "チンイツ相当", 4, 1, 0, 10, 0, false};
+            return {950, "混一色陣", "ホンイツ相当", 4, 1, 0, 9, 0, false};
+        }
+    }
     // I-3: 対々和1家族のみ。4刻子+雀頭。新規絵なし、既存を壊さない
     if (found) {
         for (int p = 0; p < 34; p++) if (cnt[p] >= 2) {
@@ -388,6 +398,10 @@ int main(int argc, char **argv) {
         check("reg-I1-still", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令刻み陣", 6);
         // I-3: 対々和。赤111 赤222 蒼333 碧444 + 赤5x2
         check("I3-toitoi", {0,0,0, 1,1,1, 9,9,9, 18,18,18, 4,4}, "対々和陣", 8);
+        // I-4: 清一色。赤111-999 + 赤11 + 赤22
+        check("I4-chinitsu", {0,0,0, 1,1,1, 2,2,2, 3,3,3, 0,0}, "清一色陣", 10);
+        // I-4: 混一色。赤111 赤222 赤333 + 指令1x3 + 指令4x2
+        check("I4-honitsu", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
         // 回帰: 散開未完成
         check("reg-sankai", {0,4,9}, "散開陣形", 0);
         printf(fails == 0 ? "ALL OK\n" : "FAIL %d\n", fails);
