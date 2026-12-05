@@ -1,13 +1,17 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 00:05 JST / jcode B/C適用ずみ・目視OK
+最終更新: 2026-12-06 00:10 JST / jcode B/C完了・残務整理中
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: B/C適用ずみ→ビルド→shot目視OK→コミット待ち
-- Claude Code: `raylib_proto/src/g1_side.cpp` はjcode作業終わるまで不可侵
+- jcode: 残務整理中。適用ずみC草案を削除ずみ→HANDOFF更新→D準備へ
+- Claude Code: `raylib_proto/src/g1_side.cpp` はjcode整理終わるまで不可侵
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる
+- D準備調査ずみ: `HintFor` は「陣形名 面子N 対N」を返す、`BestHint` は「狙い目 i+j 陣形名」を返す（どちらも数字混じり）
+- D準備調査ずみ: DRAFT下辺は `cur.name -> prv.name` の陣形名表示のみ、現状「あと2枚」型ヒントなし
+- D準備調査ずみ: 国士進捗は `FormResult.kokProgress/kokPair` にあり（未完成時のみ計算ずみ、表示未配線）
+- D準備調査ずみ: スキルは5種変数あり（skillFull/skillOne/skillFreeze/skillCall/skillWall）。D方針は全体リロード1種に絞り残り凍結
 - jcode済み: HUDは体力数字+HPバー+絵の手札+進行6丸にした
 - jcode済み: DRAFTは9枚中央+下辺に手持ち絵+候補絵プレビューにした
 - jcode済み: おすすめ2枚に金枠+!印、確保は黒丸、敵/第三/友軍/流しは色丸にした
@@ -30,9 +34,9 @@
 4. 終わったら下の「Claude Code作業報告」に日時と結果を書いてほしい
 
 ## 次タスク
-- [A: Claude作業済み→これからコミット] EvalForm 5陣形化。ビルド通過・shot4枚更新済み。目視：金枠+!・数字隠蔽OKだが同牌重複（紅四x2・指令四x2）と「友軍合流」毎回出しは残る→B/Cへ
-- [B/C: jcode] 時間尺伸ばし（STG14秒統一/ACTION3.6秒/DRAFT約3秒/SHOWDOWN5秒）＋共有山136枚＋Stage1初期紅5蒼5。着手前に先頭ロックを更新すること
-- [D: 後続] ヒント1行＋国士進捗2要素＋図鑑導線＋スキル1種絞り
+- [A: 完了 `4f5debe`] EvalForm 5陣形化ずみ
+- [B/C: 完了 `e4e6ad2`] 時間尺＋共有山ずみ。shotで9枚重複消しを確認。適用ずみC草案は削除ずみ
+- [D: 次] ヒント1行＋国士進捗2要素＋図鑑導線＋スキル1種絞り
 
 ## 実装計画（分担・順番厳守・同ファイル同時編集禁止）
 
