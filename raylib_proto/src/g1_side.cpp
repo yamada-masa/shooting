@@ -661,12 +661,27 @@ int main(int argc, char **argv) {
             }
             spawnT -= dt;
             if (spawnT <= 0) {
-                spawnT = 0.8f;
-                int k = rng() % 3;
-                float ey = (float)(110 + rng() % (H - 230));
-                if (k == 0) enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
-                else if (k == 1) enemies.push_back({(float)W + 40, ey, -120, 3, 3, 1});
-                else enemies.push_back({(float)W + 40, 140, -160, 2, 2, 2, (float)(rng() % 100) / 100.0f});
+                // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
+                spawnT = 1.6f;
+                int wave = (int)((frame / 100 + draftIdx * 2) % 4);
+                float ey = (float)(150 + rng() % (H - 300));
+                if (ey < 140) ey = 140;
+                if (ey > H - 180) ey = (float)(H - 180);
+                if (wave == 0) {
+                    enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
+                    enemies.push_back({(float)W + 100, ey - 56, -190, 1, 1, 0});
+                    enemies.push_back({(float)W + 100, ey + 56, -190, 1, 1, 0});
+                } else if (wave == 1) {
+                    enemies.push_back({(float)W + 40, ey, -120, 3, 3, 1});
+                    enemies.push_back({(float)W + 100, ey - 70, -190, 1, 1, 0});
+                    enemies.push_back({(float)W + 100, ey + 70, -190, 1, 1, 0});
+                } else if (wave == 2) {
+                    for (int i = 0; i < 3; i++)
+                        enemies.push_back({(float)W + 40 + i * 70, 140, -160, 2, 2, 2, (float)(rng() % 100) / 100.0f + i * 0.7f});
+                } else {
+                    enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
+                    enemies.push_back({(float)W + 120, ey + 40, -190, 1, 1, 0});
+                }
             }
             if (shieldT > 0) shieldT -= rawDt;
             if (dodgeT > 0) dodgeT -= rawDt;
@@ -741,7 +756,19 @@ int main(int argc, char **argv) {
                 float wait = shotMode ? 1.4f : 3.0f;
                 if (confirmT >= wait) {
                     if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
-                    else { st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340); }
+                    else {
+                        st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        // G: 必殺の当て先を用意。kind0のみ、弾幕なし
+                        {
+                            float ay = (float)(300 + rng() % 120);
+                            enemies.push_back({(float)W - 240, ay, -40, 30, 30, 0});
+                            enemies.push_back({(float)W - 160, ay - 60, -40, 30, 30, 0});
+                            enemies.push_back({(float)W - 160, ay + 60, -40, 30, 30, 0});
+                            enemies.push_back({(float)W - 80, ay - 110, -40, 30, 30, 0});
+                            enemies.push_back({(float)W - 80, ay + 110, -40, 30, 30, 0});
+                        }
+                        spawnT = 0.9f;
+                    }
                 }
             }
         } else if (st == ST_ACTION) {
@@ -749,6 +776,16 @@ int main(int argc, char **argv) {
             float k = actionT / actionDur;
             px = 300 + sinf(k * 6.28f) * 120 + k * 160;
             py = 360 + sinf(k * 12.56f + actionFx) * (60 + actionFx * 12);
+            // G: 必殺中の継ぎ足し。kind0のみ、低速漂流、発射なし
+            spawnT -= rawDt;
+            if (spawnT <= 0) {
+                spawnT = 0.9f;
+                float ay = (float)(150 + rng() % (H - 300));
+                if (ay < 140) ay = 140;
+                if (ay > H - 140) ay = (float)(H - 140);
+                enemies.push_back({(float)W + 40, ay, -120, 20, 20, 0});
+                enemies.push_back({(float)W + 110, ay + 44, -120, 20, 20, 0});
+            }
             if (!shotMode) {
                 // 実機: 必殺中も上下に誘導できる (弾幕回避の主体性)
                 pad::Move mm2 = pad::Get();
@@ -1201,7 +1238,7 @@ int main(int argc, char **argv) {
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
-            if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 1.0f) { SaveShot("g1_action.png"); shotAction = true; }
+            if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_SHOWDOWN && !shotShow && showT > 1.6f) { SaveShot("g1_showdown.png"); shotShow = true; }
             if (shotShow && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
             if (frame > 5000) break;
