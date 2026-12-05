@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 00:46 JST / jcodeアセット4点受入ずみ・目視OK
+最終更新: 2026-12-06 00:48 JST / jcode次作業中
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: 受入ずみ→ビルド→shot目視OK→コミット待ち
-- Claude Code: アセット生成中。`raylib_proto/src/g1_side.cpp` はjcode作業終わるまで不可侵
+- jcode: 作業中。HANDOFF更新→未使用アセット方針決定→仕上げコミット＋pushまでやる
+- Claude Code: アセット生成中。`raylib_proto/src/g1_side.cpp` は触らない（jcode作業中）
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる
@@ -45,7 +45,7 @@
 - [A: 完了 `4f5debe`] EvalForm 5陣形化ずみ
 - [B/C: 完了 `e4e6ad2`] 時間尺＋共有山ずみ。shotで9枚重複消しを確認
 - [D: 完了 `bbefc91`] ヒント1行＋国士進捗＋スキル1種＋図鑑導線ずみ
-- [残1: 未追跡アセット20件] Claude Code生成中につき受入待ち。`make_assets.py` 含め触らない
+- [受入: 完了 `5c22c76`] 背景/ロゴ/旗艦/SE5/BGM1ずみ。立ち絵6＋タイル4は未使用のため今回コミットせず未追跡のまま残す（タイルは絵なし土台・立ち絵は導線未定のため）
 - [残2: stash退避 `claude-docs-keep`] Claude Code分につき触らない
 - [残3: 製品版9話構想] 現行3話が固まってから。HANDOFF末尾の章立て案を維持
 
