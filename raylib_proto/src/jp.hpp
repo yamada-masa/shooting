@@ -32,9 +32,9 @@ inline std::vector<int> Codepoints() {
 
     // 実際のソースに現れる文字を全部拾う (豆腐防止の本命)
     const char *srcs[] = {
-        "src/g1_side.cpp", "src/g2_command.cpp", "src/g3_qte.cpp",
-        "../src/g1_side.cpp", "../src/g2_command.cpp", "../src/g3_qte.cpp",
-        "raylib_proto/src/g1_side.cpp", "raylib_proto/src/g2_command.cpp", "raylib_proto/src/g3_qte.cpp",
+        "src/overdrive.cpp", "src/g1_side.cpp", "src/g2_command.cpp", "src/g3_qte.cpp",
+        "../src/overdrive.cpp", "../src/g1_side.cpp", "../src/g2_command.cpp", "../src/g3_qte.cpp",
+        "raylib_proto/src/overdrive.cpp", "raylib_proto/src/g1_side.cpp", "raylib_proto/src/g2_command.cpp", "raylib_proto/src/g3_qte.cpp",
     };
     for (auto p : srcs) {
         if (!FileExists((char *)p)) continue;
