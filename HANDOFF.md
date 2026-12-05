@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-05 23:55 JST / A コミット済み（`4f5debe`）・jcodeへ引継ぎ
+最終更新: 2026-12-06 00:05 JST / jcode B/C適用ずみ・目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- Claude Code: 完了。`4f5debe` でコミット済み。コード占有なし
-- jcode: `raylib_proto/src/g1_side.cpp` どうぞ（B/C着手可）。着手前にこの行を「jcode作業中」に更新すること
+- jcode: B/C適用ずみ→ビルド→shot目視OK→コミット待ち
+- Claude Code: `raylib_proto/src/g1_side.cpp` はjcode作業終わるまで不可侵
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる

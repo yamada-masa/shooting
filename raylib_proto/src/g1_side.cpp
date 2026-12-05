@@ -353,9 +353,9 @@ int main(int argc, char **argv) {
     float freezeT = 0; // 時間凍結の残り
     int barrierStock = 0; // 障壁の備蓄
     float actionT = 0;
-    const float actionDur = 2.0f;
+    const float actionDur = 3.6f;
     int actionFx = 0;
-    float flyDur = 4.0f;
+    float flyDur = 14.0f;
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
     bool showWin = false, allyHelp = false;
     float showT = 0;
@@ -382,14 +382,39 @@ int main(int argc, char **argv) {
         int t = wall.back(); wall.pop_back();
         return t;
     };
+    // 9枚内重複禁止: 既出と同牌は一時退避→山に戻して再抽選
+    auto drawOfferDistinct = [&](int filled) -> int {
+        std::vector<int> stash;
+        int t = -1;
+        while (true) {
+            if (wall.empty()) buildWall();
+            t = wall.back(); wall.pop_back();
+            bool dup = false;
+            for (int k = 0; k < filled; k++) if (offer[k] == t) { dup = true; break; }
+            if (!dup) break;
+            stash.push_back(t);
+            if ((int)stash.size() > 200) break;
+        }
+        for (int s : stash) wall.push_back(s);
+        if (!stash.empty()) std::shuffle(wall.begin(), wall.end(), rng);
+        return t;
+    };
 
     auto startRun = [&]() {
         hp = 100; score = 0; draftIdx = 0;
         killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
         skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
         buildWall();
+        // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
+        auto takeFixed = [&](int id) -> int {
+            auto it = std::find(wall.begin(), wall.end(), id);
+            if (it != wall.end()) { wall.erase(it); return id; }
+            return drawWall();
+        };
         myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
-        for (int i = 0; i < 2; i++) { myTiles.push_back(drawWall()); bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+        myTiles.push_back(takeFixed(4));
+        myTiles.push_back(takeFixed(13));
+        for (int i = 0; i < 2; i++) { bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
@@ -400,7 +425,8 @@ int main(int argc, char **argv) {
     };
 
     auto setupDraft = [&]() {
-        for (int i = 0; i < 9; i++) { offer[i] = drawWall(); picked[i] = false; offerOwner[i] = 0; }
+        // 共有山136枚から引く。9枚内は重複禁止
+        for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; offerOwner[i] = 0; }
         pickCount = 0; cursor = 4; draftT = 0; confirmT = 0; confirmed = false; confirmCool = 0; fullT = 0;
         lastDrain = 0; lastExtra = 0;
         stateT = 0;
@@ -418,7 +444,8 @@ int main(int argc, char **argv) {
         // rest: 7枚 → 敵2 第三2 友軍2 流し1
         for (int k = 0; k < 2 && k < (int)rest.size(); k++) { bossTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 2; }
         for (int k = 2; k < 4 && k < (int)rest.size(); k++) { thirdTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 3; }
-        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { allyTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 4; }
+        // 通常時は味方取得を流し扱いで隠す。裏ボス時のみ開示
+        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { allyTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 5; }
         if ((int)rest.size() >= 7) offerOwner[rest[6]] = 5;
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
@@ -606,14 +633,14 @@ int main(int argc, char **argv) {
                 if (pickCount >= 2) {
                     if (shotMode) { if (draftT > 1.6f) confirmDraft(); }
                     else {
-                        // 2枚揃って約0.9秒後に自動確定 (confirmCoolは入力デバウンス専用)
+                        // 2枚揃って約3秒後に自動確定 (confirmCoolは入力デバウンス専用)
                         fullT++;
-                        if (fullT > 54) confirmDraft();
+                        if (fullT > 180) confirmDraft();
                     }
                 } else fullT = 0;
             } else {
                 confirmT += rawDt;
-                float wait = shotMode ? 1.4f : 1.8f;
+                float wait = shotMode ? 1.4f : 3.0f;
                 if (confirmT >= wait) {
                     if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
                     else { st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340); }
@@ -654,13 +681,13 @@ int main(int argc, char **argv) {
                 enemies.clear();
                 draftIdx++;
                 if (draftIdx >= kDrafts) setupShowdown();
-                else { st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 4.0f; }
+                else { st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 14.0f; }
             }
         } else if (st == ST_SHOWDOWN) {
             showT += rawDt;
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
             if (frame % 8 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
-            if (showT > (shotMode ? 2.2f : 3.0f)) {
+            if (showT > (shotMode ? 2.2f : 5.0f)) {
                 if (!shotMode) {
                     if (pad::Decide()) {
                         if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
