@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 00:21 JST / jcode D適用ずみ・目視OK
+最終更新: 2026-12-06 00:23 JST / jcode全計画レビュー中
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: D適用ずみ→ビルド→shot目視OK→コミット待ち
-- Claude Code: アセット生成中。`raylib_proto/src/g1_side.cpp` はjcode作業終わるまで不可侵
+- jcode: 作業中。全計画レビュー→HANDOFF更新→仕上げコミットまでやる
+- Claude Code: アセット生成中（`raylib_proto/assets/` 未追跡20件）。`raylib_proto/src/g1_side.cpp` は触らない
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる
@@ -35,8 +35,11 @@
 
 ## 次タスク
 - [A: 完了 `4f5debe`] EvalForm 5陣形化ずみ
-- [B/C: 完了 `e4e6ad2`] 時間尺＋共有山ずみ。shotで9枚重複消しを確認。適用ずみC草案は削除ずみ
-- [D: 次] ヒント1行＋国士進捗2要素＋図鑑導線＋スキル1種絞り
+- [B/C: 完了 `e4e6ad2`] 時間尺＋共有山ずみ。shotで9枚重複消しを確認
+- [D: 完了 `bbefc91`] ヒント1行＋国士進捗＋スキル1種＋図鑑導線ずみ
+- [残1: 未追跡アセット20件] Claude Code生成中につき受入待ち。`make_assets.py` 含め触らない
+- [残2: stash退避 `claude-docs-keep`] Claude Code分につき触らない
+- [残3: 製品版9話構想] 現行3話が固まってから。HANDOFF末尾の章立て案を維持
 
 ## 実装計画（分担・順番厳守・同ファイル同時編集禁止）
 
