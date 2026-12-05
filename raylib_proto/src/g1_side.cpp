@@ -93,37 +93,168 @@ static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0,
     return x;
 }
 
-struct FormResult { int score; std::string name; int maxColor; int pairs; int runs; int dom; };
+struct FormResult { int score; std::string name; std::string ura; int mentsu; int pairs; int tanyao; int role; int kokProgress; bool kokPair; };
+// role: 0散開(未完成) 1中堅(タンヤオ) 2連鎖(ピンフ) 3完全(タンピン複合) 4三核(大三元) 5天元(国士)
+static const int KOKU_IDS[13] = {0,8,9,17,18,26,27,28,29,30,31,32,33};
+// design §3-3: 未完成手の段階点比べ (role→面子数→対子数→タンヤオ可否)。正ならa勝ち
+static int CompareForm(const FormResult &a, const FormResult &b) {
+    if (a.role != b.role) return (a.role > b.role) ? 1 : -1;
+    if (a.role == 0) {
+        if (a.mentsu != b.mentsu) return (a.mentsu > b.mentsu) ? 1 : -1;
+        if (a.pairs != b.pairs) return (a.pairs > b.pairs) ? 1 : -1;
+        if (a.tanyao != b.tanyao) return (a.tanyao > b.tanyao) ? 1 : -1;
+        return 0;
+    }
+    return 0;
+}
+
+static bool IsTanyaoTiles(const std::vector<int> &tiles) {
+    for (int t : tiles) {
+        int c = TileColor(t), n = TileNum(t);
+        if (c == 3) return false;
+        if (n == 1 || n == 9) return false;
+    }
+    return true;
+}
+// 残り12枚から面子を最大何個抜けるか(正確分解・背理なし)。再帰で最大値を探す
+static int MaxMentsuRec(int cnt[34]) {
+    int i = 0;
+    while (i < 34 && cnt[i] == 0) i++;
+    if (i >= 34) return 0;
+    int best = 0;
+    // 刻子
+    if (cnt[i] >= 3) { cnt[i] -= 3; best = std::max(best, 1 + MaxMentsuRec(cnt)); cnt[i] += 3; }
+    // 順子
+    {
+        int c = TileColor(i), n = TileNum(i);
+        if (c < 3 && n <= 7) {
+            int a = i, b = i + 1, c2 = i + 2;
+            if (TileColor(b) == c && TileColor(c2) == c && cnt[b] > 0 && cnt[c2] > 0) {
+                cnt[a]--; cnt[b]--; cnt[c2]--;
+                best = std::max(best, 1 + MaxMentsuRec(cnt));
+                cnt[a]++; cnt[b]++; cnt[c2]++;
+            }
+        }
+    }
+    // この牌を捨てて(未完成手の最大面子数え用)
+    cnt[i]--;
+    best = std::max(best, MaxMentsuRec(cnt));
+    cnt[i]++;
+    return best;
+}
+// 残り枚数から正確に全部面子にできるか + 全部順子か。exact=trueなら捨て牌なし
+static bool ExactMentsuRec(int cnt[34], int need, bool &allShuntsu) {
+    int i = 0;
+    while (i < 34 && cnt[i] == 0) i++;
+    if (i >= 34) return need == 0;
+    if (need <= 0) return false;
+    // 刻子
+    if (cnt[i] >= 3) {
+        cnt[i] -= 3;
+        bool sub = false;
+        if (ExactMentsuRec(cnt, need - 1, sub)) { cnt[i] += 3; allShuntsu = sub; return true; }
+        cnt[i] += 3;
+    }
+    // 順子
+    {
+        int c = TileColor(i), n = TileNum(i);
+        if (c < 3 && n <= 7) {
+            int b = i + 1, c2 = i + 2;
+            if (TileColor(b) == c && TileColor(c2) == c && cnt[b] > 0 && cnt[c2] > 0) {
+                cnt[i]--; cnt[b]--; cnt[c2]--;
+                bool sub = false;
+                if (ExactMentsuRec(cnt, need - 1, sub)) { cnt[i]++; cnt[b]++; cnt[c2]++; allShuntsu = (sub && true); return true; }
+                cnt[i]++; cnt[b]++; cnt[c2]++;
+            }
+        }
+    }
+    return false;
+}
 
 static FormResult EvalForm(const std::vector<int> &tiles) {
     int cnt[34] = {0};
     for (int t : tiles) if (t >= 0 && t < 34) cnt[t]++;
-    int cc[4] = {0, 0, 0, 0};
-    for (int i = 0; i < 34; i++) {
-        cc[TileColor(i)] += cnt[i];
-    }
-    int mx = 0, dom = 0;
-    for (int c = 0; c < 4; c++) if (cc[c] > mx) { mx = cc[c]; dom = c; }
     int pairs = 0;
     for (int i = 0; i < 34; i++) pairs += cnt[i] / 2;
-    int runs = 0;
-    for (int s = 0; s < 3; s++) {
-        for (int n = 1; n <= 7; n++) {
-            int a = s * 9 + (n - 1), b = s * 9 + n, c2 = s * 9 + n + 1;
-            if (cnt[a] > 0 && cnt[b] > 0 && cnt[c2] > 0) runs++;
+    bool tanyao = IsTanyaoTiles(tiles);
+    // 国士: 13種各1以上 + どれか対子 + 計14
+    if ((int)tiles.size() == 14) {
+        bool ok = true;
+        int have = 0;
+        bool hasPair = false;
+        for (int k = 0; k < 13; k++) {
+            int id = KOKU_IDS[k];
+            if (cnt[id] >= 1) have++;
+            else ok = false;
+            if (cnt[id] >= 2) hasPair = true;
+        }
+        if (ok && have == 13 && hasPair) {
+            return {3000, "天元一撃陣", "国士無双相当", 4, 1, 0, 5, 13, true};
         }
     }
-    int score = mx * 10 + pairs * 12 + runs * 10;
-    std::string name;
-    if (pairs >= 3 && mx >= 9) name = "天元一撃陣";
-    else if (mx >= 10) {
-        if (dom == 0) name = "紅蓮一色陣";
-        else if (dom == 1) name = "蒼穹一色陣";
-        else if (dom == 2) name = "翡翠一色陣";
-        else name = "神令一色陣";
-    } else if (mx >= 6) name = "混成重装陣";
-    else name = "散開陣形";
-    return {score, name, mx, pairs, runs, dom};
+    // 完成形(4面子1雀頭)を全雀頭候補で試す
+    bool found = false, foundShuntsu = false, foundTanyao = false;
+    bool foundDaisan = false;
+    for (int p = 0; p < 34; p++) if (cnt[p] >= 2) {
+        int c2[34]; memcpy(c2, cnt, sizeof(c2));
+        c2[p] -= 2;
+        bool allSh = true;
+        // 残り12枚が正確に4面子か
+        int tmp[34]; memcpy(tmp, c2, sizeof(tmp));
+        // ExactMentsuRecはallShuntsuを返すよう初期化
+        bool subSh = true;
+        // 全部順子かどうかは別途: 刻子を使わずに4順子できるか試す
+        int t2[34]; memcpy(t2, c2, sizeof(t2));
+        bool dummy = true;
+        if (ExactMentsuRec(t2, 4, dummy)) {
+            found = true;
+            // 全部順子か判定: 刻子抜きで4順子できるか
+            int t3[34]; memcpy(t3, c2, sizeof(t3));
+            // 簡易: 刻子を一切使わず順子だけで4面子できるか
+            bool onlySh = false;
+            {
+                int cc[34]; memcpy(cc, c2, sizeof(cc));
+                bool okSh = true;
+                for (int m = 0; m < 4; m++) {
+                    bool made = false;
+                    for (int i = 0; i < 34; i++) if (cc[i] > 0) {
+                        int c = TileColor(i), n = TileNum(i);
+                        if (c < 3 && n <= 7) {
+                            int b = i + 1, c22 = i + 2;
+                            if (TileColor(b) == c && TileColor(c22) == c && cc[b] > 0 && cc[c22] > 0) {
+                                cc[i]--; cc[b]--; cc[c22]--; made = true; break;
+                            }
+                        }
+                        okSh = false; break;
+                    }
+                    if (!made) { okSh = false; break; }
+                }
+                int left = 0; for (int i = 0; i < 34; i++) left += cc[i];
+                if (okSh && left == 0) onlySh = true;
+            }
+            if (onlySh) foundShuntsu = true;
+            foundTanyao = tanyao;
+            // 大三元: 盾(31)機(32)核(33)の刻子3つ + 残り1面子1雀頭(今のpと残り1面子)
+            if (cnt[31] >= 3 && cnt[32] >= 3 && cnt[33] >= 3) foundDaisan = true;
+            break;
+        }
+    }
+    if (foundDaisan) return {2000, "三核連結陣", "大三元相当", 4, 1, 0, 4, 0, false};
+    if (found) {
+        if (foundTanyao && foundShuntsu) return {1000, "完全連動陣", "タンヤオ+ピンフ複合(通称タンピン)", 4, 1, 1, 3, 0, false};
+        if (foundTanyao) return {600, "中堅集結陣", "タンヤオ相当", 4, 1, 1, 1, 0, false};
+        if (foundShuntsu) return {600, "連鎖連結陣", "ピンフ相当", 4, 1, 0, 2, 0, false};
+        return {500, "統制陣形", "役なし完成", 4, 1, 0, 0, 0, false};
+    }
+    // 未完成: 段階点 (面子数→対子数→タンヤオ可否)
+    int c3[34]; memcpy(c3, cnt, sizeof(c3));
+    int mx = MaxMentsuRec(c3);
+    bool hasPair = pairs > 0;
+    // 国士進捗
+    int kp = 0; bool kpair = false;
+    for (int k = 0; k < 13; k++) { int id = KOKU_IDS[k]; if (cnt[id] >= 1) kp++; if (cnt[id] >= 2) kpair = true; }
+    int sc = mx * 100 + pairs * 20 + (tanyao ? 30 : 0);
+    return {sc, "散開陣形", "", mx, pairs, tanyao ? 1 : 0, 0, kp, kpair};
 }
 
 static std::string TilesLine(const std::vector<int> &v) {
@@ -142,7 +273,7 @@ static std::string HintFor(const std::vector<int> &mine, const std::vector<int> 
     t.insert(t.end(), cand.begin(), cand.end());
     FormResult r = EvalForm(t);
     char b[160];
-    snprintf(b, sizeof(b), "%s 力%d 同色%d 対%d 連%d", r.name.c_str(), r.score, r.maxColor, r.pairs, r.runs);
+    snprintf(b, sizeof(b), "%s 面子%d 対%d", r.name.c_str(), r.mentsu, r.pairs);
     return std::string(b);
 }
 static std::string BestHint(const std::vector<int> &mine, const int offer[9]) {
@@ -156,7 +287,7 @@ static std::string BestHint(const std::vector<int> &mine, const int offer[9]) {
     }
     if (bi < 0) return "候補なし";
     char b[192];
-    snprintf(b, sizeof(b), "狙い目 %d+%d %s 力%d", bi + 1, bj + 1, bn.c_str(), bs);
+    snprintf(b, sizeof(b), "狙い目 %d+%d %s", bi + 1, bj + 1, bn.c_str());
     return std::string(b);
 }
 static void BestPair(const std::vector<int> &mine, const int offer[9], int &bi, int &bj) {
@@ -225,7 +356,7 @@ int main(int argc, char **argv) {
     const float actionDur = 2.0f;
     int actionFx = 0;
     float flyDur = 4.0f;
-    FormResult myForm{0, "散開陣形", 0, 0, 0, 0}, bossForm{0, "散開陣形", 0, 0, 0, 0}, allyForm{0, "散開陣形", 0, 0, 0, 0};
+    FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
     bool showWin = false, allyHelp = false;
     float showT = 0;
     bool goGameOver = false;
@@ -318,8 +449,19 @@ int main(int argc, char **argv) {
         myForm = EvalForm(myTiles);
         bossForm = EvalForm(bossTiles);
         allyForm = EvalForm(allyTiles);
-        allyHelp = (myForm.score < 95) || (myForm.score < bossForm.score && allyForm.score >= 60);
-        int myS = myForm.score + (allyHelp ? 15 : 0);
+        // design §3-5厳格化: 第三勢力が勝者より強い時のみ裏ボス。味方タッグは半分・上限+10
+        int cmpMB = CompareForm(myForm, bossForm);
+        FormResult winnerForm = (cmpMB >= 0) ? myForm : bossForm;
+        FormResult thirdForm = EvalForm(thirdTiles);
+        int cmpWT = CompareForm(winnerForm, thirdForm);
+        allyHelp = (cmpWT < 0);
+        int myBonus = 0;
+        if (allyHelp) {
+            int half = allyForm.score / 2;
+            if (half > 10) half = 10;
+            myBonus = half;
+        }
+        int myS = myForm.score + myBonus;
         showWin = (myS >= bossForm.score);
         endWin = showWin ? 1 : 0;
         if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
