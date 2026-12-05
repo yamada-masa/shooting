@@ -62,6 +62,37 @@ static Color ChipDark(int c) {
     return Color{60, 30, 110, 255};
 }
 
+static std::vector<int> SortedTiles(const std::vector<int> &v) {
+    std::vector<int> s = v;
+    std::sort(s.begin(), s.end(), [](int a, int b) {
+        int ca = TileColor(a), cb = TileColor(b);
+        if (ca != cb) return ca < cb;
+        return TileNum(a) < TileNum(b);
+    });
+    return s;
+}
+static void DrawChipTile(Font font, int tileId, float x, float y, float w, float h, bool ghost) {
+    int tc = TileColor(tileId);
+    Color top = ChipColor(tc);
+    if (ghost) top = Fade(top, 0.35f);
+    DrawRectangle((int)x, (int)y, (int)w, (int)h, {16, 24, 52, 255});
+    DrawRectangle((int)x, (int)y, (int)w, (int)(h * 0.28f), top);
+    DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : WHITE);
+    jp::TextC(font, ColorName(tc), (int)(x + w / 2), (int)(y + 1), (int)(h * 0.2f), BLACK);
+    char big[16]; snprintf(big, sizeof(big), "%s", KanjiNum(TileNum(tileId)));
+    jp::TextC(font, big, (int)(x + w / 2), (int)(y + h * 0.28f), (int)(h * 0.42f), ghost ? GRAY : WHITE);
+}
+static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0, float y0, float tw, float th) {
+    std::vector<int> s = SortedTiles(tiles);
+    float x = x0;
+    for (size_t i = 0; i < s.size(); i++) {
+        DrawChipTile(font, s[i], x, y0, tw, th, false);
+        x += tw + 3;
+    }
+    if (s.empty()) jp::Text(font, "???", (int)x0, (int)(y0 + th / 3), 18, GRAY);
+    return x;
+}
+
 struct FormResult { int score; std::string name; int maxColor; int pairs; int runs; int dom; };
 
 static FormResult EvalForm(const std::vector<int> &tiles) {
@@ -127,6 +158,14 @@ static std::string BestHint(const std::vector<int> &mine, const int offer[9]) {
     char b[192];
     snprintf(b, sizeof(b), "狙い目 %d+%d %s 力%d", bi + 1, bj + 1, bn.c_str(), bs);
     return std::string(b);
+}
+static void BestPair(const std::vector<int> &mine, const int offer[9], int &bi, int &bj) {
+    bi = -1; bj = -1; int bs = -1;
+    for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
+        std::vector<int> t = mine; t.push_back(offer[i]); t.push_back(offer[j]);
+        FormResult r = EvalForm(t);
+        if (r.score > bs) { bs = r.score; bi = i; bj = j; }
+    }
 }
 
 static void SaveShot(const char *name) {
@@ -323,16 +362,17 @@ int main(int argc, char **argv) {
             px = 240 + sinf(titleT * 0.9f) * 20;
             if (!shotMode && pad::Decide()) startRun();
         } else if (st == ST_FLY) {
-            float at = timeAcc * 1.4f + draftIdx * 1.7f;
-            px = 240 + sinf(at * 0.7f) * 70;
-            py = 360 + sinf(at) * 190;
+            // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode) {
-                // 実機: 自動飛行の軌道に手動オフセット (補給P回収が腕の見せ所)
                 pad::Move mm = pad::Get();
-                px += mm.x * 420 * rawDt;
-                py += mm.y * 420 * rawDt;
-                if (px < 60) px = 60; if (px > W - 160) px = W - 160;
-                if (py < 100) py = 100; if (py > H - 80) py = H - 80;
+                px += mm.x * 460 * rawDt;
+                py += mm.y * 460 * rawDt;
+                if (px < 60) px = 60; if (px > W - 120) px = W - 120;
+                if (py < 80) py = 80; if (py > H - 60) py = H - 60;
+            } else {
+                float at = timeAcc * 1.4f + draftIdx * 1.7f;
+                px = 240 + sinf(at * 0.7f) * 70;
+                py = 360 + sinf(at) * 190;
             }
             shootT -= dt;
             if (shootT <= 0 && (int)bullets.size() < 280) {
@@ -677,27 +717,29 @@ int main(int argc, char **argv) {
         }
         for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
 
-        // HUD
+        // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         DrawRectangle(0, 0, W, 60, {8, 14, 28, 230});
-        const char *stName = st == ST_TITLE ? "TITLE" : (st == ST_FLY ? "AUTO_FLY" : (st == ST_DRAFT ? "DRAFT_9TO2" : (st == ST_ACTION ? "ACTION_PLAY" : (st == ST_SHOWDOWN ? "SHOWDOWN" : (st == ST_ENDING ? "ENDING" : "GAMEOVER")))));
-        jp::Text(font, TextFormat("体力 %d  布陣 %d/14  強奪 %d/6  得点 %d  %s  入力:%s", hp, (int)myTiles.size(), st == ST_TITLE ? 0 : std::min(draftIdx + 1, 6), score, stName, pad::Name()), 12, 8, 20, WHITE);
-        // HPバー
+        jp::Text(font, TextFormat("%d", hp), 12, 8, 20, WHITE);
         DrawRectangle(12, 36, 240, 12, {40, 20, 20, 255});
         DrawRectangle(12, 36, (int)(240 * hp / 100.0f), 12, hp > 30 ? GREEN : RED);
-        std::string hold = "確保: ";
-        if (myTiles.empty()) hold += "なし";
-        else {
-            for (size_t i = 0; i < myTiles.size(); i++) {
-                char b[32]; snprintf(b, sizeof(b), "%s%s ", ColorName(TileColor(myTiles[i])), KanjiNum(TileNum(myTiles[i])));
-                hold += b;
+        {
+            std::vector<int> s = SortedTiles(myTiles);
+            float hx = 270;
+            for (size_t i = 0; i < s.size() && hx < W - 120; i++) {
+                DrawChipTile(font, s[i], hx, 6, 26, 48, false);
+                hx += 29;
+            }
+            for (int d = 0; d < 6; d++) {
+                float dx = W - 110 + d * 16;
+                bool done = d < std::min(draftIdx + (st == ST_TITLE ? 0 : 1), 6);
+                DrawCircle((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
-        jp::Text(font, hold.c_str(), 270, 34, 16, LIGHTGRAY);
         if (st == ST_FLY) {
             float k = 1 - stateT / flyDur;
             if (k < 0) k = 0;
             DrawRectangle(0, 60, (int)(W * (1 - k)), 4, SKYBLUE);
-            jp::Text(font, "自動飛行…移動で補給P回収 被弾注意", 920, 36, 16, GRAY);
+            jp::Text(font, "自機操作:方向キー・スティック/WASD 弾は自動 被弾注意", 920, 36, 16, GRAY);
         }
 
         if (st == ST_TITLE) {
@@ -706,7 +748,7 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 180, W, 3, SKYBLUE);
             DrawRectangle(0, 437, W, 3, SKYBLUE);
             jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
-            jp::TextC(font, "自動で飛び 9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
+            jp::TextC(font, "自機は手動操作 9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
             jp::TextC(font, "赤・蒼・碧・指令チップで陣形を作れ 敵と第三勢力も吸収する", W / 2, 305, 20, LIGHTGRAY);
             jp::TextC(font, "決定ボタンで出撃 (体力100 敵弾と接触に注意)", W / 2, 340, 22, GREEN);
             jp::TextC(font, "移動:方向キー・スティック/WASD 決定:Z/Enter/パッドA・マウス可", W / 2, 378, 18, GRAY);
@@ -717,86 +759,63 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 90, W, 560, {6, 12, 30, 235});
             DrawRectangle(0, 90, W, 3, GOLD);
             DrawRectangle(0, 647, W, 3, GOLD);
-            jp::TextC(font, TextFormat("強奪ドラフト %d/6 (9枚から2枚えらべ 背景はほぼ停止)", draftIdx + 1), W / 2, 102, 28, GOLD);
-            jp::TextC(font, "残り7枚の奪い合い: 敵2・第三2・友軍2・流し1 補給-3〜4 紅2枚は追加-4!", W / 2, 140, 18, LIGHTGRAY);
-            float cw2 = 150, ch2 = 120;
-            float ox = W / 2 - 140, oy = 190;
-            // 左余白: 履歴と今の陣形 (画面の余白を使う)
-            {
-                FormResult cur = EvalForm(myTiles);
-                DrawRectangle(30, 190, 280, 260, {10, 18, 36, 230});
-                DrawRectangleLines(30, 190, 280, 260, GRAY);
-                jp::Text(font, "取得履歴", 44, 200, 20, YELLOW);
-                jp::Text(font, TextFormat("%d/14枚", (int)myTiles.size()), 44, 228, 18, WHITE);
-                jp::Text(font, cur.name.c_str(), 44, 254, 20, GOLD);
-                jp::Text(font, TextFormat("力%d 同色%d 対%d 連%d", cur.score, cur.maxColor, cur.pairs, cur.runs), 44, 280, 15, LIGHTGRAY);
-                int y0h = 306;
-                int st0 = (int)myTiles.size() > 6 ? (int)myTiles.size() - 6 : 0;
-                for (int i = st0; i < (int)myTiles.size() && y0h < 430; i++, y0h += 22) {
-                    char b[48]; snprintf(b, sizeof(b), "%2d:%s%s", i + 1, ColorName(TileColor(myTiles[i])), KanjiNum(TileNum(myTiles[i])));
-                    jp::Text(font, b, 44, y0h, 17, LIGHTGRAY);
-                }
-            }
-            // 右余白: 狙い目ヒント
-            {
-                DrawRectangle(970, 190, 280, 200, {10, 18, 36, 230});
-                DrawRectangleLines(970, 190, 280, 200, GOLD);
-                jp::Text(font, "役ヒント", 984, 200, 20, GOLD);
-                jp::Text(font, BestHint(myTiles, offer).c_str(), 984, 230, 16, WHITE);
-                // カーソル2枚の仮評価
-                std::vector<int> cand;
-                for (int i = 0; i < 9; i++) if (picked[i]) cand.push_back(offer[i]);
-                if ((int)cand.size() == 1) {
-                    // 1枚確定時: カーソルを足した仮評価
-                    std::vector<int> t = cand; t.push_back(offer[cursor]);
-                    jp::Text(font, HintFor(myTiles, t).c_str(), 984, 260, 15, YELLOW);
-                    jp::Text(font, "仮:選択中+カーソル", 984, 284, 14, GRAY);
-                } else if ((int)cand.size() == 2) {
-                    jp::Text(font, HintFor(myTiles, cand).c_str(), 984, 260, 15, GREEN);
-                    jp::Text(font, "確定でこの陣形", 984, 284, 14, GRAY);
-                } else {
-                    jp::Text(font, "2枚選ぶと陣形表示", 984, 260, 15, GRAY);
-                }
-                FormResult cur2 = EvalForm(myTiles);
-                jp::Text(font, TextFormat("今:%s 力%d", cur2.name.c_str(), cur2.score), 984, 320, 15, LIGHTGRAY);
-                jp::Text(font, "1:紅火力 2:蒼回復", 984, 344, 14, GRAY);
-                jp::Text(font, "3:碧補給 指令は核", 984, 364, 14, GRAY);
-            }
+            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 28, GOLD);
+            int bbi = -1, bbj = -1;
+            BestPair(myTiles, offer, bbi, bbj);
+            std::vector<int> cand;
+            for (int i = 0; i < 9; i++) if (picked[i]) cand.push_back(offer[i]);
+            std::vector<int> preview = myTiles;
+            if ((int)cand.size() == 1 && !confirmed) preview.push_back(offer[cursor]);
+            else for (int c : cand) preview.push_back(c);
+            FormResult cur = EvalForm(myTiles);
+            FormResult prv = EvalForm(preview);
+            float cw2 = 132, ch2 = 112;
+            float ox = W / 2 - (cw2 * 3 + 32) / 2, oy = 148;
             for (int i = 0; i < 9; i++) {
                 int col = i % 3, row = i / 3;
-                float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 14);
-                int tc = TileColor(offer[i]);
+                float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 12);
                 bool isCur = (i == cursor) && !confirmed;
                 bool isPk = picked[i];
-                Color bgc = ChipDark(tc);
-                DrawRectangle((int)x0, (int)y0, (int)cw2, (int)ch2, {16, 24, 52, 255});
-                DrawRectangle((int)x0, (int)y0, (int)cw2, 34, ChipColor(tc));
-                DrawRectangle((int)x0, (int)y0 + 34, (int)cw2, (int)(ch2 - 34), bgc);
-                DrawRectangleLines((int)x0, (int)y0, (int)cw2, (int)ch2, isPk ? GOLD : (isCur ? WHITE : GRAY));
-                if (isCur) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, Fade(GOLD, 0.6f + 0.4f * sinf(timeAcc * 8)));
-                if (isPk) DrawRectangle((int)x0, (int)y0 + (int)ch2 - 26, (int)cw2, 26, Fade(GOLD, 0.85f));
-                jp::TextC(font, ColorName(tc), (int)(x0 + cw2 / 2), (int)y0 + 4, 22, BLACK);
-                char big[32]; snprintf(big, sizeof(big), "%s", KanjiNum(TileNum(offer[i])));
-                jp::TextC(font, big, (int)(x0 + cw2 / 2), (int)y0 + 42, 44, WHITE);
-                char num[16]; snprintf(num, sizeof(num), "%d", TileNum(offer[i]));
-                jp::Text(font, num, (int)x0 + 10, (int)y0 + (int)ch2 - 28, 18, isPk ? BLACK : LIGHTGRAY);
-                if (isPk) jp::TextC(font, "確保", (int)(x0 + cw2 / 2), (int)y0 + (int)ch2 - 26, 20, BLACK);
-                else if (confirmed) {
-                    const char *ow = "";
-                    if (offerOwner[i] == 2) ow = "敵吸収";
-                    else if (offerOwner[i] == 3) ow = "第三吸収";
-                    else if (offerOwner[i] == 4) ow = "友軍吸収";
-                    else if (offerOwner[i] == 5) ow = "流し";
-                    if (ow[0]) jp::TextC(font, ow, (int)(x0 + cw2 / 2), (int)y0 + (int)ch2 - 26, 18, LIGHTGRAY);
-                } else if (isCur) jp::TextC(font, "▼", (int)(x0 + cw2 / 2), (int)y0 + (int)ch2 - 26, 18, GOLD);
+                bool isBest = (i == bbi || i == bbj) && !confirmed;
+                if (isBest) DrawRectangleLines((int)x0 - 5, (int)y0 - 5, (int)cw2 + 10, (int)ch2 + 10, Fade(GOLD, 0.5f + 0.4f * sinf(timeAcc * 6)));
+                DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
+                if (isPk) DrawRectangle((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
+                if (isCur) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
+                if (isBest) DrawCircle((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
+                if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
+                if (isPk) DrawCircle((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
+                if (confirmed && offerOwner[i] >= 2) {
+                    Color oc = offerOwner[i] == 2 ? RED : (offerOwner[i] == 3 ? VIOLET : (offerOwner[i] == 4 ? SKYBLUE : GRAY));
+                    DrawCircle((int)(x0 + cw2 - 14), (int)(y0 + ch2 - 12), 9, oc);
+                }
             }
+            // 下辺: 手持ちを麻雀みたいに並べる + 取ったらどうなるかの絵プレビュー
+            DrawRectangle(0, 512, W, 135, {8, 16, 32, 235});
+            {
+                std::vector<int> s = SortedTiles(myTiles);
+                float hx = 60;
+                for (size_t i = 0; i < s.size() && hx < 900; i++) {
+                    DrawChipTile(font, s[i], hx, 556, 44, 72, false);
+                    hx += 47;
+                }
+                float px2 = hx + 14;
+                for (size_t i = 0; i < cand.size() && px2 < W - 60; i++) {
+                    DrawChipTile(font, cand[i], px2, 548, 44, 72, false);
+                    DrawRectangleLines((int)px2 - 2, 546, 48, 76, GOLD);
+                    px2 += 47;
+                }
+                if (!confirmed && (int)cand.size() == 1) {
+                    DrawChipTile(font, offer[cursor], px2, 548, 44, 72, true);
+                    DrawRectangleLines((int)px2 - 2, 546, 48, 76, Fade(WHITE, 0.7f));
+                }
+            }
+            if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 520, 22, GOLD);
+            else jp::TextC(font, cur.name.c_str(), W / 2, 520, 22, GOLD);
             if (!confirmed) {
-                jp::TextC(font, shotMode ? "自動で2枚確保中…" : TextFormat("確保 %d/2  上下左右で移動・決定で確保/解除", pickCount), W / 2, 585, 22, WHITE);
-                jp::TextC(font, "timeScale 0.05: 背景はほぼ停止", W / 2, 615, 18, GRAY);
+                const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
+                jp::TextC(font, TextFormat("%s  %d/2", dots, pickCount), W / 2, 624, 18, WHITE);
             } else {
-                jp::TextC(font, TextFormat("%s 補給-%d%s", lastMsg.c_str(), lastDrain, lastExtra > 0 ? TextFormat(" 追加-%d", lastExtra) : ""), W / 2, 585, 22, YELLOW);
-                const char *ow2 = "敵2・第三2・友軍2が吸収 1枚流し";
-                jp::TextC(font, ow2, W / 2, 615, 18, LIGHTGRAY);
+                jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 624, 18, YELLOW);
             }
         }
 
