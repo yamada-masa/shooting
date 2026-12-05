@@ -550,6 +550,8 @@ int main(int argc, char **argv) {
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     int endWin = 0; // 1勝 0負
+    // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
+    // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
     // H: 図鑑前面モード土台。既定チップ・クリア後アンロック・保存復帰。判定は触らず描画分岐のみ
     bool catalogFront = false;
     bool catalogUnlocked = false;
@@ -1220,6 +1222,14 @@ int main(int argc, char **argv) {
             }
             if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 520, 22, GOLD);
             else jp::TextC(font, cur.name.c_str(), W / 2, 520, 22, GOLD);
+            // U: 警告1行。2周目以降(draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
+            if (draftIdx >= 3) {
+                int bc = 0; for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
+                if (bc >= 2) {
+                    char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1);
+                    jp::TextC(font, wb, W / 2, 542, 18, RED);
+                }
+            }
             if (!confirmed) {
                 const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
                 jp::TextC(font, TextFormat("%s  %d/2", dots, pickCount), W / 2, 624, 18, WHITE);

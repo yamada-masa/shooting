@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 02:15 JST / jcode I-3適用ずみ目視OK
+最終更新: 2026-12-06 02:30 JST / jcode U適用ずみ目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: I-3適用ずみ。対々和陣＋4刻子判定、--test-forms 7件OK、shot4枚目視OK(新陣形はランダム待ち・既存回帰OK)。`g1_side.cpp` 直列適用ずみ
-- 次: I-4染めへ。`g1_side.cpp` はjcode占有継続
+- jcode: U適用ずみ。2周目以降の敵指令集積で警告1行、--test-forms 9件OK、shot4枚回帰OK(T敗因も維持)。`g1_side.cpp` 直列適用ずみ
+- 次: V貢献1行へ。`g1_side.cpp` はjcode占有継続
 - Claude Code: TASK_QUEUE作成ずみ。`g1_side.cpp` は触らない
 
 ## 現状
@@ -150,3 +150,12 @@
 - Z: small-sfx401→medium代用でSE5＋BGM1生成ずみ。受入はACへ合流。
 - AB: I-1回帰手順1行＋design勝率目標3行を追記ずみ。DoD達成。
 - progress動画を最新4枚（01:06-01:07）で再生成ずみ（165KB・12秒）。
+- 2026-12-06 02:50 JST / AJ・AK確定＋AL/AM補充（Claude文書のみ・コード無接触・起動ゼロ）
+- AJ: J文言案3行（重み付け代用・防御役・友軍合流は裏ボス時のみ）をTASK_QUEUEに記録ずみ。
+- AK: K仕様5行（ランダム山・CPU強・STGシード・14枚一局・勝敗のみ記録・番外隔離）を記録ずみ。
+- AL: T→AE→AF→AG→AHの直列待ち整理。AM: AC受入待ち整理（画像9・SE5・BGM1・jcode判断）。AIはT shot待ちとして維持。
+- progress動画を最新4枚（01:09-01:10）で再生成ずみ（165KB・12秒）。DORA: deploy=shots 4枚 01:09-01:10 / leadtime=目視のみ / fail=なし / restore=なし。
+- 2026-12-06 03:00 JST / T shot反映目視OK（AI達成・コード無接触・jcode T適用 `3a13148` 対象）
+- g1_showdown: 「勝利！敵布陣を打ち破った」＋「要因:布陣勝ち」1行を確認。数字（101+15型）なし。散開vs散開でも要因が読める方向に前進。敗北時の「敗因:○○」は次回敗北shotで確認へ。
+- g1_title/draft/action: H1行＋ヒント1行＋必殺帯＋敵群維持。Tの影響なし・崩れなし。
+- 総合: AIのDoD（showdownで要因1語が読める）を達成。次はAE実装待ち（jcode単件・AF以降は着手しない）。DORA: deploy=shots 4枚 01:30 / leadtime=T適用→目視 / fail=なし（AEへ） / restore=なし。
