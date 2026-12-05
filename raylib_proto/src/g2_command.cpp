@@ -1,480 +1,706 @@
-// ゲーム2: 白黒切替弾幕STG (斑鳩式) - visual upgrade版
-// 白/黒テクスチャ生成、背景極性、吸収パーティクル、1-passシェーダ(F1)、--shot撮影
+// ゲーム2: 白黒切替×OVERDRIVE試作 (斑鳩風 + 共通骨格)
+// TITLE→AUTO_FLY(自動縦STG・極性自動・吸収演出)→CUTIN_SLOW(ts=0.05,3枚)→ACTION_PLAY(2-3秒極性バースト)→5 phases→3 endings
+// 日本語は jp::, 入力は pad::。--shot で shots/g2_*.png 4枚保存。弾<300 粒<600。
 #include "raylib.h"
 #include "jp.hpp"
 #include "pad.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <cstdio>
 #include <string>
 #include <vector>
-#include <filesystem>
 
 static const int W = 1280, H = 720;
 static const int PW = 640;
+
+enum class State { TITLE, AUTO_FLY, CUTIN_SLOW, ACTION_PLAY, ENDING };
+
 struct Shot { float x, y, vy; bool white; bool dead = false; };
-struct EB { float x, y, vx, vy, r; bool white; bool dead = false; };
-struct Enemy { float x, y, vy, hp, t; int kind; bool white; bool dead = false; };
-struct Star { float y, s, v; };
-struct Boom { float x, y, r, life; };
+struct EB { float x, y, vx, vy, r; bool white; bool grazed = false; bool dead = false; };
+struct Enemy { float x, y, vy, hp, maxHp, t; int kind; bool white; bool dead = false; };
 struct Part { float x, y, vx, vy, life, max; bool white; float sz; };
+struct Boom { float x, y, r, life, max; };
 
-// RenderTextureでコード生成スプライトを作る
-static Texture2D BakeTex(int sz, void (*draw)(int)) {
-    RenderTexture2D rt = LoadRenderTexture(sz, sz);
-    BeginTextureMode(rt);
-    ClearBackground(BLANK);
-    draw(sz);
-    EndTextureMode();
-    Image img = LoadImageFromTexture(rt.texture);
-    ImageFlipVertical(&img);
-    Texture2D tex = LoadTextureFromImage(img);
-    UnloadImage(img);
-    UnloadRenderTexture(rt);
-    return tex;
-}
-
-static bool g_drawWhite = true;
-static int g_drawKind = 0;
-static bool g_drawEnemyBullet = false;
-
-static void DrawShipSprite(int sz) {
-    float c = sz / 2.0f;
-    Color body = g_drawWhite ? WHITE : Color{22, 22, 30, 255};
-    Color edge = g_drawWhite ? Color{120, 150, 200, 255} : WHITE;
-    Color core = g_drawWhite ? Color{120, 200, 255, 255} : Color{255, 140, 60, 255};
-    Color sub  = g_drawWhite ? Color{200, 220, 255, 255} : Color{90, 90, 110, 255};
-    DrawTriangle({c, 4}, {c - 22, (float)sz - 8}, {c + 22, (float)sz - 8}, body);
-    DrawTriangleLines({c, 4}, {c - 22, (float)sz - 8}, {c + 22, (float)sz - 8}, edge);
-    DrawRectangle((int)(c - 4), (int)(c - 6), 8, 26, sub);
-    DrawCircle((int)c, (int)(c + 6), 9, core);
-    DrawCircleLines((int)c, (int)(c + 6), 9, edge);
-    DrawCircle((int)c, (int)(c + 6), 4, g_drawWhite ? Color{20, 30, 60, 255} : WHITE);
-    // 翼端ライト
-    DrawCircle((int)(c - 20), sz - 10, 4, core);
-    DrawCircle((int)(c + 20), sz - 10, 4, core);
-}
-static void DrawEnemySprite(int sz) {
-    float c = sz / 2.0f;
-    Color body = g_drawWhite ? WHITE : Color{18, 18, 26, 255};
-    Color edge = g_drawWhite ? Color{130, 130, 150, 255} : Color{255, 255, 255, 255};
-    Color core = g_drawWhite ? Color{255, 200, 120, 255} : Color{150, 120, 255, 255};
-    if (g_drawKind == 0) {
-        DrawCircle((int)c, (int)c, 24, body);
-        DrawCircleLines((int)c, (int)c, 24, edge);
-        DrawCircleLines((int)c, (int)c, 17, edge);
-        DrawCircle((int)c, (int)c, 8, core);
-        DrawCircle((int)c, (int)c, 3, g_drawWhite ? BLACK : WHITE);
-    } else if (g_drawKind == 1) {
-        DrawRectangle((int)(c - 22), (int)(c - 16), 44, 32, body);
-        DrawRectangleLines((int)(c - 22), (int)(c - 16), 44, 32, edge);
-        DrawRectangle((int)(c - 8), (int)(c - 8), 16, 16, core);
-        DrawTriangle({c - 26, c}, {c - 34, c - 10}, {c - 34, c + 10}, edge);
-        DrawTriangle({c + 26, c}, {c + 34, c - 10}, {c + 34, c + 10}, edge);
-    } else {
-        for (int i = 0; i < 6; i++) {
-            float a = i * 1.047f;
-            float x = c + cosf(a) * 18, y = c + sinf(a) * 18;
-            DrawCircle((int)x, (int)y, 9, body);
-            DrawCircleLines((int)x, (int)y, 9, edge);
-        }
-        DrawCircle((int)c, (int)c, 10, core);
-        DrawCircleLines((int)c, (int)c, 10, edge);
+static const char *CardName(int id) {
+    switch (id) {
+        case 1: return "緊急バレルロール";
+        case 2: return "グレイズ・ダイブ";
+        case 3: return "リフレクト・シールド";
+        case 4: return "デブリ・ブラスト";
+        case 5: return "アフターバーナー突撃";
+        case 6: return "チャフ&フレア";
+        case 7: return "エネルギー・サイフォン";
+        case 8: return "ファントム・ステップ";
+        case 9: return "リミッター解除";
+        case 10: return "パイルバンカー";
+        case 11: return "タクティカル・スキャン";
+        case 12: return "オーバードライブ砲";
+        default: return "不明";
     }
 }
-static void DrawBulletSprite(int sz) {
-    float c = sz / 2.0f;
-    if (g_drawEnemyBullet) {
-        if (g_drawWhite) {
-            DrawCircle((int)c, (int)c, 12, WHITE);
-            DrawCircle((int)c, (int)c, 6, Color{150, 170, 200, 255});
-            DrawCircle((int)c, (int)c, 2, Color{40, 60, 120, 255});
-        } else {
-            DrawCircle((int)c, (int)c, 12, Color{10, 10, 14, 255});
-            DrawCircleLines((int)c, (int)c, 12, WHITE);
-            DrawCircleLines((int)c, (int)c, 8, Color{200, 200, 220, 255});
-            DrawCircle((int)c, (int)c, 3, Color{255, 120, 80, 255});
-        }
-    } else {
-        // 自弾: 縦長
-        Color b = g_drawWhite ? WHITE : Color{25, 25, 35, 255};
-        Color e = g_drawWhite ? Color{120, 180, 255, 255} : Color{255, 160, 80, 255};
-        DrawRectangle((int)(c - 4), 4, 8, sz - 8, b);
-        DrawRectangleLines((int)(c - 4), 4, 8, sz - 8, e);
-        DrawCircle((int)c, 8, 5, e);
+static const char *CardDesc(int id) {
+    switch (id) {
+        case 1: return "回避 回転で抜ける";
+        case 2: return "特殊 CHARGE+1";
+        case 3: return "防御 SYNC付与";
+        case 4: return "環境 STEALTH付与";
+        case 5: return "攻撃 過熱+損傷";
+        case 6: return "回避 敵密度低下";
+        case 7: return "吸収 CHARGE+1";
+        case 8: return "特殊 隠密時大打撃";
+        case 9: return "強化 威力2倍+損傷";
+        case 10: return "近接 過熱時超威力";
+        case 11: return "補助 次回4枚";
+        case 12: return "必殺 極太ビーム";
+        default: return "";
+    }
+}
+static const char *CardTag(int id) {
+    switch (id) {
+        case 2: return "CHARGE";
+        case 3: return "SYNC";
+        case 4: return "STEALTH";
+        case 5: return "OVERHEAT";
+        case 7: return "CHARGE";
+        case 9: return "DAMAGED";
+        case 10: return "OVERHEAT";
+        default: return "";
+    }
+}
+static const char *PhaseName(int ph) {
+    switch (ph) {
+        case 1: return "前衛艦隊突破";
+        case 2: return "隕石デブリ地帯";
+        case 3: return "ライバル機戦";
+        case 4: return "要塞防衛網突破";
+        case 5: return "コア殲滅戦";
+        default: return "";
+    }
+}
+static const char *PhaseCrisis(int ph) {
+    switch (ph) {
+        case 1: return "危機:弾幕カーテン";
+        case 2: return "危機:障害物とレーザー";
+        case 3: return "危機:高速斬撃とミサイル";
+        case 4: return "危機:画面を埋める弾幕";
+        case 5: return "危機:最終攻撃";
+        default: return "";
+    }
+}
+static const char *OpLine(int ph) {
+    switch (ph) {
+        case 1: return "オペ「前衛艦隊突破、いけるよ」";
+        case 2: return "オペ「デブリ濃いよ、極性合わせろ」";
+        case 3: return "オペ「ライバル機だ、吸収で溜めろ」";
+        case 4: return "オペ「防衛網突破、残り少し」";
+        case 5: return "オペ「コアだ、解放いくよ」";
+        default: return "";
+    }
+}
+static const char *RivalLine(int ph) {
+    switch (ph) {
+        case 1: return "敵「白か黒か、見極めろ」";
+        case 2: return "敵「岩に隠れても無駄だ」";
+        case 3: return "ライバル「いい腕だ。でも止まらないよ」";
+        case 4: return "敵「防衛網は破らせない」";
+        case 5: return "ライバル「決着だ、極性全開で来い」";
+        default: return "";
     }
 }
 
-static const char *kFrag = R"GLSL(
-#version 330
-in vec2 fragTexCoord;
-in vec4 fragColor;
-uniform sampler2D texture0;
-uniform vec2 resolution;
-uniform float time;
-uniform float polarity;
-uniform int useFx;
-out vec4 finalColor;
-void main() {
-    vec4 c = texture(texture0, fragTexCoord);
-    if (useFx == 1) {
-        vec2 uv = fragTexCoord;
-        float d = length(uv - vec2(0.5, 0.5)) * 1.35;
-        float vig = smoothstep(1.05, 0.35, d);
-        c.rgb *= mix(0.72, 1.0, vig);
-        float scan = 0.965 + 0.035 * sin(uv.y * resolution.y * 1.4 + time * 6.0);
-        c.rgb *= scan;
-        vec3 tintW = vec3(0.05, 0.08, 0.16);
-        vec3 tintB = vec3(0.16, 0.05, 0.07);
-        vec3 tint = mix(tintW, tintB, polarity);
-        c.rgb += tint * 0.35 * (1.0 - vig);
-        // 極性グロー: 白時は上部、黒時は下部をうっすら光らせる
-        float band = mix(1.0 - uv.y, uv.y, polarity);
-        c.rgb += vec3(0.05, 0.06, 0.09) * band * 0.5;
-    }
-    finalColor = c;
+static bool HasTag(std::string t0, std::string t1, const char *t) {
+    return t0 == t || t1 == t;
 }
-)GLSL";
+static void AddTag(std::string &t0, std::string &t1, const std::string &t) {
+    if (t.empty()) return;
+    if (t0 == t || t1 == t) return;
+    if (t0.empty()) { t0 = t; return; }
+    if (t1.empty()) { t1 = t; return; }
+    t0 = t1; t1 = t; // 古い方から上書き
+}
+static float CardDur(int id) { return 2.0f + (float)(id % 3) * 0.5f; } // 2.0/2.5/3.0
 
 int main(int argc, char **argv) {
-    bool shotMode = false;
-    for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--shot") shotMode = true;
-
-    InitWindow(W, H, "game_ikaruga: 白黒切替STG");
+    bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
+    InitWindow(W, H, "game_command: 白黒切替×OVERDRIVE");
     SetTargetFPS(60);
     Font font = jp::Load(30);
+    if (!DirectoryExists("shots")) MakeDirectory("shots");
 
-    // コード生成テクスチャ
-    g_drawWhite = true;  Texture2D shipW = BakeTex(64, DrawShipSprite);
-    g_drawWhite = false; Texture2D shipB = BakeTex(64, DrawShipSprite);
-    Texture2D enemyW[3], enemyB[3];
-    for (int k = 0; k < 3; k++) {
-        g_drawKind = k; g_drawWhite = true;  enemyW[k] = BakeTex(64, DrawEnemySprite);
-        g_drawKind = k; g_drawWhite = false; enemyB[k] = BakeTex(64, DrawEnemySprite);
-    }
-    g_drawEnemyBullet = false; g_drawWhite = true;  Texture2D shotW = BakeTex(32, DrawBulletSprite);
-    g_drawEnemyBullet = false; g_drawWhite = false; Texture2D shotB = BakeTex(32, DrawBulletSprite);
-    g_drawEnemyBullet = true;  g_drawWhite = true;  Texture2D ebulW = BakeTex(32, DrawBulletSprite);
-    g_drawEnemyBullet = true;  g_drawWhite = false; Texture2D ebulB = BakeTex(32, DrawBulletSprite);
-
-    Shader fx = LoadShaderFromMemory(0, kFrag);
-    int locRes = GetShaderLocation(fx, "resolution");
-    int locTime = GetShaderLocation(fx, "time");
-    int locPol = GetShaderLocation(fx, "polarity");
-    int locOn = GetShaderLocation(fx, "useFx");
-    float res[2] = {(float)W, (float)H};
-    SetShaderValue(fx, locRes, res, SHADER_UNIFORM_VEC2);
+    State st = State::TITLE;
+    int phase = 1;
+    std::vector<int> hand;
+    int sel = 0;
+    std::string tag0, tag1;
+    int charge = 0;
+    bool densityDown = false;
+    bool scanNext4 = false;
+    bool powerBoost = false;
+    int actionId = 1;
+    float actionT = 0, actionDur = 2.5f;
+    float timeScale = 1.0f;
+    bool paused = false;
     bool fxOn = true;
 
-    RenderTexture2D scene = LoadRenderTexture(W, H);
-
-    float px = PW / 2, py = 600;
+    // 自機・極性
+    float px = PW / 2.0f, py = 520.0f;
     bool selfWhite = true;
-    int life = 3, bomb = 3, score = 0, absorb = 0, chainW = 0, chainB = 0;
-    float multW = 1.0f, multB = 1.0f, power = 1.0f;
-    float shotT = 0, spawnT = 0, overT = 0, fxTime = 0;
-    bool started = false, over = false, clear = false, paused = false;
-    int phase = 1; float phaseT = 0;
+    float autoPolT = 0;
+    float globalT = 0;
+    float flyT = 0;
+    float flyDur = 10.0f;
+    float shotT = 0, spawnT = 0;
+    float radioT = 0;
+    int absorb = 0, graze = 0, dodge = 0, score = 0;
+    int ending = 1; // 1:A 2:B 3:C
+    float endT = 0;
+    float beamW = 0;
+
     std::vector<Shot> shots;
     std::vector<EB> ebs;
     std::vector<Enemy> enemies;
-    std::vector<Star> stars;
-    std::vector<Boom> booms;
     std::vector<Part> parts;
-    for (int i = 0; i < 100; i++) stars.push_back({(float)(rand() % H), (float)(1 + rand() % 3), (float)(60 + rand() % 120)});
-    std::string msg = "同色は吸収、異色は回避。切替で稼げ";
+    std::vector<Boom> booms;
+    std::vector<float> stars;
+    for (int i = 0; i < 90; i++) stars.push_back((float)(rand() % H));
 
-    if (shotMode) std::filesystem::create_directories("shots");
+    auto BuildHand = [&]() {
+        hand.clear(); sel = 0;
+        int n = scanNext4 ? 4 : 3;
+        scanNext4 = false;
+        std::vector<int> pool;
+        for (int i = 1; i <= 11; i++) {
+            if (HasTag(tag0, tag1, "DAMAGED") && (i == 1 || i == 6)) continue; // 封印候補
+            pool.push_back(i);
+        }
+        if (pool.size() < (size_t)n) { pool.clear(); for (int i = 1; i <= 11; i++) pool.push_back(i); }
+        // シャッフル
+        for (size_t i = 0; i < pool.size(); i++) {
+            size_t j = (size_t)(rand() % (int)pool.size());
+            std::swap(pool[i], pool[j]);
+        }
+        for (int i = 0; i < n && i < (int)pool.size(); i++) hand.push_back(pool[i]);
+        // STEALTH保持時は8を優先混ぜ
+        if (HasTag(tag0, tag1, "STEALTH")) {
+            bool has8 = false;
+            for (int c : hand) if (c == 8) has8 = true;
+            if (!has8 && !hand.empty()) hand[hand.size() - 1] = 8;
+        }
+        // CHARGE3で最終面は12を確定1枚
+        if (charge >= 3 && phase == 5 && !hand.empty()) {
+            bool has12 = false;
+            for (int c : hand) if (c == 12) has12 = true;
+            if (!has12) hand[0] = 12;
+        }
+    };
+
+    auto ClearField = [&]() {
+        // 危機突破:敵弾を吸収粒子に変換
+        for (auto &b : ebs) {
+            if ((int)parts.size() < 590) {
+                for (int i = 0; i < 2; i++) {
+                    float a = (float)(rand() % 628) / 100.0f;
+                    parts.push_back({b.x, b.y, cosf(a) * 120, sinf(a) * 120, 0.5f, 0.5f, b.white, 3.0f});
+                }
+            }
+            b.dead = true;
+        }
+    };
+
+    auto StartAction = [&](int id) {
+        actionId = id; actionT = 0; actionDur = CardDur(id);
+        ClearField();
+        beamW = 0;
+        booms.push_back({px, py - 80, 10, 0.5f, 0.5f});
+    };
+
+    auto FinishAction = [&]() {
+        int id = actionId;
+        if (id == 2 || id == 7) {
+            charge++;
+            if (id == 2) { absorb += 5; }
+        } else if (id == 12) {
+            if (charge >= 3) charge -= 3;
+            score += 3000;
+        } else if (id == 6) {
+            densityDown = true;
+        } else if (id == 11) {
+            scanNext4 = true;
+        } else if (id == 9) {
+            powerBoost = true;
+            AddTag(tag0, tag1, "DAMAGED");
+        } else if (id == 5) {
+            AddTag(tag0, tag1, "OVERHEAT");
+            AddTag(tag0, tag1, "DAMAGED");
+        } else {
+            std::string tg = CardTag(id);
+            if (id == 8 && HasTag(tag0, tag1, "STEALTH")) score += 1500;
+            AddTag(tag0, tag1, tg);
+        }
+        if (id == 5 || id == 10) score += 1200; else score += 600;
+        // 撮影時は1回目の突破後に最終面へワープして4枚を短時間で集める
+        if (shotMode && phase < 5) phase = 5;
+        else phase++;
+        if (phase > 5) {
+            if (HasTag(tag0, tag1, "SYNC") || charge >= 2) ending = 1;
+            else if (HasTag(tag0, tag1, "STEALTH")) ending = 3;
+            else ending = 2;
+            st = State::ENDING; endT = 0;
+        } else {
+            st = State::AUTO_FLY; flyT = 0; radioT = 0;
+            flyDur = shotMode ? 3.0f : 10.0f;
+        }
+    };
+
+    bool savedTitle = false, savedCutin = false, savedAction = false, savedEnding = false;
+    float shotCutinT = 0;
     int frame = 0;
-    bool titleSaved = false, playSaved = false;
 
     while (!WindowShouldClose()) {
-        float dt = GetFrameTime();
-        if (dt > 0.05f) dt = 0.05f;
+        float rawDt = GetFrameTime();
+        if (rawDt > 0.05f) rawDt = 0.05f;
         frame++;
-        fxTime += dt;
+        if (!paused) globalT += rawDt;
+        float dt = paused ? 0 : rawDt * timeScale;
 
+        if (pad::Pause() && st != State::TITLE) paused = !paused;
         if (IsKeyPressed(KEY_F1)) fxOn = !fxOn;
 
-        if (shotMode) {
-            // 自動デモ: タイトル→開始→豪華プレイ
-            if (frame == 5 && !titleSaved) { /* 下で保存 */ }
-            if (frame == 12) started = true;
-            if (started && !over && !clear) {
-                px = PW / 2 + sinf(frame * 0.025f) * 220;
-                py = 520 + cosf(frame * 0.017f) * 110;
-                if (frame % 150 == 0) { selfWhite = !selfWhite; }
+        // ===== 状態遷移 (入力は生dt) =====
+        if (!paused) {
+            if (st == State::TITLE) {
+                timeScale = 1.0f;
+                bool go = pad::Decide();
+                if (shotMode && frame > 20) go = true;
+                if (go) {
+                    st = State::AUTO_FLY; phase = 1; flyT = 0; radioT = 0;
+                    tag0.clear(); tag1.clear(); charge = 0;
+                    densityDown = false; scanNext4 = false; powerBoost = false;
+                    absorb = graze = dodge = score = 0;
+                    shots.clear(); ebs.clear(); enemies.clear(); parts.clear(); booms.clear();
+                    selfWhite = true; autoPolT = 0;
+                    flyDur = shotMode ? 3.5f : 10.0f;
+                }
+            } else if (st == State::AUTO_FLY) {
+                timeScale = 1.0f;
+                flyT += rawDt;
+                if (flyT >= flyDur) {
+                    st = State::CUTIN_SLOW; timeScale = 0.05f;
+                    BuildHand(); shotCutinT = 0;
+                }
+            } else if (st == State::CUTIN_SLOW) {
+                timeScale = 0.05f;
+                shotCutinT += rawDt;
+                pad::Move m = pad::Get();
+                if (m.x < -0.5f || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+                    sel = (sel + (int)hand.size() - 1) % (int)hand.size();
+                }
+                if (m.x > 0.5f || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+                    sel = (sel + 1) % (int)hand.size();
+                }
+                // 上下でも選べる (4枚対応)
+                if (m.y < -0.5f || IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
+                    sel = (sel + (int)hand.size() - 1) % (int)hand.size();
+                }
+                if (m.y > 0.5f || IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) {
+                    sel = (sel + 1) % (int)hand.size();
+                }
+                // マウス選択
+                for (size_t i = 0; i < hand.size(); i++) {
+                    float cw = 300, chh = 110;
+                    float cx = W / 2.0f + ((int)i - ((int)hand.size() - 1) / 2.0f) * 330.0f;
+                    Vector2 mp = GetMousePosition();
+                    if (mp.x > cx - cw / 2 && mp.x < cx + cw / 2 && mp.y > 480 - chh / 2 && mp.y < 480 + chh / 2) {
+                        sel = (int)i;
+                        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) { StartAction(hand[sel]); st = State::ACTION_PLAY; break; }
+                    }
+                }
+                bool decide = pad::Decide();
+                if (shotMode && shotCutinT > 1.2f) decide = true;
+                if (decide && st == State::CUTIN_SLOW) {
+                    // 撮影は必殺があれば優先
+                    if (shotMode) {
+                        for (size_t i = 0; i < hand.size(); i++) if (hand[i] == 12) sel = (int)i;
+                    }
+                    StartAction(hand[sel]);
+                    st = State::ACTION_PLAY;
+                }
+            } else if (st == State::ACTION_PLAY) {
+                timeScale = 1.0f;
+                actionT += rawDt;
+                if (actionT >= actionDur) FinishAction();
+            } else if (st == State::ENDING) {
+                timeScale = 1.0f;
+                endT += rawDt;
+                if (pad::Decide()) { st = State::TITLE; }
+                if (shotMode && endT > 1.5f && savedEnding) break;
+            }
+        }
+
+        // ===== ワールド更新 (dt=timeScale適用・失敗なし) =====
+        if (!paused && (st == State::AUTO_FLY || st == State::CUTIN_SLOW || st == State::ACTION_PLAY)) {
+            // 自機は自動 (縦STG)。極性は自動切替
+            px = PW / 2.0f + sinf(globalT * 0.9f) * 210.0f;
+            py = 520.0f + cosf(globalT * 0.6f) * 90.0f;
+            autoPolT += dt;
+            float polPeriod = (st == State::ACTION_PLAY) ? 0.7f : 2.2f;
+            if (autoPolT > polPeriod) { autoPolT = 0; selfWhite = !selfWhite; }
+            if (st == State::ACTION_PLAY) {
+                // 演出中は中央へ寄せて極性バースト
+                px = PW / 2.0f + sinf(actionT * 6.0f) * 40.0f;
+                py = 480.0f + cosf(actionT * 4.0f) * 30.0f;
+            }
+
+            // 自弾 (自動連射)
+            if (st != State::CUTIN_SLOW) {
                 shotT -= dt;
                 if (shotT <= 0) {
-                    shotT = 0.10f;
-                    shots.push_back({px - 8, py - 20, -800, selfWhite});
-                    shots.push_back({px + 8, py - 20, -800, selfWhite});
+                    shotT = 0.12f;
+                    if ((int)shots.size() < 120) {
+                        float pw2 = powerBoost ? 1.5f : 1.0f;
+                        (void)pw2;
+                        shots.push_back({px - 10, py - 24, -760, selfWhite});
+                        shots.push_back({px + 10, py - 24, -760, selfWhite});
+                        if (actionId == 12 && st == State::ACTION_PLAY) {
+                            shots.push_back({px - 24, py - 24, -900, selfWhite});
+                            shots.push_back({px + 24, py - 24, -900, selfWhite});
+                        }
+                    }
                 }
             }
-        } else {
-            if (!started) { if (pad::Decide()) started = true; }
-            else if (!over && !clear) { if (pad::Pause()) paused = !paused; }
-        }
-        if ((over || clear) && pad::Decide() && !shotMode) {
-            px = PW / 2; py = 600; selfWhite = true;
-            life = 3; bomb = 3; score = 0; absorb = 0; chainW = chainB = 0;
-            multW = multB = 1.0f; power = 1.0f; phase = 1; phaseT = 0;
-            shots.clear(); ebs.clear(); enemies.clear(); booms.clear(); parts.clear();
-            over = clear = false; overT = 0; started = true; paused = false;
-        }
-
-        if (!shotMode && started && !over && !clear && !paused) {
-            if (pad::Special() || IsKeyPressed(KEY_C)) { selfWhite = !selfWhite; msg = selfWhite ? "白に切替" : "黒に切替"; }
-            if (pad::Any() && IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) selfWhite = !selfWhite;
-        }
-
-        if (started && !over && !clear && !paused) {
-            if (!shotMode) {
-                pad::Move m = pad::Get();
-                float sp = 360;
-                px += m.x * sp * dt;
-                py += m.y * sp * dt;
-                px = std::clamp(px, 20.0f, (float)PW - 20);
-                py = std::clamp(py, 80.0f, (float)H - 30);
-            } else {
-                px = std::clamp(px, 20.0f, (float)PW - 20);
-                py = std::clamp(py, 80.0f, (float)H - 30);
-            }
-
-            if (!shotMode) {
-                shotT -= dt;
-                if (pad::DecideDown() && shotT <= 0) {
-                    shotT = 0.10f;
-                    shots.push_back({px - 8, py - 20, -800, selfWhite});
-                    shots.push_back({px + 8, py - 20, -800, selfWhite});
-                }
-                if ((IsKeyPressed(KEY_X)) && bomb > 0 && !ebs.empty()) {
-                    bomb--; ebs.clear();
-                    booms.push_back({px, py - 100, 20, 0.8f});
-                    msg = "ボム！弾消去";
+            // 敵スポーン
+            if (st == State::AUTO_FLY) {
+                spawnT -= dt;
+                float iv = densityDown ? 0.85f : (phase >= 4 ? 0.38f : 0.55f);
+                if (spawnT <= 0) {
+                    spawnT = iv;
+                    if ((int)enemies.size() < 22) {
+                        bool w = rand() % 2 == 0;
+                        int k = rand() % 3;
+                        enemies.push_back({(float)(50 + rand() % (PW - 100)), -30,
+                            (float)(95 + phase * 22), (float)(4 + phase * 2), 0, 0, k, w});
+                        enemies.back().maxHp = enemies.back().hp;
+                    }
                 }
             }
-
-            phaseT += dt;
-            if (phaseT > 28) { phaseT = 0; phase++; if (phase > 3) clear = true; else msg = TextFormat("第%d面 突入！", phase); }
-            spawnT -= dt;
-            if (spawnT <= 0) {
-                spawnT = std::max(0.35f, 1.0f - phase * 0.15f);
-                bool w = rand() % 2 == 0;
-                int k = rand() % 3;
-                enemies.push_back({(float)(40 + rand() % (PW - 80)), -30, (float)(90 + phase * 20), (float)(3 + phase), 0, k, w});
+            // 自弾更新
+            for (auto &s : shots) {
+                s.y += s.vy * dt;
+                if (s.y < -20) s.dead = true;
             }
-            for (auto &s : shots) { s.y += s.vy * dt; if (s.y < -20) s.dead = true; }
+            // 敵更新
             for (auto &e : enemies) {
                 e.t += dt; e.y += e.vy * dt;
                 if (e.y > H + 40) e.dead = true;
-                if ((int)(e.t * 2) != (int)((e.t - dt) * 2) && ebs.size() < 280) {
+                // 弾発射 (ACTION中は撃たせない)
+                if (st == State::AUTO_FLY && (int)(e.t * 2) != (int)((e.t - dt) * 2) && (int)ebs.size() < 280) {
                     if (e.kind == 0) {
                         float dx = px - e.x, dy = py - e.y;
                         float d = sqrtf(dx * dx + dy * dy) + 1;
-                        ebs.push_back({e.x, e.y, dx / d * 230, dy / d * 230, 5, e.white});
+                        float sp = 200 + phase * 20;
+                        ebs.push_back({e.x, e.y, dx / d * sp, dy / d * sp, 6, e.white});
                     } else if (e.kind == 1) {
                         for (int a = 0; a < 6; a++) {
-                            float an = e.t + a * 1.047f;
-                            ebs.push_back({e.x, e.y, cosf(an) * 150, sinf(an) * 150 + 60, 5, !e.white});
+                            float an = e.t * 1.5f + a * 1.047f;
+                            ebs.push_back({e.x, e.y, cosf(an) * 140, sinf(an) * 140 + 70, 6, !e.white});
                         }
                     } else {
-                        for (int a = -1; a <= 1; a++) ebs.push_back({e.x, e.y, (float)a * 90, 210, 6, e.white});
+                        for (int a = -1; a <= 1; a++) ebs.push_back({e.x, e.y, (float)a * 95, (float)(205 + phase * 10), 7.0f, e.white});
                     }
                 }
+                // 被弾
                 for (auto &s : shots) {
                     if (s.dead || e.dead) continue;
                     float dx = s.x - e.x, dy = s.y - e.y;
                     if (dx * dx + dy * dy < 26 * 26) {
                         s.dead = true;
-                        if (s.white == e.white) {
-                            e.hp -= power * 2;
-                            if (selfWhite) { multW = std::min(5.0f, multW + 0.1f); } else { multB = std::min(5.0f, multB + 0.1f); }
-                        } else {
-                            e.hp -= power * 0.5f;
-                        }
+                        float dmg = (s.white == e.white) ? 2.0f : 0.5f;
+                        if (powerBoost) dmg *= 1.5f;
+                        if (st == State::ACTION_PLAY) dmg *= 3.0f;
+                        if (actionId == 10 && HasTag(tag0, tag1, "OVERHEAT")) dmg *= 3.0f;
+                        if (actionId == 8 && HasTag(tag0, tag1, "STEALTH")) dmg *= 3.0f;
+                        e.hp -= dmg;
                         if (e.hp <= 0) {
                             e.dead = true;
-                            float m = selfWhite ? multW : multB;
-                            score += (int)(150 * m);
-                            booms.push_back({e.x, e.y, 8, 0.35f});
-                            for (int i = 0; i < 10; i++) {
+                            score += (s.white == e.white) ? 200 : 100;
+                            booms.push_back({e.x, e.y, 8, 0.35f, 0.35f});
+                            for (int i = 0; i < 8 && (int)parts.size() < 590; i++) {
                                 float a = (float)(rand() % 628) / 100.0f;
-                                parts.push_back({e.x, e.y, cosf(a) * (60 + rand() % 120), sinf(a) * (60 + rand() % 120), 0.5f, 0.5f, e.white, 3});
+                                parts.push_back({e.x, e.y, cosf(a) * 140, sinf(a) * 140, 0.5f, 0.5f, e.white, 3.0f});
                             }
                         }
                         break;
                     }
                 }
             }
+            // ACTION中は敵が溶ける
+            if (st == State::ACTION_PLAY) {
+                for (auto &e : enemies) {
+                    e.hp -= dt * (actionId == 12 ? 30.0f : 12.0f);
+                    if (e.hp <= 0 && !e.dead) {
+                        e.dead = true; score += 300;
+                        booms.push_back({e.x, e.y, 12, 0.4f, 0.4f});
+                    }
+                }
+                beamW = std::min(beamW + dt * 300.0f, actionId == 12 ? 160.0f : 70.0f);
+            }
+            // 敵弾更新:同色は吸収・異色は自動回避(失敗なし)。スレスレでグレイズCHARGE
             for (auto &b : ebs) {
                 b.x += b.vx * dt; b.y += b.vy * dt;
-                if (b.x < -20 || b.x > PW + 20 || b.y < -20 || b.y > H + 20) b.dead = true;
+                if (b.x < -20 || b.x > PW + 20 || b.y < -20 || b.y > H + 20) { b.dead = true; continue; }
                 float dx = b.x - px, dy = b.y - py;
                 float d2 = dx * dx + dy * dy;
-                if (!b.dead && d2 < 14 * 14) {
+                if (b.dead) continue;
+                if (d2 < 16 * 16) {
                     if (b.white == selfWhite) {
                         b.dead = true; absorb++; score += 30;
-                        if (selfWhite) { chainW++; multW = std::min(5.0f, multW + 0.05f); } else { chainB++; multB = std::min(5.0f, multB + 0.05f); }
-                        // 吸収パーティクル: 自機へ吸い込まれる
-                        for (int i = 0; i < 8; i++) {
+                        if (absorb % 12 == 0) charge++;
+                        for (int i = 0; i < 6 && (int)parts.size() < 595; i++) {
                             float a = (float)(rand() % 628) / 100.0f;
-                            float r = 30 + rand() % 40;
-                            parts.push_back({b.x + cosf(a) * r, b.y + sinf(a) * r, (px - b.x) * 3, (py - b.y) * 3, 0.4f, 0.4f, b.white, 2.5f});
+                            parts.push_back({b.x, b.y, (px - b.x) * 3 + cosf(a) * 60, (py - b.y) * 3 + sinf(a) * 60, 0.35f, 0.35f, b.white, 2.5f});
                         }
-                        if (absorb % 20 == 0) msg = "吸収で倍率上昇！";
-                    } else {
-                        b.dead = true; life--;
-                        chainW = chainB = 0; multW = multB = 1.0f;
-                        booms.push_back({px, py, 16, 0.5f});
-                        if (!shotMode) { px = PW / 2; py = 600; }
-                        msg = "異色弾に被弾！";
-                        if (shotMode && life < 0) { life = 3; over = false; } // 撮影用は粘る
+                    } else if (d2 < 10 * 10) {
+                        // 自動回避 (無敵)
+                        b.dead = true; dodge++;
+                        if ((int)parts.size() < 595) parts.push_back({px, py, 0, -120, 0.3f, 0.3f, !selfWhite, 4.0f});
                     }
+                } else if (!b.grazed && d2 < 36 * 36 && b.white != selfWhite) {
+                    b.grazed = true; graze++; score += 10;
+                    if (graze % 8 == 0) charge++;
+                    if ((int)parts.size() < 595) parts.push_back({b.x, b.y, -b.vx * 0.2f, -b.vy * 0.2f, 0.3f, 0.3f, b.white, 2.0f});
                 }
             }
             shots.erase(std::remove_if(shots.begin(), shots.end(), [](auto &s) { return s.dead; }), shots.end());
             ebs.erase(std::remove_if(ebs.begin(), ebs.end(), [](auto &b) { return b.dead; }), ebs.end());
             enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](auto &e) { return e.dead; }), enemies.end());
-            for (auto &b : booms) { b.r += 150 * dt; b.life -= dt; }
+            for (auto &b : booms) { b.r += 160 * dt; b.life -= dt; }
             booms.erase(std::remove_if(booms.begin(), booms.end(), [](auto &b) { return b.life <= 0; }), booms.end());
-            for (auto &p : parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= (1 - 2.5f * dt); p.vy *= (1 - 2.5f * dt); p.life -= dt; }
+            for (auto &p : parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= (1 - 2.0f * dt); p.vy *= (1 - 2.0f * dt); p.life -= dt; }
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
-            if (life < 0 && !shotMode) { over = true; overT = 0; }
+            if (radioT < 10) radioT += rawDt;
         }
-        if (over) overT += dt;
-        for (auto &s : stars) { s.y += s.v * dt; if (s.y > H) s.y = 0; }
+        for (size_t i = 0; i < stars.size(); i++) {
+            stars[i] += rawDt * 40.0f;
+            if (stars[i] > H) stars[i] = 0;
+        }
 
-        // ===== 描画 (sceneに描いて1-passシェーダで出力) =====
-        BeginTextureMode(scene);
-        Color bgTop = selfWhite ? Color{10, 14, 30, 255} : Color{30, 10, 14, 255};
-        Color bgBot = selfWhite ? Color{8, 20, 44, 255} : Color{44, 12, 18, 255};
+        // ===== 描画 =====
+        BeginDrawing();
+        Color bgTop = selfWhite ? Color{10, 16, 34, 255} : Color{34, 10, 14, 255};
+        Color bgBot = selfWhite ? Color{10, 26, 52, 255} : Color{52, 14, 20, 255};
+        if (st == State::ACTION_PLAY && actionId == 12) {
+            bgTop = Color{30, 34, 60, 255}; bgBot = Color{60, 60, 90, 255};
+        }
         ClearBackground(bgTop);
         DrawRectangleGradientV(0, 0, PW, H, bgTop, bgBot);
-        DrawRectangle(0, 0, PW, H, Color{8, 12, 26, 120});
         // 極性ライン
-        DrawRectangle(0, 0, 6, H, selfWhite ? Color{160, 200, 255, 255} : Color{255, 140, 120, 255});
-        DrawRectangle(PW - 6, 0, 6, H, selfWhite ? Color{160, 200, 255, 160} : Color{255, 140, 120, 160});
-        DrawRectangleLines(0, 0, PW, H, selfWhite ? WHITE : Color{90, 90, 100, 255});
-        // 星 + 極性グリッド
-        for (auto &s : stars) {
-            Color sc = selfWhite ? Color{90, 130, 190, 255} : Color{190, 110, 110, 255};
-            DrawRectangle(20, (int)s.y, (int)s.s, (int)(s.s * 3), sc);
+        Color edge = selfWhite ? Color{170, 210, 255, 255} : Color{255, 150, 130, 255};
+        DrawRectangle(0, 0, 6, H, edge);
+        DrawRectangle(PW - 6, 0, 6, H, edge);
+        DrawRectangleLines(0, 0, PW, H, selfWhite ? WHITE : Color{120, 120, 130, 255});
+        for (float sy : stars) {
+            Color sc = selfWhite ? Color{100, 140, 200, 255} : Color{200, 120, 120, 255};
+            DrawRectangle(24, (int)sy, 3, 9, sc);
         }
         for (int gy = 0; gy < H; gy += 80) {
-            Color lc = selfWhite ? Color{40, 60, 110, 90} : Color{110, 50, 55, 90};
-            DrawLine(0, gy + (int)(fxTime * 30) % 80, PW, gy + (int)(fxTime * 30) % 80, lc);
+            Color lc = selfWhite ? Color{50, 70, 120, 90} : Color{120, 55, 60, 90};
+            int off = (int)(globalT * 30) % 80;
+            DrawLine(0, gy + off, PW, gy + off, lc);
         }
-        // 自機テクスチャ
-        if (!over) {
-            Texture2D st = selfWhite ? shipW : shipB;
-            float sc = 1.0f + 0.04f * sinf(fxTime * 6);
-            DrawTextureEx(st, {px - 32 * sc, py - 32 * sc}, 0, sc, WHITE);
-            // 属性リング + エンジン炎
-            DrawCircleLines((int)px, (int)py, 26 + 2 * sinf(fxTime * 8), selfWhite ? WHITE : Color{255, 150, 120, 255});
-            DrawCircle((int)px, (int)(py + 26), 4 + 2 * sinf(fxTime * 20), selfWhite ? SKYBLUE : ORANGE);
-            DrawCircle((int)px, (int)py, 5, selfWhite ? WHITE : BLACK);
-            DrawCircleLines((int)px, (int)py, 5, selfWhite ? BLACK : WHITE);
+        // 自機 (白黒三角)
+        if (st != State::ENDING) {
+            Color body = selfWhite ? WHITE : Color{18, 18, 26, 255};
+            Color line = selfWhite ? Color{120, 170, 220, 255} : WHITE;
+            Vector2 p0 = {px, py - 22}, p1 = {px - 17, py + 16}, p2 = {px + 17, py + 16};
+            DrawTriangle(p0, p1, p2, body);
+            DrawTriangleLines(p0, p1, p2, line);
+            DrawCircle((int)px, (int)py, 5, selfWhite ? Color{140, 210, 255, 255} : Color{255, 150, 80, 255});
+            DrawCircleLines((int)px, (int)py, 24 + 2 * sinf(globalT * 8), selfWhite ? WHITE : Color{255, 150, 120, 255});
+            // 吸収圏
+            DrawCircleLines((int)px, (int)py, 16, Color{150, 255, 180, 120});
+            DrawCircle((int)px, (int)(py + 22), (float)(4 + 2 * sinf(globalT * 20)), selfWhite ? SKYBLUE : ORANGE);
+            // ACTIONビーム
+            if (st == State::ACTION_PLAY) {
+                float bw = beamW;
+                Color bc = selfWhite ? Color{160, 220, 255, 200} : Color{255, 180, 140, 200};
+                if (actionId == 12) { bw = 160; bc = Color{255, 255, 255, 220}; }
+                DrawRectangle((int)(px - bw / 2), 0, (int)bw, (int)py, bc);
+                DrawRectangle((int)(px - bw / 4), 0, (int)(bw / 2), (int)py, WHITE);
+                float rr = actionT * 220.0f;
+                DrawCircleLines((int)px, (int)py, (int)rr, Color{255, 255, 255, 150});
+                DrawCircleLines((int)px, (int)py, (int)(rr * 0.6f), edge);
+            }
         }
         for (auto &s : shots) {
-            Texture2D t = s.white ? shotW : shotB;
-            DrawTextureEx(t, {s.x - 16, s.y - 16}, 0, 1.0f, WHITE);
+            Color c = s.white ? WHITE : Color{20, 20, 28, 255};
+            Color o = s.white ? Color{120, 180, 255, 255} : Color{255, 160, 80, 255};
+            DrawRectangle((int)(s.x - 3), (int)(s.y - 10), 6, 20, c);
+            DrawRectangleLines((int)(s.x - 3), (int)(s.y - 10), 6, 20, o);
         }
         for (auto &e : enemies) {
-            Texture2D t = e.white ? enemyW[e.kind % 3] : enemyB[e.kind % 3];
-            float pulse = 1.0f + 0.06f * sinf(e.t * 5);
-            DrawTextureEx(t, {e.x - 32 * pulse, e.y - 32 * pulse}, 0, pulse, WHITE);
-            // HPバー
+            Color body = e.white ? WHITE : Color{16, 16, 24, 255};
+            Color line = e.white ? Color{140, 140, 160, 255} : WHITE;
+            float pulse = 1.0f + 0.08f * sinf(e.t * 5);
+            if (e.kind == 0) {
+                DrawCircle((int)e.x, (int)e.y, (float)(20 * pulse), body);
+                DrawCircleLines((int)e.x, (int)e.y, (float)(20 * pulse), line);
+                DrawCircle((int)e.x, (int)e.y, 7, e.white ? Color{255, 200, 120, 255} : Color{150, 120, 255, 255});
+            } else if (e.kind == 1) {
+                DrawRectangle((int)(e.x - 20 * pulse), (int)(e.y - 13 * pulse), (int)(40 * pulse), (int)(26 * pulse), body);
+                DrawRectangleLines((int)(e.x - 20 * pulse), (int)(e.y - 13 * pulse), (int)(40 * pulse), (int)(26 * pulse), line);
+            } else {
+                for (int i = 0; i < 6; i++) {
+                    float a = i * 1.047f + e.t;
+                    DrawCircle((int)(e.x + cosf(a) * 15), (int)(e.y + sinf(a) * 15), 7, body);
+                }
+                DrawCircle((int)e.x, (int)e.y, 8, e.white ? ORANGE : SKYBLUE);
+            }
             DrawRectangle((int)(e.x - 16), (int)(e.y - 28), 32, 4, Color{0, 0, 0, 150});
-            DrawRectangle((int)(e.x - 16), (int)(e.y - 28), (int)(32 * std::clamp(e.hp / 6.0f, 0.0f, 1.0f)), 4, e.white ? WHITE : GRAY);
+            float f = std::clamp(e.hp / e.maxHp, 0.0f, 1.0f);
+            DrawRectangle((int)(e.x - 16), (int)(e.y - 28), (int)(32 * f), 4, e.white ? WHITE : GRAY);
         }
         for (auto &b : ebs) {
-            Texture2D t = b.white ? ebulW : ebulB;
-            float bs = b.r / 12.0f;
-            DrawTextureEx(t, {b.x - 16 * bs, b.y - 16 * bs}, 0, bs, WHITE);
-            // 自機と同色なら吸収圏ヒント
-            if (b.white == selfWhite) DrawCircleLines((int)b.x, (int)b.y, (int)(b.r + 3 + sinf(fxTime * 10) * 2), Color{150, 255, 180, 160});
+            if (b.white) {
+                DrawCircle((int)b.x, (int)b.y, b.r, WHITE);
+                DrawCircle((int)b.x, (int)b.y, b.r / 2, Color{150, 180, 210, 255});
+            } else {
+                DrawCircle((int)b.x, (int)b.y, b.r, Color{8, 8, 12, 255});
+                DrawCircleLines((int)b.x, (int)b.y, b.r, WHITE);
+                DrawCircle((int)b.x, (int)b.y, 3, Color{255, 120, 80, 255});
+            }
+            if (b.white == selfWhite) DrawCircleLines((int)b.x, (int)b.y, (int)(b.r + 3), Color{150, 255, 180, 140});
         }
         for (auto &p : parts) {
             float a = std::clamp(p.life / p.max, 0.0f, 1.0f);
-            Color c = p.white ? Color{255, 255, 255, (unsigned char)(255 * a)} : Color{40, 40, 50, (unsigned char)(255 * a)};
+            Color c = p.white ? Color{255, 255, 255, (unsigned char)(255 * a)} : Color{50, 50, 60, (unsigned char)(255 * a)};
             DrawCircle((int)p.x, (int)p.y, p.sz * (0.5f + a), c);
-            DrawCircleLines((int)p.x, (int)p.y, p.sz * (0.5f + a) + 1, Color{150, 200, 255, (unsigned char)(180 * a)});
         }
-        for (auto &b : booms) DrawCircleLines((int)b.x, (int)b.y, b.r, ORANGE);
+        for (auto &b : booms) {
+            float a = std::clamp(b.life / b.max, 0.0f, 1.0f);
+            DrawCircleLines((int)b.x, (int)b.y, b.r, Color{255, 200, 120, (unsigned char)(255 * a)});
+        }
 
-        DrawRectangle(PW, 0, W - PW, H, Color{10, 14, 28, 255});
-        DrawRectangle(PW, 0, 4, H, selfWhite ? WHITE : GRAY);
-        jp::Text(font, "白黒切替STG", PW + 20, 20, 34, WHITE);
-        jp::Text(font, TextFormat("自機:%s", selfWhite ? "白" : "黒"), PW + 20, 80, 30, selfWhite ? WHITE : GRAY);
-        jp::Text(font, TextFormat("スコア %d", score), PW + 20, 130, 26, YELLOW);
-        jp::Text(font, TextFormat("残機 %d  ボム %d", life, bomb), PW + 20, 175, 24, WHITE);
-        jp::Text(font, TextFormat("白倍率 %.1f (連鎖%d)", multW, chainW), PW + 20, 220, 20, WHITE);
-        jp::Text(font, TextFormat("黒倍率 %.1f (連鎖%d)", multB, chainB), PW + 20, 250, 20, GRAY);
-        jp::Text(font, TextFormat("吸収 %d  第%d面/3", absorb, phase), PW + 20, 285, 20, SKYBLUE);
-        jp::Text(font, TextFormat("入力:%s", pad::Name()), PW + 20, 325, 18, GRAY);
-        jp::Text(font, "切替:C/Y/B", PW + 20, 365, 22, YELLOW);
-        jp::Text(font, "同色吸収 異色回避", PW + 20, 400, 20, WHITE);
-        jp::Text(font, "同色攻撃で倍率上昇", PW + 20, 430, 20, WHITE);
-        jp::Text(font, msg.c_str(), PW + 20, 480, 18, LIGHTGRAY);
-        jp::Text(font, "移動:スティック/WASD", PW + 20, 540, 16, GRAY);
-        jp::Text(font, "射撃:Z/A 停止:P", PW + 20, 565, 16, GRAY);
-        jp::Text(font, fxOn ? "FX:ON (F1切替)" : "FX:OFF (F1切替)", PW + 20, 600, 16, GREEN);
+        // 右パネル
+        DrawRectangle(PW, 0, W - PW, H, Color{8, 12, 24, 255});
+        DrawRectangle(PW, 0, 4, H, edge);
+        jp::Text(font, "白黒切替×OVERDRIVE", PW + 20, 16, 32, WHITE);
+        jp::Text(font, TextFormat("第%d面/5 %s", phase <= 5 ? phase : 5, PhaseName(phase <= 5 ? phase : 5)), PW + 20, 70, 26, YELLOW);
+        jp::Text(font, TextFormat("自機:%s 自動操縦", selfWhite ? "白" : "黒"), PW + 20, 112, 24, selfWhite ? WHITE : GRAY);
+        jp::Text(font, TextFormat("スコア %d", score), PW + 20, 152, 24, YELLOW);
+        std::string tg = "タグ:";
+        tg += tag0.empty() ? " -" : " " + tag0;
+        tg += tag1.empty() ? " -" : " " + tag1;
+        jp::Text(font, tg.c_str(), PW + 20, 192, 22, SKYBLUE);
+        jp::Text(font, TextFormat("CHARGE %d 吸収%d 擦弾%d", charge, absorb, graze), PW + 20, 228, 22, GREEN);
+        jp::Text(font, PhaseCrisis(phase <= 5 ? phase : 5), PW + 20, 264, 20, LIGHTGRAY);
+        jp::Text(font, TextFormat("入力:%s", pad::Name()), PW + 20, 300, 18, GRAY);
+        jp::Text(font, "選択:左右 切替不要(自動)", PW + 20, 330, 18, WHITE);
+        jp::Text(font, "決定:Z/Enter 停止:P", PW + 20, 356, 18, WHITE);
+        jp::Text(font, fxOn ? "演出:ON (F1切替)" : "演出:OFF (F1切替)", PW + 20, 386, 18, GREEN);
+        if (densityDown) jp::Text(font, "敵密度低下中", PW + 20, 416, 20, GREEN);
+        if (powerBoost) jp::Text(font, "威力上昇中(自傷バフ)", PW + 20, 442, 20, ORANGE);
+        if (st == State::AUTO_FLY && radioT < 6) {
+            jp::Text(font, OpLine(phase <= 5 ? phase : 5), 30, H - 90, 20, SKYBLUE);
+            jp::Text(font, RivalLine(phase <= 5 ? phase : 5), 30, H - 60, 20, PINK);
+        }
+        if (st == State::CUTIN_SLOW) {
+            jp::Text(font, "危機!カードを選べ(失敗なし)", PW + 20, 570, 20, RED);
+        }
+        if (st == State::ACTION_PLAY) {
+            jp::Text(font, TextFormat("再生中:%s", CardName(actionId)), PW + 20, 560, 20, YELLOW);
+            jp::Text(font, TextFormat("残り %.1f秒", actionDur - actionT), PW + 20, 590, 20, YELLOW);
+        }
 
-        if (!started) {
-            DrawRectangle(0, 0, W, H, Color{0, 0, 0, 160});
-            // タイトル帯 (暗帯 + 白黒アクセント線)
-            DrawRectangle(W / 2 - 360, 205, 720, 130, Color{6, 8, 16, 220});
-            DrawRectangle(W / 2 - 360, 205, 360, 4, WHITE);
-            DrawRectangle(W / 2, 205, 360, 4, Color{120, 120, 130, 255});
-            DrawRectangleLines(W / 2 - 360, 205, 720, 130, Color{120, 120, 130, 255});
-            jp::TextC(font, "白黒切替シューティング", W / 2, 232, 44, WHITE);
-            jp::TextC(font, "斑鳩式。同色を吸収して倍率を上げろ", W / 2, 320, 24, YELLOW);
-            jp::TextC(font, "決定ボタンで開始", W / 2, 370, 24, LIGHTGRAY);
+        // CUTIN帯 + 手札 (帯はプレイ域のみ。手札は前面UI)
+        if (st == State::CUTIN_SLOW) {
+            DrawRectangle(0, 0, W, H, Color{0, 0, 0, 150});
+            DrawRectangle(0, 150, PW, 120, Color{6, 8, 16, 235});
+            DrawRectangle(0, 150, PW / 2, 5, WHITE);
+            DrawRectangle(PW / 2, 150, PW / 2, 5, Color{120, 120, 130, 255});
+            jp::TextC(font, "カットイン:極性バーストの好機", PW / 2, 165, 30, WHITE);
+            jp::TextC(font, PhaseCrisis(phase <= 5 ? phase : 5), PW / 2, 215, 24, YELLOW);
+            for (size_t i = 0; i < hand.size(); i++) {
+                float cw = 300, chh = 110;
+                float cx = W / 2.0f + ((int)i - ((int)hand.size() - 1) / 2.0f) * 330.0f;
+                float cy = 480;
+                bool cur = (int)i == sel;
+                DrawRectangle((int)(cx - cw / 2), (int)(cy - chh / 2), (int)cw, (int)chh, cur ? Color{40, 60, 110, 245} : Color{16, 20, 34, 240});
+                DrawRectangleLines((int)(cx - cw / 2), (int)(cy - chh / 2), (int)cw, (int)chh, cur ? YELLOW : GRAY);
+                jp::TextC(font, TextFormat("%d:%s", hand[i], CardName(hand[i])), (int)cx, (int)(cy - 38), 22, WHITE);
+                jp::TextC(font, CardDesc(hand[i]), (int)cx, (int)(cy - 8), 18, LIGHTGRAY);
+                jp::TextC(font, CardTag(hand[i]), (int)cx, (int)(cy + 20), 18, GREEN);
+            }
+            jp::TextC(font, "左右で選択 決定で発動", W / 2, 580, 20, LIGHTGRAY);
+        }
+        // ACTION帯 (プレイ域のみ。右パネルと重ねない)
+        if (st == State::ACTION_PLAY) {
+            DrawRectangle(0, 60, PW, 70, Color{6, 8, 16, 210});
+            jp::TextC(font, TextFormat("発動:%s 無敵2〜3秒", CardName(actionId)), PW / 2, 75, 26, YELLOW);
+            float f = 1.0f - (actionDur - actionT) / actionDur;
+            DrawRectangle(PW / 2 - 260, 116, 520, 8, Color{40, 40, 60, 255});
+            DrawRectangle(PW / 2 - 260, 116, (int)(520 * f), 8, YELLOW);
+        }
+
+        if (st == State::TITLE) {
+            DrawRectangle(0, 0, W, H, Color{0, 0, 0, 215});
+            DrawRectangle(W / 2 - 380, 180, 760, 260, Color{6, 8, 16, 245});
+            DrawRectangle(W / 2 - 380, 180, 380, 5, WHITE);
+            DrawRectangle(W / 2, 180, 380, 5, Color{120, 120, 130, 255});
+            DrawRectangleLines(W / 2 - 380, 180, 760, 260, GRAY);
+            jp::TextC(font, "白黒切替×OVERDRIVE", W / 2, 200, 46, WHITE);
+            jp::TextC(font, "自動縦STG。同色吸収でCHARGE、必殺を撃て", W / 2, 270, 22, YELLOW);
+            if ((frame / 30) % 2 == 0) jp::TextC(font, "決定ボタンで開始", W / 2, 350, 26, LIGHTGRAY);
+            jp::TextC(font, "TITLE→自動→選択→再生→5面→結末3分岐", W / 2, 395, 20, GRAY);
         }
         if (paused) { DrawRectangle(0, 0, W, H, Color{0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); }
-        if (clear) { DrawRectangle(0, 0, W, H, Color{0, 0, 0, 170}); jp::TextC(font, "全3面制覇！", W / 2, 300, 56, GOLD); jp::TextC(font, TextFormat("スコア %d 吸収 %d", score, absorb), W / 2, 370, 26, WHITE); jp::TextC(font, "決定で再挑戦", W / 2, 420, 22, LIGHTGRAY); }
-        // shotModeではクリア/死亡で止めず撮影継続
-        if (over && overT > 0.6f && !shotMode) { DrawRectangle(0, 0, W, H, Color{0, 0, 0, 170}); jp::TextC(font, "撃墜されました", W / 2, 300, 56, RED); jp::TextC(font, "決定で再挑戦", W / 2, 380, 24, WHITE); }
-        EndTextureMode();
-
-        // 出力
-        BeginDrawing();
-        ClearBackground(BLACK);
-        float pol = selfWhite ? 0.0f : 1.0f;
-        int on = fxOn ? 1 : 0;
-        SetShaderValue(fx, locTime, &fxTime, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(fx, locPol, &pol, SHADER_UNIFORM_FLOAT);
-        SetShaderValue(fx, locOn, &on, SHADER_UNIFORM_INT);
-        if (fxOn) BeginShaderMode(fx);
-        DrawTextureRec(scene.texture, {0, 0, (float)W, (float)-H}, {0, 0}, WHITE);
-        if (fxOn) EndShaderMode();
+        if (st == State::ENDING) {
+            DrawRectangle(0, 0, W, H, Color{0, 0, 0, 225});
+            if (ending == 1) {
+                jp::TextC(font, "結末A エースの帰還", W / 2, 240, 54, GOLD);
+                jp::TextC(font, "同調と蓄電が完全勝利を呼んだ", W / 2, 320, 24, WHITE);
+            } else if (ending == 3) {
+                jp::TextC(font, "結末C 影の暗殺者", W / 2, 240, 54, SKYBLUE);
+                jp::TextC(font, "静かに破壊し、誰にも見られず帰還した", W / 2, 320, 24, WHITE);
+            } else {
+                jp::TextC(font, "結末B 満身創痍の英雄", W / 2, 240, 54, ORANGE);
+                jp::TextC(font, "傷だらけの特攻がコアを砕いた", W / 2, 320, 24, WHITE);
+            }
+            jp::TextC(font, TextFormat("スコア %d 吸収 %d 擦弾 %d CHARGE %d", score, absorb, graze, charge), W / 2, 380, 22, LIGHTGRAY);
+            jp::TextC(font, "決定でタイトルへ", W / 2, 430, 22, GRAY);
+        }
         EndDrawing();
 
+        // ===== --shot 保存 =====
         if (shotMode) {
-            if (frame == 8 && !titleSaved) {
+            if (!savedTitle && frame >= 10) {
                 Image img = LoadImageFromScreen();
                 ExportImage(img, "shots/g2_title.png");
                 UnloadImage(img);
-                titleSaved = true;
+                savedTitle = true;
             }
-            if (frame >= 600 && !playSaved) {
+            if (st == State::CUTIN_SLOW && !savedCutin && shotCutinT > 0.7f) {
                 Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g2_play.png");
+                ExportImage(img, "shots/g2_cutin.png");
                 UnloadImage(img);
-                playSaved = true;
-                break;
+                savedCutin = true;
             }
+            if (st == State::ACTION_PLAY && !savedAction && actionT > 1.0f) {
+                Image img = LoadImageFromScreen();
+                ExportImage(img, "shots/g2_action.png");
+                UnloadImage(img);
+                savedAction = true;
+            }
+            if (st == State::ENDING && !savedEnding && endT > 0.8f) {
+                Image img = LoadImageFromScreen();
+                ExportImage(img, "shots/g2_ending.png");
+                UnloadImage(img);
+                savedEnding = true;
+            }
+            if (savedTitle && savedCutin && savedAction && savedEnding) break;
+            if (frame > 3600) break;
         }
     }
 
-    UnloadShader(fx);
-    UnloadRenderTexture(scene);
-    UnloadTexture(shipW); UnloadTexture(shipB);
-    for (int k = 0; k < 3; k++) { UnloadTexture(enemyW[k]); UnloadTexture(enemyB[k]); }
-    UnloadTexture(shotW); UnloadTexture(shotB);
-    UnloadTexture(ebulW); UnloadTexture(ebulB);
     UnloadFont(font);
     CloseWindow();
     return 0;

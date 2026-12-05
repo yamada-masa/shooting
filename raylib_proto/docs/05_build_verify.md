@@ -2,23 +2,24 @@
 
 ## 構成
 
-- `src/overdrive.cpp` 本命1本。状態機械と描画を集約
+- `src/g1_side.cpp` 横スクロール×OVERDRIVE試作 `game_side`
+- `src/g2_command.cpp` 白黒切替×OVERDRIVE試作 `game_command`
+- `src/g3_qte.cpp` 3Dレール×OVERDRIVE試作 `game_qte`
 - `src/jp.hpp` 日本語フォント共通
 - `src/pad.hpp` コントローラーとキーボード共通入力
-- `src/g1_side.cpp` 参考資料。横スクロールの見た目
-- `src/g2_command.cpp` 参考資料。白黒と吸収の見た目
-- `src/g3_qte.cpp` 参考資料。3Dレールの描画とフォグ
 - `assets/fonts/MPLUSRounded1c-Bold.ttf` 日本語フォント
 
 ## ビルド
 
-本命だけ作る。確認済み配置に合わせる。
+3本とも同じ骨格で作る。確認済み配置に合わせる。
 
 ```cmd
 cd raylib_proto
 cmake -S . -B build_fresh2 -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build_fresh2 --target game_overdrive
-.\build_fresh2\game_overdrive.exe
+cmake --build build_fresh2 --target game_side game_command game_qte
+.\build_fresh2\game_side.exe
+.\build_fresh2\game_command.exe
+.\build_fresh2\game_qte.exe
 ```
 
 実行は `raylib_proto` フォルダで行う。
@@ -36,15 +37,17 @@ cmake --build build_fresh2 --target game_overdrive
 
 ## 確認方法
 
-`--shot` で4枚を保存して目視する。
+`--shot` で各4枚ずつ保存して目視する。
 
 ```cmd
 cd raylib_proto
-build_fresh2\game_overdrive.exe --shot
+build_fresh2\game_side.exe --shot
+build_fresh2\game_command.exe --shot
+build_fresh2\game_qte.exe --shot
 ```
 
 保存先は `raylib_proto/shots/`。
-`od_title.png` と `od_cutin.png` と `od_action.png` と `od_ending.png`。
+`g1_title/cutin/action/ending.png` と `g2_*` と `g3_*` の計12枚。
 文字化け、真っ黒、英語残りがないか見る。
 
 ## コミット前点検
