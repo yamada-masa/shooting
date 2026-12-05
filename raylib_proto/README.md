@@ -11,14 +11,16 @@
 - `src/g3_qte.cpp` — ゲーム3: 3DレールSTG (スターフォックス風) `game_qte`
 - `assets/fonts/MPLUSRounded1c-Bold.ttf` — 日本語フォント (OFL)
 
-## ビルド
+## ビルドと実行
+`build_fresh2` は実際に動作確認済みのビルドディレクトリ。新規ビルドは `build` でも良いが、
+このリポジトリには Git 管理外の確認済みバイナリが `build_fresh2` に残っている。
 ```cmd
 cd raylib_proto
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target game_side game_command game_qte
-.\build\game_side.exe
-.\build\game_command.exe
-.\build\game_qte.exe
+.\build_fresh2\game_side.exe
+.\build_fresh2\game_command.exe
+.\build_fresh2\game_qte.exe
 ```
 
 初回は raylib 5.5 を git fetch するので数分かかる。
@@ -39,8 +41,8 @@ cmake --build build --target game_side game_command game_qte
 ## スクショ確認
 ```cmd
 cd raylib_proto
-build\game_side.exe --shot
-build\game_command.exe --shot
-build\game_qte.exe --shot
+build_fresh2\game_side.exe --shot
+build_fresh2\game_command.exe --shot
+build_fresh2\game_qte.exe --shot
 ```
 `raylib_proto/shots/` にタイトルとプレイ画面のPNGが出る。動作確認はこれを目視する。
