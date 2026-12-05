@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 01:55 JST / jcode I-2適用ずみ目視OK
+最終更新: 2026-12-06 02:15 JST / jcode I-3適用ずみ目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: I-2適用ずみ。一気通貫陣＋HasIkkiJun、--test-forms 6件OK、shot4枚目視OK(新陣形はランダム待ち・既存回帰OK)。`g1_side.cpp` 直列適用ずみ
-- 次: I-3トイトイへ。`g1_side.cpp` はjcode占有継続
+- jcode: I-3適用ずみ。対々和陣＋4刻子判定、--test-forms 7件OK、shot4枚目視OK(新陣形はランダム待ち・既存回帰OK)。`g1_side.cpp` 直列適用ずみ
+- 次: I-4染めへ。`g1_side.cpp` はjcode占有継続
 - Claude Code: TASK_QUEUE作成ずみ。`g1_side.cpp` は触らない
 
 ## 現状
@@ -131,3 +131,11 @@
 - g1_action: 「必殺布陣展開！1/6」＋HUD絵手札＋敵群＋黄色弾列＋P丸を確認。OK。
 - g1_showdown: 両軍散開のまま「敗北…損傷したが帰還する」。両軍絵手札＋陣形名1行のみ（数字なし）は維持。敗因1語（T）はまだなし→Tへ。
 - 総合: HのDoD（TITLE図鑑項＋前面切替表示）を確認。次はAE実装待ち（jcode）＋BGM生成（裏ジョブ直列）の並行。DORA: deploy=shots 4枚 00:39-00:40 / leadtime=H適用→目視 / fail=なし（Tへ） / restore=なし。
+- 2026-12-06 02:30 JST / BGM1件生成完了（裏ジョブ・直列・medium・オフライン形・コード無接触）
+- 実行: キャッシュマウント＋HF_HUB_OFFLINE=1＋TRANSFORMERS_OFFLINE=1形でEXIT=0。生wav 6.3MB（実測36秒）→ffmpeg後処理（loudnorm＋前後3sフェード＋ogg）→~/sound/bgm/bgm_battle.ogg 844KB→~/prod_assets/audio/bgm/bgm_battle.oggへcpずみ。bc不在で初回ffmpeg失敗→awk再計算で成功（generate_all.sh未編集）。
+- 2026-12-06 02:30 JST / Claude Code目視（コード無接触・g1_side.cpp非編集。I-2適用後の `shots/` 4枚 01:00 JST）
+- g1_title: H図鑑1行維持。OK。I-2の影響なし。
+- g1_draft: ヒント1行＋陣形名維持。9枚重複なし。OK。
+- g1_action: 必殺帯＋HUD絵手札＋敵群＋黄色弾列＋P丸を確認。AE（被弾ゲート緩和）はまだ未適用のため敵弾の有無は現状維持。OK。
+- g1_showdown: 「勝利！敵布陣を打ち破った」＋「友軍合流！連携布陣で反撃！」を確認。両軍散開のまま。敗因1語（T）はまだなし→Tへ継続。
+- 総合: I-2（HasIkkiJun・test-forms6件OK）の回帰はshot上崩れなし。次はAE実装待ち（jcode単件）＋AC画像受入（jcode）＋BGM受入（jcode判断）。DORA: deploy=shots 4枚 01:00 / leadtime=I-2適用→目視 / fail=なし（T・AEへ） / restore=なし。
