@@ -338,6 +338,79 @@ int main(int argc, char **argv) {
     InitWindow(W, H, "game_side: 横スクロール強奪ドラフト試作");
     SetTargetFPS(60);
     Font font = jp::Load(30);
+    Texture2D texBg = {0};
+    bool hasBg = false;
+    {
+        const char *cands[] = {
+            "raylib_proto/assets/img/bg_nebula.png",
+            "assets/img/bg_nebula.png",
+            "img/bg_nebula.png",
+        };
+        for (auto p : cands) if (FileExists((char *)p)) { texBg = LoadTexture(p); hasBg = (texBg.id != 0); break; }
+    }
+    // 受入アセット2: タイトルロゴ (無ければ文字タイトル既存のまま)
+    Texture2D texLogo = {0};
+    bool hasLogo = false;
+    {
+        const char *cands[] = {
+            "raylib_proto/assets/img/title_logo.png",
+            "assets/img/title_logo.png",
+            "img/title_logo.png",
+        };
+        for (auto p : cands) if (FileExists((char *)p)) { texLogo = LoadTexture(p); hasLogo = (texLogo.id != 0); break; }
+    }
+    // 受入アセット3: 敵旗艦 (無ければ矩形旗艦既存のまま)
+    Texture2D texBoss = {0};
+    bool hasBoss = false;
+    {
+        const char *cands[] = {
+            "raylib_proto/assets/img/boss_flagship.png",
+            "assets/img/boss_flagship.png",
+            "img/boss_flagship.png",
+        };
+        for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
+    }
+    // 受入アセット4: SE/BGM (無ければ無音のまま。AudioDevice必須化しない)
+    bool hasAudio = false;
+    Sound seDecide = {0}, seDraft = {0}, seLaser = {0}, seBomb = {0}, seShow = {0};
+    bool hasSeDecide = false, hasSeDraft = false, hasSeLaser = false, hasSeBomb = false, hasSeShow = false;
+    Music bgm = {0};
+    bool hasBgm = false;
+    {
+        const char *seC[][2] = {
+            {"raylib_proto/assets/se/se_decide.wav", "decide"},
+            {"raylib_proto/assets/se/se_draft.wav", "draft"},
+            {"raylib_proto/assets/se/se_laser.wav", "laser"},
+            {"raylib_proto/assets/se/se_bomb.wav", "bomb"},
+            {"raylib_proto/assets/se/se_showdown.wav", "show"},
+        };
+        bool anySe = false;
+        for (auto &e : seC) if (FileExists((char *)e[0])) { anySe = true; break; }
+        const char *bgmC[] = {"raylib_proto/assets/bgm/bgm_main.wav", "assets/bgm/bgm_main.wav", "bgm/bgm_main.wav"};
+        bool anyBgm = false;
+        for (auto p : bgmC) if (FileExists((char *)p)) { anyBgm = true; break; }
+        if (anySe || anyBgm) {
+            InitAudioDevice();
+            hasAudio = IsAudioDeviceReady();
+        }
+        if (hasAudio) {
+            auto loadSe = [&](const char *p, Sound &s) -> bool {
+                const char *alt[3] = {p, nullptr, nullptr};
+                std::string a = p;
+                // raylib_proto/ 付き→無しの代替も見る
+                if (a.rfind("raylib_proto/", 0) == 0) alt[1] = a.substr(13).c_str();
+                for (int i = 0; i < 3 && alt[i]; i++) if (FileExists((char *)alt[i])) { s = LoadSound(alt[i]); return true; }
+                return false;
+            };
+            hasSeDecide = loadSe("raylib_proto/assets/se/se_decide.wav", seDecide);
+            hasSeDraft = loadSe("raylib_proto/assets/se/se_draft.wav", seDraft);
+            hasSeLaser = loadSe("raylib_proto/assets/se/se_laser.wav", seLaser);
+            hasSeBomb = loadSe("raylib_proto/assets/se/se_bomb.wav", seBomb);
+            hasSeShow = loadSe("raylib_proto/assets/se/se_showdown.wav", seShow);
+            for (auto p : bgmC) if (FileExists((char *)p)) { bgm = LoadMusicStream(p); hasBgm = true; break; }
+            if (hasBgm) { SetMusicVolume(bgm, 0.5f); PlayMusicStream(bgm); }
+        }
+    }
 
     std::mt19937 rng(12345);
     std::vector<Star> stars;
@@ -523,9 +596,11 @@ int main(int argc, char **argv) {
         st = ST_SHOWDOWN;
         flash = 1.0f; shake = 12;
         burst(640, 360, GOLD, 60, 420);
+        if (hasSeShow) PlaySound(seShow);
     };
 
     while (!WindowShouldClose()) {
+        if (hasBgm) UpdateMusicStream(bgm);
         float rawDt = GetFrameTime();
         if (rawDt > 0.05f) rawDt = 0.05f;
         frame++;
@@ -552,7 +627,7 @@ int main(int argc, char **argv) {
             titleT += rawDt;
             py = 360 + sinf(titleT * 1.6f) * 40;
             px = 240 + sinf(titleT * 0.9f) * 20;
-            if (!shotMode && pad::Decide()) startRun();
+            if (!shotMode && pad::Decide()) { if (hasSeDecide) PlaySound(seDecide); startRun(); }
         } else if (st == ST_FLY) {
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode) {
@@ -638,13 +713,13 @@ int main(int argc, char **argv) {
                         // クリック時は上で処理済みなので、ここはカーソル確定
                         // マウス直後の二重取り防止: キー系のみ
                         if (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) {
-                            if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; }
+                            if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                             else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                         }
                     }
                     // D: STG戦果スキルは全体リロード1種のみ。Xで使う
                     bool allKey = IsKeyPressed(KEY_X) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
-                    if (allKey && skillFull > 0) { skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
+                    if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
                         // shot: 0と4を自動取得
@@ -828,6 +903,7 @@ int main(int argc, char **argv) {
         if (draftIdx >= 3) top = {40, 20, 34, 255};
         if (st == ST_SHOWDOWN || st == ST_ENDING) top = {52, 18, 30, 255};
         DrawRectangleGradientV(0, 0, W, H, top, bot);
+        if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});
         DrawCircleGradient(1050, 150, 120, {50, 70, 130, 255}, {0, 0, 0, 0});
         for (auto &s : stars) {
             Color c = s.layer == 0 ? Color{70, 90, 140, 255} : (s.layer == 1 ? Color{140, 170, 220, 255} : WHITE);
@@ -933,8 +1009,14 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
             DrawRectangle(0, 180, W, 3, SKYBLUE);
             DrawRectangle(0, 437, W, 3, SKYBLUE);
-            jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
-            jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
+            if (hasLogo) {
+                float lw = 560;
+                float lh = lw * texLogo.height / (float)texLogo.width;
+                DrawTexturePro(texLogo, {0, 0, (float)texLogo.width, (float)texLogo.height}, {W / 2 - lw / 2, 190, lw, lh}, {0, 0}, 0, WHITE);
+            } else {
+                jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
+            }
+            jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 315, 24, YELLOW);
             jp::TextC(font, "決定で出撃", W / 2, 340, 22, GREEN);
             jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 378, 18, GRAY);
             jp::TextC(font, "図鑑:中堅/連鎖/完全…集めた陣形を記録", W / 2, 406, 16, GRAY);
@@ -1017,9 +1099,15 @@ int main(int argc, char **argv) {
                 float a = p.life / p.maxLife;
                 DrawCircle((int)p.x, (int)p.y, (int)(p.size * a + 1), Fade(p.c, a));
             }
-            // 敵旗艦 (右から出現)
-            DrawRectangleGradientH((int)bossX - 90, 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255});
-            DrawRectangle((int)bossX - 90, 330, 220, 30, {160, 40, 50, 255});
+            // 敵旗艦 (右から出現): 前面パネルより前に出す
+            if (hasBoss) {
+                float bw = 420;
+                float bh = bw * texBoss.height / (float)texBoss.width;
+                DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {(int)bossX - 180, 20, bw, bh}, {0, 0}, 0, WHITE);
+            } else {
+                DrawRectangleGradientH((int)bossX - 90, 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255});
+                DrawRectangle((int)bossX - 90, 330, 220, 30, {160, 40, 50, 255});
+            }
             DrawCircle((int)bossX + 40, 345, 22, {255, 90, 90, 255});
             DrawCircle((int)bossX + 40, 345, 12, WHITE);
             for (int i = 0; i < 3; i++) DrawRectangle((int)bossX - 60 + i * 50, 400, 16, 40, {80, 30, 40, 255});
@@ -1120,6 +1208,18 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (hasBg) UnloadTexture(texBg);
+    if (hasLogo) UnloadTexture(texLogo);
+    if (hasBoss) UnloadTexture(texBoss);
+    if (hasAudio) {
+        if (hasSeDecide) UnloadSound(seDecide);
+        if (hasSeDraft) UnloadSound(seDraft);
+        if (hasSeLaser) UnloadSound(seLaser);
+        if (hasSeBomb) UnloadSound(seBomb);
+        if (hasSeShow) UnloadSound(seShow);
+        if (hasBgm) UnloadMusicStream(bgm);
+        CloseAudioDevice();
+    }
     UnloadFont(font);
     CloseWindow();
     return 0;
