@@ -94,7 +94,15 @@ static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0,
 }
 
 struct FormResult { int score; std::string name; std::string ura; int mentsu; int pairs; int tanyao; int role; int kokProgress; bool kokPair; };
-// role: 0散開(未完成) 1中堅(タンヤオ) 2連鎖(ピンフ) 3完全(タンピン複合) 4三核(大三元) 5天元(国士) 6指令刻み(役牌・I-1)
+// role: 0散開(未完成) 1中堅(タンヤオ) 2連鎖(ピンフ) 3完全(タンピン複合) 4三核(大三元) 5天元(国士) 6指令刻み(役牌・I-1) 7一気通貫(I-2)
+static bool HasIkkiJun(const int cnt[34]) {
+    for (int c = 0; c < 3; c++) {
+        bool ok = true;
+        for (int n = 0; n < 9; n++) if (cnt[c * 9 + n] <= 0) { ok = false; break; }
+        if (ok) return true;
+    }
+    return false;
+}
 static const int KOKU_IDS[13] = {0,8,9,17,18,26,27,28,29,30,31,32,33};
 // design §3-3: 未完成手の段階点比べ (role→面子数→対子数→タンヤオ可否)。正ならa勝ち
 static int CompareForm(const FormResult &a, const FormResult &b) {
@@ -244,6 +252,8 @@ static FormResult EvalForm(const std::vector<int> &tiles) {
         }
     }
     if (foundDaisan) return {2000, "三核連結陣", "大三元相当", 4, 1, 0, 4, 0, false};
+    // I-2: 一気通貫1系統のみ。同色123-456-789を含む完成形。新規絵なし、既存を壊さない
+    if (found && HasIkkiJun(cnt)) return {900, "一気通貫陣", "イッキ相当", 4, 1, 0, 7, 0, false};
     // I-1: 指令刻み1家族のみ。完成形に指令牌の刻子1つ以上 (大三元除く)。新規絵なし、既存5陣形を壊さない
     if (found) {
         bool hasCmdPon = false;
@@ -363,6 +373,10 @@ int main(int argc, char **argv) {
         check("reg-tanyao-shuntsu", {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}, "完全連動陣", 3);
         // 回帰: 大三元は指令刻みに負けない (盾機核刻子 + 赤123 + 蒼5x2)
         check("reg-daisan", {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13}, "三核連結陣", 4);
+        // I-2: 一気通貫。赤123-456-789 + 蒼11 + 碧1x2
+        check("I2-ikki", {0,1,2, 3,4,5, 6,7,8, 9,10,11, 18,18}, "一気通貫陣", 7);
+        // I-2回帰: 指令刻みは残る
+        check("reg-I1-still", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令刻み陣", 6);
         // 回帰: 散開未完成
         check("reg-sankai", {0,4,9}, "散開陣形", 0);
         printf(fails == 0 ? "ALL OK\n" : "FAIL %d\n", fails);
