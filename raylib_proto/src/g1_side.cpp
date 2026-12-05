@@ -94,17 +94,21 @@ static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0,
 }
 
 struct FormResult { int score; std::string name; std::string ura; int mentsu; int pairs; int tanyao; int role; int kokProgress; bool kokPair; };
-// role: 0散開(未完成) 1中堅(タンヤオ) 2連鎖(ピンフ) 3完全(タンピン複合) 4三核(大三元) 5天元(国士)
+// role: 0散開(未完成) 1中堅(タンヤオ) 2連鎖(ピンフ) 3完全(タンピン複合) 4三核(大三元) 5天元(国士) 6指令刻み(役牌・I-1)
 static const int KOKU_IDS[13] = {0,8,9,17,18,26,27,28,29,30,31,32,33};
 // design §3-3: 未完成手の段階点比べ (role→面子数→対子数→タンヤオ可否)。正ならa勝ち
 static int CompareForm(const FormResult &a, const FormResult &b) {
-    if (a.role != b.role) return (a.role > b.role) ? 1 : -1;
-    if (a.role == 0) {
-        if (a.mentsu != b.mentsu) return (a.mentsu > b.mentsu) ? 1 : -1;
-        if (a.pairs != b.pairs) return (a.pairs > b.pairs) ? 1 : -1;
-        if (a.tanyao != b.tanyao) return (a.tanyao > b.tanyao) ? 1 : -1;
+    // I-1: 完成同士は点数で比べる (role数値順にしない。新家族追加で既存順序を壊さない)
+    bool aDone = (a.role != 0), bDone = (b.role != 0);
+    if (aDone != bDone) return aDone ? 1 : -1;
+    if (aDone && bDone) {
+        if (a.score != b.score) return (a.score > b.score) ? 1 : -1;
+        if (a.role != b.role) return (a.role > b.role) ? 1 : -1;
         return 0;
     }
+    if (a.mentsu != b.mentsu) return (a.mentsu > b.mentsu) ? 1 : -1;
+    if (a.pairs != b.pairs) return (a.pairs > b.pairs) ? 1 : -1;
+    if (a.tanyao != b.tanyao) return (a.tanyao > b.tanyao) ? 1 : -1;
     return 0;
 }
 
@@ -240,6 +244,12 @@ static FormResult EvalForm(const std::vector<int> &tiles) {
         }
     }
     if (foundDaisan) return {2000, "三核連結陣", "大三元相当", 4, 1, 0, 4, 0, false};
+    // I-1: 指令刻み1家族のみ。完成形に指令牌の刻子1つ以上 (大三元除く)。新規絵なし、既存5陣形を壊さない
+    if (found) {
+        bool hasCmdPon = false;
+        for (int i = 27; i < 34; i++) if (cnt[i] >= 3) { hasCmdPon = true; break; }
+        if (hasCmdPon) return {800, "指令刻み陣", "役牌相当", 4, 1, 0, 6, 0, false};
+    }
     if (found) {
         if (foundTanyao && foundShuntsu) return {1000, "完全連動陣", "タンヤオ+ピンフ複合(通称タンピン)", 4, 1, 1, 3, 0, false};
         if (foundTanyao) return {600, "中堅集結陣", "タンヤオ相当", 4, 1, 1, 1, 0, false};
@@ -333,7 +343,31 @@ static void SaveShot(const char *name) {
 
 int main(int argc, char **argv) {
     bool shotMode = false;
-    for (int i = 1; i < argc; i++) if (strcmp(argv[i], "--shot") == 0) shotMode = true;
+    bool testForms = false;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--shot") == 0) shotMode = true;
+        if (strcmp(argv[i], "--test-forms") == 0) testForms = true;
+    }
+    if (testForms) {
+        // I-1回帰: 判定のみ検証 (窓なし)。既存5陣形を壊さないこと
+        int fails = 0;
+        auto check = [&](const char *label, const std::vector<int> &hand, const char *wantName, int wantRole) {
+            FormResult r = EvalForm(hand);
+            bool ok = (r.name == wantName && r.role == wantRole);
+            printf("%s: got %s(role %d) want %s(role %d) %s\n", label, r.name.c_str(), r.role, wantName, wantRole, ok ? "OK" : "NG");
+            if (!ok) fails++;
+        };
+        // 指令刻み: 赤123 赤456 碧789 指令1x3 + 指令4x2
+        check("I1-honor-pon", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令刻み陣", 6);
+        // 回帰: タンヤオ順子のみ (赤234 赤567 碧234 碧567 + 赤8x2)
+        check("reg-tanyao-shuntsu", {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}, "完全連動陣", 3);
+        // 回帰: 大三元は指令刻みに負けない (盾機核刻子 + 赤123 + 蒼5x2)
+        check("reg-daisan", {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13}, "三核連結陣", 4);
+        // 回帰: 散開未完成
+        check("reg-sankai", {0,4,9}, "散開陣形", 0);
+        printf(fails == 0 ? "ALL OK\n" : "FAIL %d\n", fails);
+        return fails == 0 ? 0 : 1;
+    }
 
     InitWindow(W, H, "game_side: 横スクロール強奪ドラフト試作");
     SetTargetFPS(60);
@@ -461,6 +495,11 @@ int main(int argc, char **argv) {
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     int endWin = 0; // 1勝 0負
+    // H: 図鑑前面モード土台。既定チップ・クリア後アンロック・保存復帰。判定は触らず描画分岐のみ
+    bool catalogFront = false;
+    bool catalogUnlocked = false;
+    { FILE *f = fopen("catalog.dat", "r"); if (f) { int a = 0, b = 0; if (fscanf(f, "%d %d", &a, &b) == 2) { catalogFront = (a != 0); catalogUnlocked = (b != 0); } fclose(f); } }
+    auto saveCatalog = [&]() { FILE *f = fopen("catalog.dat", "w"); if (f) { fprintf(f, "%d %d\n", catalogFront ? 1 : 0, catalogUnlocked ? 1 : 0); fclose(f); } };
 
     auto burst = [&](float x, float y, Color c, int n, float spd) {
         for (int i = 0; i < n && (int)parts.size() < 590; i++) {
@@ -836,6 +875,8 @@ int main(int argc, char **argv) {
         } else if (st == ST_ENDING) {
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
             if (frame % 6 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
+            // H: クリアで図鑑アンロック。次回から前面切替可。保存復帰する
+            if (!catalogUnlocked) { catalogUnlocked = true; saveCatalog(); }
             if (!shotMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
         } else if (st == ST_GAMEOVER) {
             if (!shotMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
@@ -1042,6 +1083,11 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_TITLE) {
+            // H: 前面切替はアンロック後のみ。Cキー/パッドYで切替。保存復帰する
+            if (!shotMode && catalogUnlocked) {
+                bool tg = IsKeyPressed(KEY_C) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP);
+                if (tg) { catalogFront = !catalogFront; saveCatalog(); }
+            }
             DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
             DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
             DrawRectangle(0, 180, W, 3, SKYBLUE);
@@ -1056,7 +1102,10 @@ int main(int argc, char **argv) {
             jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 315, 24, YELLOW);
             jp::TextC(font, "決定で出撃", W / 2, 340, 22, GREEN);
             jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 378, 18, GRAY);
-            jp::TextC(font, "図鑑:中堅/連鎖/完全…集めた陣形を記録", W / 2, 406, 16, GRAY);
+            jp::TextC(font, "図鑑:中堅/連鎖/完全…集めた陣形を記録", W / 2, 398, 16, GRAY);
+            // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
+            if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 418, 16, GOLD);
+            else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中 Cで前面" : "図鑑:チップ表示中", W / 2, 418, 16, GRAY);
         }
 
         if (st == ST_DRAFT) {
@@ -1216,7 +1265,10 @@ int main(int argc, char **argv) {
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
                 jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 18, GRAY);
-                if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 420, 22, SKYBLUE);
+                // H: ENDING通算1行。図鑑の答え合わせは1行のみ
+                if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 412, 16, GOLD);
+                else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 412, 16, GRAY);
+                if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 436, 22, SKYBLUE);
             } else {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
                 jp::TextC(font, bossForm.name.c_str(), W / 2, 320, 40, RED);

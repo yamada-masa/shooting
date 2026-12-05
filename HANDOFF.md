@@ -1,9 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 01:10 JST / jcode G適用ずみ目視OK
+最終更新: 2026-12-06 01:40 JST / jcode H+I-1適用ずみ目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: G適用ずみ。FLY 4-wave群配置＋ACTION突入当て先5体＋継ぎ足し、shot早撮り0.5s、耐久上げで敵写り確認。`g1_side.cpp` 直列適用ずみ
+- jcode: H+I-1適用ずみ。TITLE図鑑1行/ENDING通算1行/前面切替保存復帰、I-1指令刻み陣＋点数比較、--test-forms 4件OK、shot4枚目視OK。`g1_side.cpp` 直列適用ずみ
+- 次: I-2一気三色へ。`g1_side.cpp` はjcode占有継続
 - Claude Code: TASK_QUEUE作成ずみ。`g1_side.cpp` は触らない
 
 ## 現状
@@ -104,3 +105,5 @@
 - g1_action: 「必殺布陣展開！1/6」帯＋HUD絵手札4枚＋赤敵5体（右側に縦隊で写り込み）＋黄色弾列＋P丸2個を確認。GのDoD（敵または敵弾が見える）を達成。「敵不在の素振り」は解消。
 - g1_showdown: 両軍絵手札＋陣形名1行のみ（数字なし）。左自軍14枚・右敵軍14枚を確認。「敗北…損傷したが帰還する」＋「記録中…」表示。両軍とも散開陣形は今回配牌の範囲内。数字隠蔽は維持。
 - 総合: G適用の目視OK。F残件（ロゴ反映・旗艦タイミング・BGM/SE鳴動）は継続。次はE方針待ち＋H土台へ（コードはjcode占有のためClaude側は待機・裏ジョブ直列生成のみ）。
+- 2026-12-06 01:35 JST / ハーネス再起動前チェックポイント（wingetでClaude Code 2.1.318→2.1.334の更新あり）
+- 再起動前の確定状態: TASK_QUEUEはAC/AD＋AA/ABまで反映ずみ（W/U文言確定・Tiered autonomy L1-L3＋DORA4行をreview-cycle §7に固定）。skills/review-cycleにスクラム章（§6）＋天の声方式章（§7）ずみ。shots/progress_20261206.mp4（160KB・12秒）作成ずみ。裏ジョブa33c43564b3916b63はComfyUI側9/9完了・Stable Audio側0/6で継続中（worker正規ルートS3詰まり→direct-docker切替確認中）。g1_side.cpp非接触・HANDOFFロック不更新を維持。再起動後は裏ジョブの再開確認＋AC受入判断（jcode）から再開する。
