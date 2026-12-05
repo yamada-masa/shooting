@@ -1,0 +1,8 @@
+raylib_proto/build*/
+raylib_proto/build/
+raylib_proto/build-mingw/
+raylib_proto/build-fresh/
+raylib_proto/build-pig/
+raylib_proto/build2/
+*.exe
+src/balance_check.exe

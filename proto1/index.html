@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BREAK THROUGH // OVERDRIVE - Proto1 Core Loop</title>
+<style>
+:root{--bg:#05070f;--neon:#00f0ff;--pink:#ff2d78;--yel:#ffe14d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#dff6ff;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow:hidden}
+#wrap{display:flex;flex-direction:column;height:100vh}
+#hud{display:flex;gap:12px;align-items:center;padding:8px 12px;background:#0a1020;border-bottom:1px solid #123}
+#hud b{color:var(--neon)} .tag{padding:2px 8px;border:1px solid var(--neon);border-radius:20px;font-size:12px}
+.tag.ON{background:var(--neon);color:#001318;font-weight:bold}
+.tag.OVERHEAT{border-color:var(--pink);color:var(--pink)}.tag.OVERHEAT.ON{background:var(--pink);color:#fff}
+.tag.DAMAGED{border-color:#ff6b6b;color:#ff6b6b}.tag.DAMAGED.ON{background:#ff6b6b;color:#fff}
+#stage{position:relative;flex:1}canvas{width:100%;height:100%;display:block;background:radial-gradient(ellipse at 50% 120%,#0b1e3a 0%,#05070f 60%)}
+#op{position:absolute;left:12px;top:10px;max-width:380px;background:rgba(3,12,20,.82);border:1px solid #144;border-left:3px solid var(--neon);padding:8px 10px;font-size:13px;line-height:1.5}
+#op .who{font-size:11px;color:var(--neon);letter-spacing:.1em}
+#phaseBanner{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#phaseBanner.show{opacity:1}
+#phaseBanner div{font-size:42px;font-weight:900;letter-spacing:.12em;text-shadow:0 0 20px var(--neon),0 0 60px var(--neon);background:rgba(0,0,0,.45);padding:6px 22px;border:1px solid var(--neon)}
+#cutin{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(ellipse at center,rgba(0,240,255,.08),rgba(0,0,0,.72));backdrop-filter:blur(1px)}
+#cutin.show{display:flex}
+#cutin h2{margin:0 0 4px;font-size:28px;letter-spacing:.2em;color:#fff;text-shadow:0 0 18px var(--pink)}
+#cutin p{margin:0 0 14px;font-size:13px;color:#9fd}
+#cards{display:flex;gap:14px}
+.card{width:200px;min-height:230px;background:linear-gradient(180deg,#0d1628,#080d1a);border:1px solid var(--neon);border-radius:10px;padding:12px;cursor:pointer;transition:transform .12s,box-shadow .12s;position:relative}
+.card:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 0 24px rgba(0,240,255,.6)}
+.card h3{margin:0 0 6px;font-size:15px}.card .ic{font-size:34px}.card p{font-size:12px;line-height:1.5;color:#bfe9ff}
+.card .eff{margin-top:8px;font-size:11px;color:var(--yel)}
+.card small{color:#7aa}.card.sealed{opacity:.45;filter:grayscale(1)}
+#actionFx{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:none}
+#actionFx.show{display:flex}#actionFx div{font-size:52px;font-weight:900;color:#fff;text-shadow:0 0 30px var(--pink),0 0 80px var(--pink);animation:pop .9s ease-out}
+@keyframes pop{0%{transform:scale(.5);opacity:0}20%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:0}}
+#end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.85);flex-direction:column;text-align:center;padding:20px}
+#end.show{display:flex}#end h1{font-size:34px;margin:0 0 10px}#end p{max-width:560px;line-height:1.7}
+button{background:var(--neon);border:0;padding:10px 22px;font-weight:800;border-radius:6px;cursor:pointer;margin-top:12px}
+#hint{font-size:11px;color:#789;padding:4px 12px}
+kbd{background:#182238;border:1px solid #334;padding:0 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="hud">
+<span>PHASE <b id="ph">1</b>/5 <span id="phname">前衛艦隊突破</span></span>
+<span id="tags"></span>
+<span style="margin-left:auto">CHARGE: <b id="charge">0</b> / SYNC:<b id="sync">-</b></span>
+</div>
+<div id="stage">
+<canvas id="cv"></canvas>
+<div id="op"><div class="who">OPERATOR // YUI</div><div id="optext">自動飛行中。このプロトは操作不要だよ。危機が来たら3枚から選んで！</div></div>
+<div id="phaseBanner"><div id="phaseBannerText">PHASE 1</div></div>
+<div id="cutin"><h2>⚠ WARNING ⚠</h2><p id="cutinSub">timeScale = 0.05 … 選択せよ！ [1][2][3]キーでも可</p><div id="cards"></div></div>
+<div id="actionFx"><div id="actionFxText">GRAZE DIVE!</div></div>
+<div id="end"><h1 id="endTitle"></h1><p id="endText"></p><button onclick="location.reload()">もう1周 (R)</button></div>
+</div>
+<div id="hint">Proto1: コアループ検証用。AUTO_FLY → CUTIN_SLOW → ACTION_PLAY のみ実装。絵は箱と点。Rでリスタート。どのカードでも突破できるがタグが変わるのを確認してね。</div>
+</div>
+<script>
+// ===== Data =====
+const PHASES=[
+{name:"前衛艦隊突破",op:"正面に弾幕カーテン！どれ選んでも抜けられるよ。演出とタグの違いを見てみて。",density:1},
+{name:"隕石・デブリ地帯",op:"デブリとレーザーの複合だよ。STEALTH持ってると不意打ちが出るかも。",density:1.3},
+{name:"ライバル機ドッグファイト",op:"ライバル機だ…華麗に捌く？ボロボロで押す？君のタグ次第だよ。",density:1.6},
+{name:"要塞防衛網",op:"画面が埋まるよ。CHARGEの仕上げどき！OVERHEATも悪くない。",density:2.0},
+{name:"コア殲滅戦",op:"最後だよ！CHARGE3でオーバードライブ砲が撃てる。SYNCがあれば真ルート！",density:2.3}];
+const CARDS=[
+{id:"barrel",name:"緊急バレルロール",ic:"🌀",desc:"安全にすり抜ける。リスクゼロ。",eff:"タグなし / 安定",act:"BARREL ROLL!"},
+{id:"graze",name:"グレイズ・ダイブ",ic:"⚡",desc:"ギリギリをかすめて突破。カメラが弾スレスレ。",eff:"CHARGE +1",act:"GRAZE DIVE!"},
+{id:"reflect",name:"リフレクト・シールド",ic:"🛡️",desc:"レーザーを正面から弾き返す。",eff:"成功で SYNC付与",act:"REFLECT!"},
+{id:"debris",name:"デブリ・ブラスト",ic:"💨",desc:"隕石を砕いて煙幕。",eff:"STEALTH付与",act:"SMOKE!"},
+{id:"burner",name:"アフターバーナー突撃",ic:"🔥",desc:"被弾覚悟のゼロ距離射撃。",eff:"OVERHEAT + DAMAGED",act:"BURNER CHARGE!"},
+{id:"chaff",name:"チャフ＆フレア",ic:"✨",desc:"ミサイルを撹乱して無効化。",eff:"次フェーズ密度DOWN",act:"CHAFF!"},
+{id:"siphon",name:"エネルギー・サイフォン",ic:"🔋",desc:"敵エネルギーを吸収。",eff:"CHARGE +1",act:"SIPHON!"},
+{id:"phantom",name:"ファントム・ステップ",ic:"👻",desc:"STEALTH時のみ真価。死角にワープ。",eff:"STEALTHがあれば大DMG",act:"PHANTOM!"},
+{id:"limiter",name:"リミッター解除",ic:"⛓️",desc:"タグ効果2倍、ただし機体損傷。",eff:"DAMAGED (次回2倍判定)",act:"LIMITER OFF!"},
+{id:"pile",name:"パイルバンカー",ic:"🔨",desc:"OVERHEAT時に超威力。零距離爆発。",eff:"OVERHEATで超火力",act:"PILE BUNKER!"},
+{id:"scan",name:"タクティカル・スキャン",ic:"📡",desc:"次回手札4枚、有利ドロー。",eff:"次回4枚ドロー",act:"SCANNING..."},
+{id:"odcannon",name:"オーバードライブ砲",ic:"☄️",desc:"CHARGE3消費の必殺。極太ビーム。",eff:"要CHARGE3 / 最終専用",act:"OVERDRIVE!!"}];
+let phase=0, tags=new Set(), charge=0, sync=false, densityDown=false, scanNext=false, limiter=false, bullets=[], parts=[], stars=[], ship={x:.5,y:.78,roll:0}, state="AUTO", autoT=0, slowT=0;
+// ===== Canvas =====
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+function resize(){cv.width=cv.clientWidth;cv.height=cv.clientHeight}addEventListener('resize',resize);resize();
+for(let i=0;i<120;i++)stars.push({x:Math.random(),y:Math.random(),s:Math.random()*2+.5,v:Math.random()*1.5+.5});
+function spawnBullet(d){const n=densityDown?4:8;for(let i=0;i<n;i++)bullets.push({x:Math.random(),y:-.05-Math.random()*.3,v:(.003+Math.random()*.004)*PHASES[phase].density,sz:3+Math.random()*4,hue:Math.random()<.3?320:190});}
+function update(dt){
+ const W=cv.width,H=cv.height;
+ // stars
+ ctx.fillStyle="#05070f";ctx.fillRect(0,0,W,H);
+ let spd=state==="CUTIN"?0.05:1;
+ for(const s of stars){s.y+=s.v*0.004*spd*(1+phase*.2);if(s.y>1)s.y=0;ctx.fillStyle="#9fd";ctx.fillRect(s.x*W,s.y*H,s.s,s.s*3);}
+ // bullets
+ if(state==="AUTO"){autoT+=dt;if(Math.random()<.1)spawnBullet(1);if(autoT>9){enterCutin();}}
+ if(state==="CUTIN"){slowT+=dt;}
+ const bs=state==="CUTIN"?0.05:1;
+ ctx.save();
+ if(state==="ACTION"){ctx.translate((Math.random()-.5)*12,(Math.random()-.5)*12);}
+ for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.y+=b.v*bs*dt*60*.3;
+  const bx=b.x*W,by=b.y*H;
+  ctx.fillStyle=b.hue===320?"#ff2d78":"#00f0ff";ctx.shadowBlur=12;ctx.shadowColor=ctx.fillStyle;
+  ctx.beginPath();ctx.arc(bx,by,b.sz,0,7);ctx.fill();ctx.shadowBlur=0;
+  if(b.y>1.05)bullets.splice(i,1);}
+ // ship (low-poly box fighter)
+ const sx=ship.x*W+Math.sin(performance.now()/500)*10, sy=ship.y*H;
+ ctx.save();ctx.translate(sx,sy);ctx.rotate(ship.roll);
+ ctx.fillStyle="#0ff";ctx.fillRect(-22,-6,44,12);ctx.fillStyle="#fff";ctx.fillRect(-6,-16,12,32);ctx.fillStyle="#ff2d78";ctx.fillRect(-26,0,6,4);ctx.fillRect(20,0,6,4);
+ ctx.restore();
+ // particles
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.l-=dt;ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.c;ctx.fillRect(p.x*W,p.y*H,3,3);ctx.globalAlpha=1;if(p.l<=0)parts.splice(i,1);}
+ ctx.restore();
+ requestAnimationFrame(()=>update(1/60));
+}
+function burst(n,c){for(let i=0;i<n;i++)parts.push({x:ship.x,y:ship.y,vx:(Math.random()-.5)*.02,vy:(Math.random()-.5)*.02,l:.6+Math.random(),c:c||"#0ff"});}
+function renderTags(){
+ const order=["OVERHEAT","STEALTH","DAMAGED","SYNC"];
+ let h=order.map(t=>`<span class="tag ${t} ${tags.has(t)?"ON":""}">${t}</span>`).join(" ");
+ document.getElementById('tags').innerHTML=h;
+ document.getElementById('charge').textContent=charge;
+ document.getElementById('sync').textContent=sync?"★":"-";
+ document.getElementById('ph').textContent=phase+1;
+ document.getElementById('phname').textContent=PHASES[phase].name;
+}
+function drawHand(){
+ let pool=[...CARDS.filter(c=>!["odcannon","phantom"].includes(c.id))];
+ // synergy: STEALTH -> phantom in pool, CHARGE3 or final -> odcannon
+ if(tags.has("STEALTH")&&Math.random()<.6)pool.push(CARDS.find(c=>c.id==="phantom"));
+ if(charge>=3||phase===4)pool.push(CARDS.find(c=>c.id==="odcannon"));
+ // scan -> 4 cards
+ const n=scanNext?4:3;scanNext=false;
+ // shuffle pick
+ pool.sort(()=>Math.random()-.5);
+ let hand=pool.slice(0,n);
+ // sealed logic: DAMAGED seals barrel? design says some evasion sealed -> seal barrel when DAMAGED
+ hand=hand.map(c=>({...c,sealed:(tags.has("DAMAGED")&&c.id==="barrel")}));
+ const el=document.getElementById('cards');el.innerHTML="";
+ hand.forEach((c,i)=>{
+  const d=document.createElement('div');d.className="card"+(c.sealed?" sealed":"");
+  d.innerHTML=`<div class="ic">${c.ic}</div><h3>${i+1}. ${c.name}</h3><p>${c.desc}</p><div class="eff">${c.eff}</div><small>${c.id}</small>`;
+  d.onclick=()=>choose(c);el.appendChild(d);
+ });
+ window._hand=hand;
+}
+function enterCutin(){
+ state="CUTIN";slowT=0;bullets.forEach(b=>b.v*=.3);
+ document.getElementById('cutin').classList.add('show');
+ document.getElementById('cutinSub').textContent=`PHASE ${phase+1} 危機！ timeScale=0.05 … 選べ！ [1][2][3]${scanNext?"(4)":""}キー`;
+ document.getElementById('optext').textContent="⚠ 危機だよ！どれでも抜けられるけど、この先が変わるよ。タグを見て選んで！";
+ drawHand();
+}
+function choose(c){
+ if(state!=="CUTIN")return;
+ if(c.sealed){document.getElementById('optext').textContent="そのカードはDAMAGEDで封印されてる！別のにして！";return;}
+ document.getElementById('cutin').classList.remove('show');
+ state="ACTION";
+ // fx text
+ const fx=document.getElementById('actionFx');document.getElementById('actionFxText').textContent=c.act;fx.classList.add('show');
+ setTimeout(()=>fx.classList.remove('show'),950);
+ ship.roll=c.id==="barrel"?Math.PI*2:0;
+ burst(80,c.id==="pile"||c.id==="burner"?"#ff2d78":"#00f0ff");
+ bullets=[]; // clear =爽快に突破
+ // tag logic
+ let msg="";
+ if(c.id==="graze"||c.id==="siphon"){charge++;msg=`CHARGE+1 (${charge}) `;}
+ if(c.id==="reflect"){tags.add("SYNC");sync=true;msg+="SYNC獲得！真エンド条件！ ";}
+ if(c.id==="debris"){addTag("STEALTH");msg+="STEALTH獲得！次は不意打ちが出るよ ";}
+ if(c.id==="burner"){addTag("OVERHEAT");addTag("DAMAGED");msg+="OVERHEAT+DAMAGED！捨て身だ… ";}
+ if(c.id==="chaff"){densityDown=true;msg+="次フェーズ密度DOWN ";}
+ if(c.id==="limiter"){addTag("DAMAGED");limiter=true;msg+="次回2倍！ただしDAMAGED ";}
+ if(c.id==="scan"){scanNext=true;msg+="次回4枚ドロー ";}
+ if(c.id==="phantom"){msg+=tags.has("STEALTH")?"STEALTH不意打ち大成功！ ":"STEALTHなしで不発気味… ";}
+ if(c.id==="pile"){msg+=tags.has("OVERHEAT")?"OVERHEAT超火力で爆砕！ ":"通常ヒット ";}
+ if(c.id==="barrel"){msg+="安全に回避。 ";}
+ if(c.id==="odcannon"){if(charge>=3){charge-=3;msg+="CHARGE3消費！極太ビーム！ ";}else msg+="最終の力で発射！ ";}
+ if(limiter&&c.id!=="limiter"){msg+="(リミッター2倍適用) ";limiter=false;}
+ document.getElementById('optext').textContent="✔ "+c.name+"！ "+msg;
+ renderTags();
+ setTimeout(nextPhase,1400);
+}
+function addTag(t){tags.add(t);if(tags.size>2){const first=[...tags][0];if(first!==t){tags.delete(first);}}renderTags();}
+function nextPhase(){
+ phase++;densityDown=false;autoT=0;
+ if(phase>=5){showEnd();return;}
+ state="AUTO";
+ const b=document.getElementById('phaseBanner');document.getElementById('phaseBannerText').textContent="PHASE "+(phase+1)+" // "+PHASES[phase].name;
+ b.classList.add('show');setTimeout(()=>b.classList.remove('show'),1400);
+ document.getElementById('optext').textContent=PHASES[phase].op;
+ renderTags();
+}
+function showEnd(){
+ state="END";let t,tx;
+ const hasS=tags.has("STEALTH"),hasD=tags.has("DAMAGED")||tags.has("OVERHEAT");
+ if(sync&&charge>=1){t="Ending A：エースの帰還 ✈";tx="SYNCとCHARGEを活かした完全勝利。無傷で帰還する王道エンド。おかえり、エース！";}
+ else if(hasD){t="Ending B：満身創痍の英雄 🔥";tx="DAMAGED / OVERHEATを抱えた捨て身の特攻で相打ち覚悟の勝利。機体はボロボロ、でも心は熱い。";}
+ else if(hasS){t="Ending C：影の暗殺者 🌙";tx="STEALTHを駆使し、気づかれずコア破壊。誰も君を見なかった。クールエンド。";}
+ else{t="Ending A-：無難な帰還";tx="タグなしの安全プレイ。帰還はできたが、伝説にはならなかった。もう1周でタグを狙ってみて！";}
+ document.getElementById('endTitle').textContent=t;document.getElementById('endText').textContent=tx+"（tags: "+[...tags].join(",")+" / CHARGE:"+charge+"）";
+ document.getElementById('end').classList.add('show');
+}
+addEventListener('keydown',e=>{
+ if(e.key==="r"||e.key==="R")location.reload();
+ const n=parseInt(e.key)-1;if(state==="CUTIN"&&window._hand&&window._hand[n])choose(window._hand[n]);
+});
+renderTags();requestAnimationFrame(()=>update(1/60));
+setTimeout(()=>{const b=document.getElementById('phaseBanner');document.getElementById('phaseBannerText').textContent="PHASE 1 // 前衛艦隊突破";b.classList.add('show');setTimeout(()=>b.classList.remove('show'),1400);},300);
+</script>
+</body>
+</html>
