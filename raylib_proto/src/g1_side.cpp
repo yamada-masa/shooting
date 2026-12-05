@@ -172,8 +172,6 @@ static void SaveShot(const char *name) {
     Image img = LoadImageFromScreen();
     std::filesystem::create_directories("shots");
     ExportImage(img, TextFormat("shots/%s", name));
-    std::filesystem::create_directories("raylib_proto/shots");
-    ExportImage(img, TextFormat("raylib_proto/shots/%s", name));
     UnloadImage(img);
 }
 
@@ -739,7 +737,6 @@ int main(int argc, char **argv) {
             float k = 1 - stateT / flyDur;
             if (k < 0) k = 0;
             DrawRectangle(0, 60, (int)(W * (1 - k)), 4, SKYBLUE);
-            jp::Text(font, "自機操作:方向キー・スティック/WASD 弾は自動 被弾注意", 920, 36, 16, GRAY);
         }
 
         if (st == ST_TITLE) {
@@ -748,10 +745,9 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 180, W, 3, SKYBLUE);
             DrawRectangle(0, 437, W, 3, SKYBLUE);
             jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
-            jp::TextC(font, "自機は手動操作 9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
-            jp::TextC(font, "赤・蒼・碧・指令チップで陣形を作れ 敵と第三勢力も吸収する", W / 2, 305, 20, LIGHTGRAY);
-            jp::TextC(font, "決定ボタンで出撃 (体力100 敵弾と接触に注意)", W / 2, 340, 22, GREEN);
-            jp::TextC(font, "移動:方向キー・スティック/WASD 決定:Z/Enter/パッドA・マウス可", W / 2, 378, 18, GRAY);
+            jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
+            jp::TextC(font, "決定で出撃", W / 2, 340, 22, GREEN);
+            jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 378, 18, GRAY);
         }
 
         if (st == ST_DRAFT) {
@@ -854,17 +850,39 @@ int main(int argc, char **argv) {
             // 自軍
             DrawRectangle(140, 190, 460, 220, {14, 30, 20, 255});
             DrawRectangleLines(140, 190, 460, 220, showWin ? GOLD : GRAY);
-            jp::TextC(font, "自軍", 370, 200, 24, GREEN);
-            jp::TextC(font, myForm.name.c_str(), 370, 235, 44, GOLD);
-            jp::TextC(font, TextFormat("力 %d%s", myForm.score + (allyHelp ? 15 : 0), allyHelp ? " (友軍+15)" : ""), 370, 295, 26, WHITE);
-            jp::TextC(font, TilesLine(myTiles).c_str(), 370, 335, 15, LIGHTGRAY);
+            jp::TextC(font, myForm.name.c_str(), 370, 200, 30, GOLD);
+            {
+                std::vector<int> s = SortedTiles(myTiles);
+                float hx = 160;
+                for (size_t i = 0; i < s.size() && i < 12; i++) {
+                    DrawChipTile(font, s[i], hx, 248, 32, 52, false);
+                    hx += 35;
+                }
+                hx = 160;
+                for (size_t i = 12; i < s.size() && hx < 580; i++) {
+                    DrawChipTile(font, s[i], hx, 306, 32, 52, false);
+                    hx += 35;
+                }
+            }
+            // 数字は出さない (絵表示ルール: 陣形名1行だけ)
             // 敵軍
             DrawRectangle(680, 190, 460, 220, {30, 14, 18, 255});
             DrawRectangleLines(680, 190, 460, 220, showWin ? GRAY : RED);
-            jp::TextC(font, "敵軍", 910, 200, 24, RED);
-            jp::TextC(font, bossForm.name.c_str(), 910, 235, 44, {255, 120, 120, 255});
-            jp::TextC(font, TextFormat("力 %d", bossForm.score), 910, 295, 26, WHITE);
-            jp::TextC(font, TilesLine(bossTiles).c_str(), 910, 335, 15, LIGHTGRAY);
+            jp::TextC(font, bossForm.name.c_str(), 910, 200, 30, {255, 120, 120, 255});
+            {
+                std::vector<int> s = SortedTiles(bossTiles);
+                float hx = 700;
+                for (size_t i = 0; i < s.size() && i < 12; i++) {
+                    DrawChipTile(font, s[i], hx, 250, 32, 52, false);
+                    hx += 35;
+                }
+                hx = 700;
+                for (size_t i = 12; i < s.size() && hx < 1120; i++) {
+                    DrawChipTile(font, s[i], hx, 308, 32, 52, false);
+                    hx += 35;
+                }
+            }
+            // 数字は出さない (絵表示ルール: 陣形名1行だけ)
             if (allyHelp) {
                 DrawRectangle(340, 425, 600, 60, {20, 30, 60, 255});
                 DrawRectangleLines(340, 425, 600, 60, SKYBLUE);
@@ -880,12 +898,12 @@ int main(int argc, char **argv) {
             if (endWin == 1) {
                 jp::TextC(font, "作戦成功！", W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
-                jp::TextC(font, TextFormat("自軍 %d 対 敵軍 %d  得点 %d", myForm.score + (allyHelp ? 15 : 0), bossForm.score, score), W / 2, 380, 24, WHITE);
+                // 数字は出さない (絵表示ルール: 陣形名1行だけ)
                 if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 420, 22, SKYBLUE);
             } else {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
                 jp::TextC(font, bossForm.name.c_str(), W / 2, 320, 40, RED);
-                jp::TextC(font, TextFormat("自軍 %s 対 敵軍 %d", myForm.name.c_str(), bossForm.score), W / 2, 380, 24, WHITE);
+                // 数字は出さない (絵表示ルール: 陣形名1行だけ)
                 jp::TextC(font, TextFormat("体力 %d で帰還", hp), W / 2, 420, 22, LIGHTGRAY);
             }
             if (stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, GRAY);
