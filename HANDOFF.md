@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-06 00:10 JST / jcode B/C完了・残務整理中
+最終更新: 2026-12-06 00:21 JST / jcode D適用ずみ・目視OK
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: 残務整理中。適用ずみC草案を削除ずみ→HANDOFF更新→D準備へ
-- Claude Code: `raylib_proto/src/g1_side.cpp` はjcode整理終わるまで不可侵
+- jcode: D適用ずみ→ビルド→shot目視OK→コミット待ち
+- Claude Code: アセット生成中。`raylib_proto/src/g1_side.cpp` はjcode作業終わるまで不可侵
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる

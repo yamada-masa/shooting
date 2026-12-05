@@ -298,6 +298,31 @@ static void BestPair(const std::vector<int> &mine, const int offer[9], int &bi, 
         if (r.score > bs) { bs = r.score; bi = i; bj = j; }
     }
 }
+// D: ヒント1行「○○まであと2枚！」＋国士は「13種中N種・対子あり/なし」。数字スコアは出さない
+static std::string HintOneLine(const std::vector<int> &mine, const int offer[9]) {
+    int bi = -1, bj = -1, bs = -1;
+    FormResult best{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
+    for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
+        std::vector<int> t = mine; t.push_back(offer[i]); t.push_back(offer[j]);
+        FormResult r = EvalForm(t);
+        if (r.score > bs) { bs = r.score; bi = i; bj = j; best = r; }
+    }
+    if (bi < 0) return "候補なし";
+    if (best.role == 5) {
+        char b[96];
+        snprintf(b, sizeof(b), "天元一撃まであと2枚！ 13種中%d種・対子%s", best.kokProgress, best.kokPair ? "あり" : "なし");
+        return std::string(b);
+    }
+    // 現状の到達形から次に狙える本命だけ出す（中堅→連鎖→完全の順で段階化）
+    FormResult cur = EvalForm(mine);
+    const char *target = "中堅集結";
+    if (cur.role >= 1) target = "連鎖連結";
+    if (cur.role >= 2) target = "完全連動";
+    if (best.role > cur.role) target = best.name.c_str();
+    char b[96];
+    snprintf(b, sizeof(b), "%sまであと2枚！", target);
+    return std::string(b);
+}
 
 static void SaveShot(const char *name) {
     Image img = LoadImageFromScreen();
@@ -617,11 +642,9 @@ int main(int argc, char **argv) {
                             else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                         }
                     }
-                    // STG戦果スキル: X=全体リロード C=個別リロード(カーソル)
+                    // D: STG戦果スキルは全体リロード1種のみ。Xで使う
                     bool allKey = IsKeyPressed(KEY_X) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
-                    bool oneKey = IsKeyPressed(KEY_C) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP);
-                    if (allKey && skillFull > 0) { skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawWall(); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
-                    if (oneKey && skillOne > 0) { skillOne--; offer[cursor] = drawWall(); picked[cursor] = false; if (pickCount > 0 && fullT > 0) { pickCount = 0; fullT = 0; } }
+                    if (allKey && skillFull > 0) { skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
                         // shot: 0と4を自動取得
@@ -726,11 +749,8 @@ int main(int argc, char **argv) {
                         b.dead = true; e.hp -= 1;
                         if (e.hp <= 0) {
                             e.dead = true; score += e.kind == 1 ? 150 : 100;
-                            killCount++; // STG戦果→スキル変換 (5種)
-                            if (killCount >= 5) { killCount = 0; if (skillCall < 3) skillCall++; ftexts.push_back({e.x, e.y - 24, 1.2f, "色呼び+1", GOLD}); }
-                            else if (killCount == 4) { skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
-                            else if (killCount == 3) { skillFreeze++; ftexts.push_back({e.x, e.y - 24, 1.0f, "時間凍結+1", WHITE}); }
-                            else if (killCount == 2) { skillOne++; skillWall++; ftexts.push_back({e.x, e.y - 24, 0.9f, "個別+障壁+1", GREEN}); }
+                            killCount++; // D: 全体リロード1種に絞り。他4種は凍結
+                            if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
                             if (rng() % 3 == 0) caps.push_back({e.x, e.y});
                             ftexts.push_back({e.x, e.y, 0.8f, "+100", YELLOW});
@@ -917,6 +937,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 265, 24, YELLOW);
             jp::TextC(font, "決定で出撃", W / 2, 340, 22, GREEN);
             jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 378, 18, GRAY);
+            jp::TextC(font, "図鑑:中堅/連鎖/完全…集めた陣形を記録", W / 2, 406, 16, GRAY);
         }
 
         if (st == ST_DRAFT) {
@@ -979,6 +1000,7 @@ int main(int argc, char **argv) {
             if (!confirmed) {
                 const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
                 jp::TextC(font, TextFormat("%s  %d/2", dots, pickCount), W / 2, 624, 18, WHITE);
+                jp::TextC(font, HintOneLine(myTiles, offer).c_str(), W / 2, 600, 18, GOLD);
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 624, 18, YELLOW);
             }
@@ -1068,6 +1090,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "作戦成功！", W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
+                jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 18, GRAY);
                 if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 420, 22, SKYBLUE);
             } else {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
