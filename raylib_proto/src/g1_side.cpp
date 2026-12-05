@@ -947,7 +947,7 @@ int main(int argc, char **argv) {
                 if (e.kind == 2) e.y = 330 + sinf(e.t * 2.4f) * 180;
                 if (e.kind == 0) e.y += sinf(e.t * 3.0f) * 30 * dt;
                 if (e.x < -70) e.dead = true;
-                if (e.kind == 1 && frame % 70 == 0 && (int)bullets.size() < 280 && st == ST_FLY) {
+                if ((e.kind == 0 || e.kind == 1) && frame % 70 == 0 && (int)bullets.size() < 280 && (st == ST_FLY || st == ST_ACTION)) {
                     float dx = px - e.x, dy = py - e.y;
                     float d = sqrtf(dx * dx + dy * dy) + 1;
                     bullets.push_back({e.x - 20, e.y, dx / d * 240, dy / d * 240, false, true});
@@ -985,8 +985,8 @@ int main(int argc, char **argv) {
                 }
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
-            if (!shotMode && st == ST_FLY) {
-                // 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる)
+            if (!shotMode && (st == ST_FLY || st == ST_ACTION)) {
+                // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
                     float dx = e.x - px, dy = e.y - py;
@@ -1313,10 +1313,11 @@ int main(int argc, char **argv) {
                 }
             }
             // 数字は出さない (絵表示ルール: 陣形名1行だけ)
+            // V: �助ボス時のみ貢献1行。通常時は流し扱いで隠す方針維持。毎回友軍合流で負け味を薄めない
             if (allyHelp) {
                 DrawRectangle(340, 425, 600, 60, {20, 30, 60, 255});
                 DrawRectangleLines(340, 425, 600, 60, SKYBLUE);
-                jp::TextC(font, "友軍合流！連携布陣で反撃！", W / 2, 438, 26, SKYBLUE);
+                jp::TextC(font, "友軍合流！リナの指令引き率UP", W / 2, 438, 26, SKYBLUE);
             }
             const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
             jp::TextC(font, r, W / 2, 500, 30, showWin ? GOLD : RED);
