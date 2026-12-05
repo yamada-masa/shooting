@@ -22,15 +22,9 @@ function(link_win t)
   endif()
 endfunction()
 
-# 旧プロト (参考用に残す)
-add_executable(overdrive src/main.cpp)
-link_win(overdrive)
-add_executable(cine_proto src/cine.cpp)
-link_win(cine_proto)
-add_executable(card_proto src/card.cpp)
-link_win(card_proto)
+# 旧プロトは削除済み (整理ルール4)
 
-# 新3本: 全く別のゲーム + 日本語 + コントローラー
+# 新3本: グラディウス/斑鳩/スターフォックス風 + 日本語 + コントローラー
 add_executable(game_side src/g1_side.cpp)
 link_win(game_side)
 add_executable(game_command src/g2_command.cpp)

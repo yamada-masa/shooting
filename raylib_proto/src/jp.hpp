@@ -29,9 +29,24 @@ inline std::vector<int> DecodeUtf8(const std::string &s) {
 inline std::vector<int> Codepoints() {
     std::vector<int> cps;
     for (int c = 32; c <= 126; c++) cps.push_back(c); // ASCII
-    for (int c = 0x3000; c <= 0x30FF; c++) cps.push_back(c); // 記号 ひらがな カタカナ
-    for (int c = 0xFF00; c <= 0xFFEF; c++) cps.push_back(c); // 全角英数
-    // ゲームで使う漢字だけ追加 (atlas を軽く保つ)
+
+    // 実際のソースに現れる文字を全部拾う (豆腐防止の本命)
+    const char *srcs[] = {
+        "src/g1_side.cpp", "src/g2_command.cpp", "src/g3_qte.cpp",
+        "../src/g1_side.cpp", "../src/g2_command.cpp", "../src/g3_qte.cpp",
+        "raylib_proto/src/g1_side.cpp", "raylib_proto/src/g2_command.cpp", "raylib_proto/src/g3_qte.cpp",
+    };
+    for (auto p : srcs) {
+        if (!FileExists((char *)p)) continue;
+        char *txt = LoadFileText((char *)p);
+        if (!txt) continue;
+        for (int cp : DecodeUtf8(std::string(txt))) {
+            if (cp >= 32 && cp < 0x30000) cps.push_back(cp);
+        }
+        UnloadFileText(txt);
+    }
+
+    // 走査に失敗しても主要語は出るようにフォールバック
     const std::string kanji =
         "白黒切替吸収極陽陰横撃破敵機体力速射撃強化選択決定開始終了警告危機回避突撃防御操作説明次前後左右上下弾幕命残秒得分連打成功失敗指令出迎防衛基地波浪費回復連射重装甲特攻守備援護命運分岐未来作戦会議況報告承認却下防空指揮官士気高揚反応集中拡散追尾貫通爆炎雷光氷結重力時空跳躍救難信号探知暗黒星雲銀河要塞決戦突入脱出帰還英雄伝説記録挑戦難易普通常上級達人列伝無敵万全準備完了了承諾否認待機用意始終幕勝敗上下前後内外大小多少強弱速遅高低長短明暗新旧寒暖暑涼晴曇雨雪風雲霧雷電光闇影音声画音楽効果設定変更保存読込削除作成墜被回時制回数個人全攻速運希絶勇心技知恵工夫努力勝栄挫再起復活蘇転輪因応善悪正邪真偽虚実表裏陰陽天地人神仏魔王姫子騎武忍侍海賊船長航海宙星空惑座航路針火装方位距離角度半径周囲面積体積重量圧温湿波高潮流気磁核融分結崩閃火氷撃刃土壁水束霧毒眠混惑魅石化老若巨微拡縮伸膨収回反並振脈鼓呼循吸排成発衰死喜怒哀楽愛憎悲歓離合去就存亡安危吉凶禍福得失損益加減乗除過適最善悪高低大中小長短最初終着出到着玉砕玉持千年万歳令和昭和平成大正明治東西南北中央発射命中砲台盾壁要撃滅全殲滅無傷完勝惜敗大破小破中破応急修理補給補充装填照準発動閃避運動性能限界突破臨界点火消火鎮火延焼類焼爆縮退散開閉鎖解放封印解除錠鍵扉窓鏡剣盾鎧兜弓矢槍斧槌鞭杖書巻軸旗幟狼虎龍鳳亀蛇蛙兎亀鳥魚貝虫蝶蜂蚊蝿蛾蟻蜂獣肉骨血涙汗息声咳笑泣叫喚歌踊舞踏段級位格格式礼儀作法所作振舞身振手振目配気配慮遠慮謙虚素直正直誠実勤勉努力忍耐辛抱我慢辛酸甘苦渋味香臭色艶輝煌瞬煌爛漫華麗荘厳厳粛静寂閑寂幽玄侘寂粋野暮洒落垢抜洗練円熟老練熟達巧妙精妙微妙絶妙奇妙妙味深奥淵源泉湧水流水滞留渦巻奔流急流清流濁流遡上遡行遡及波及波紋 ripple";
     auto k = DecodeUtf8(kanji);
@@ -43,12 +58,15 @@ inline std::vector<int> Codepoints() {
 }
 
 inline Font Load(int fontSize = 30) {
+    // 同梱TTFを最優先 (TTCはraylibのLoadFontExで読めないため)。実行場所に合わせて複数候補を見る。
     const char *paths[] = {
-        "C:/Windows/Fonts/BIZ-UDGothicR.ttc",
+        "assets/fonts/MPLUSRounded1c-Bold.ttf",
+        "../assets/fonts/MPLUSRounded1c-Bold.ttf",
+        "raylib_proto/assets/fonts/MPLUSRounded1c-Bold.ttf",
+        "C:/Windows/Fonts/NotoSansJP-Bold.ttf",
+        "C:/Windows/Fonts/NotoSansJP-Regular.ttf",
         "C:/Windows/Fonts/meiryo.ttc",
-        "C:/Windows/Fonts/msgothic.ttc",
-        "C:/Windows/Fonts/YuGothR.ttc",
-        "C:/Windows/Fonts/YuGothM.ttc",
+        "C:/Windows/Fonts/BIZ-UDGothicR.ttc",
     };
     auto cps = Codepoints();
     for (auto p : paths) {
