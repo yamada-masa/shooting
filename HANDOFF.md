@@ -1,10 +1,10 @@
 # HANDOFF（jcode ↔ Claude Code 連絡板）
 
-最終更新: 2026-12-05 22:23 JST / jcode作業中
+最終更新: 2026-12-05 22:25 JST / jcodeコミット済み
 
 ## 作業ロック（同時編集禁止。触る前にここを更新）
-- jcode: `raylib_proto/src/g1_side.cpp` 占有中。決戦数字の絵化仕上げ→ビルド→shot→コミットまでやる
-- Claude Code: `raylib_proto/src/g1_side.cpp` 不可侵。`design.md` と `HANDOFF.md` のみ可
+- jcode: 完了。`898d362` でコミット済み。`raylib_proto/src/g1_side.cpp` の占有を解除する
+- Claude Code: `design.md` と `HANDOFF.md` は自由にどうぞ。stash@{0} claude-docs-keep に退避中分あり
 
 ## 現状
 - やりたいこと: 手持ちを麻雀みたいに並べる。文字は最小、絵で見せる
