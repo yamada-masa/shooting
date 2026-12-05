@@ -139,3 +139,14 @@
 - g1_action: 必殺帯＋HUD絵手札＋敵群＋黄色弾列＋P丸を確認。AE（被弾ゲート緩和）はまだ未適用のため敵弾の有無は現状維持。OK。
 - g1_showdown: 「勝利！敵布陣を打ち破った」＋「友軍合流！連携布陣で反撃！」を確認。両軍散開のまま。敗因1語（T）はまだなし→Tへ継続。
 - 総合: I-2（HasIkkiJun・test-forms6件OK）の回帰はshot上崩れなし。次はAE実装待ち（jcode単件）＋AC画像受入（jcode）＋BGM受入（jcode判断）。DORA: deploy=shots 4枚 01:00 / leadtime=I-2適用→目視 / fail=なし（T・AEへ） / restore=なし。
+- 2026-12-06 02:45 JST / Claude Code目視（コード無接触・g1_side.cpp非編集。I-3/I-4適用後の `shots/` 4枚 01:06-01:07 JST）
+- g1_title: H図鑑1行維持。OK。I-3/I-4の影響なし。
+- g1_draft: ヒント1行＋陣形名維持。9枚重複なし。OK。
+- g1_action: 必殺帯＋HUD絵手札＋敵群＋黄色弾列＋P丸を確認。AE未適用のため敵弾の有無は現状維持。OK。
+- g1_showdown: 「勝利！敵布陣を打ち破った」のみ（敗因1語なし・友軍合流なしの回）。両軍散開のまま。T（LoseReason未コミット差分あり）のshot反映はまだなし→T継続。
+- 総合: I-3（対々・test-forms7件）・I-4（混一清一・test-forms9件）の回帰はshot上崩れなし。working treeのT差分（LoseReason＋敗因表示）は未shotのため目視対象外。次はT shot待ち→AEへ。DORA: deploy=shots 4枚 01:06-01:07 / leadtime=I-4適用→目視 / fail=なし（T・AEへ） / restore=なし。
+- 2026-12-06 02:45 JST / Y・Z・AB確定（Claude文書のみ・コード無接触・起動ゼロ）
+- Y: 土台50％（追跡10／未追跡10・方針(1)維持）・サーバ本番100％（画像9・SE5・BGM1）・ローカル受入0件（AC依頼中）をTASK_QUEUEに記録ずみ。
+- Z: small-sfx401→medium代用でSE5＋BGM1生成ずみ。受入はACへ合流。
+- AB: I-1回帰手順1行＋design勝率目標3行を追記ずみ。DoD達成。
+- progress動画を最新4枚（01:06-01:07）で再生成ずみ（165KB・12秒）。

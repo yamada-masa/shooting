@@ -105,6 +105,22 @@ static bool HasIkkiJun(const int cnt[34]) {
 }
 static const int KOKU_IDS[13] = {0,8,9,17,18,26,27,28,29,30,31,32,33};
 // design §3-3: 未完成手の段階点比べ (role→面子数→対子数→タンヤオ可否)。正ならa勝ち
+// T: 敗因1語。完成同士は点数差の主因、未完成は面子→対子→タンヤオ順。数字は出さない
+static const char *LoseReason(const FormResult &mine, const FormResult &boss) {
+    bool aDone = (mine.role != 0), bDone = (boss.role != 0);
+    if (aDone && bDone) {
+        if (mine.score == boss.score) return "同格";
+        // 点数の内訳差で主因を1語に
+        if (mine.mentsu != boss.mentsu) return "面子差";
+        if (mine.pairs != boss.pairs) return "対子差";
+        if (mine.tanyao != boss.tanyao) return "中堅差";
+        return "格差";
+    }
+    if (mine.mentsu != boss.mentsu) return "面子差";
+    if (mine.pairs != boss.pairs) return "対子差";
+    if (mine.tanyao != boss.tanyao) return "中堅差";
+    return "体力差";
+}
 static int CompareForm(const FormResult &a, const FormResult &b) {
     // I-1: 完成同士は点数で比べる (role数値順にしない。新家族追加で既存順序を壊さない)
     bool aDone = (a.role != 0), bDone = (b.role != 0);
@@ -1294,6 +1310,9 @@ int main(int argc, char **argv) {
             }
             const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
             jp::TextC(font, r, W / 2, 500, 30, showWin ? GOLD : RED);
+            // T: 敗因1語。散開vs散開でも理由が読める。数字は出さない
+            if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 528, 18, GOLD);
+            else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 528, 18, LIGHTGRAY);
             if (showT > 1.0f) jp::TextC(font, shotMode ? "記録中…" : "決定で進む", W / 2, 545, 20, GRAY);
         }
 
