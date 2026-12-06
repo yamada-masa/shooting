@@ -868,9 +868,13 @@ int main(int argc, char **argv) {
                 else { if (catalogUnlocked) { catalogFront = !catalogFront; saveCatalog(); } }
             }
         } else if (st == ST_STORY) {
-            // ST-1: STORY導入1枚。無線1〜2行＋ボス名だけ。決定でSTGへ
+            // FB対応: ブリーフィング往復3ページ（目的→駆け引き→操作）。決定でページ送り→出撃
             storyT += rawDt;
-            if (!shotMode && storyT > 0.5f && pad::Decide()) { if (hasSeDecide) PlaySound(seDecide); startStage(); }
+            if (!shotMode && storyT > 0.5f && pad::Decide()) {
+                if (hasSeDecide) PlaySound(seDecide);
+                if (storyPage < 2) { storyPage++; storyT = 0; stateT = 0; }
+                else startStage();
+            }
             if (shotMode && storyT > 1.0f) startStage();
         } else if (st == ST_FLY) {
             // STG監査反映: ACTION復帰の0.5s線形復帰。shotMode自動飛行とは競合しない範囲
@@ -906,6 +910,34 @@ int main(int argc, char **argv) {
                 }
             }
             spawnT -= dt;
+            // FB対応: FLY後半にボス本体出現（旗艦が戦場にいる）。stateT>=flyDur*0.6で出現
+            if (!bossActive && stateT >= flyDur * 0.6f) {
+                bossActive = true; bossX = 1400; bossY = 300;
+                ftexts.push_back({900, 120, 2.0f, "敵旗艦出現！", RED});
+                if (hasSeShow) PlaySound(seShow);
+            }
+            if (bossActive) {
+                bossX -= 120 * rawDt;
+                if (bossX < 950) bossX = 950;
+                bossY = 300 + sinf(timeAcc * 1.2f) * 60;
+                // ボス弾幕: 60F毎に自機狙い3連
+                if (frame % 60 == 0 && (int)bullets.size() < 270) {
+                    float dx = px - bossX, dy = py - bossY;
+                    float d = sqrtf(dx * dx + dy * dy) + 1;
+                    for (int k = -1; k <= 1; k++)
+                        bullets.push_back({bossX - 60, bossY + k * 20, dx / d * 260, (dy / d * 260) + k * 40, false, true});
+                }
+                // 自弾→ボス命中
+                for (auto &b : bullets) {
+                    if (b.dead || b.foe) continue;
+                    float dx = b.x - bossX, dy = b.y - bossY;
+                    if (dx * dx + dy * dy < 70 * 70) {
+                        b.dead = true; bossHP -= 1;
+                        burst(b.x, b.y, ORANGE, 4, 200);
+                        if (bossHP <= 0) { bossActive = false; burst(bossX, bossY, WHITE, 40, 400); shake = 14; flash = 1.0f; score += 500; break; }
+                    }
+                }
+            }
             if (spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
                 spawnT = 1.6f;
@@ -1115,17 +1147,29 @@ int main(int argc, char **argv) {
                 shake = std::max(shake, 6.0f);
             }
             if (showT > (shotMode ? 2.2f : 5.0f)) {
-                // ST-1: SHOWDOWN→次STORY（Stage+1）or Ending。3Stage通算でEndingへ
+                // FB対応: SHOWDOWN→デブリーフ（うまくやったね）→次STORY or Ending
                 auto advanceStage = [&]() {
                     if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
-                    else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
-                    else { stageNo++; stateT = 0; storyT = 0; st = ST_STORY; }
+                    else { debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF; }
                 };
                 if (!shotMode) {
                     if (pad::Decide()) advanceStage();
                 } else {
                     advanceStage();
                 }
+            }
+        } else if (st == ST_DEBRIEF) {
+            // FB対応: デブリーフィング（うまくやったね）。顔グラ付き2ページ→次話orEnding
+            debriefT += rawDt;
+            if (!shotMode && debriefT > 0.5f && pad::Decide()) {
+                if (hasSeDecide) PlaySound(seDecide);
+                if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
+                else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
+            }
+            if (shotMode && debriefT > 1.0f) {
+                if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
+                else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
         } else if (st == ST_ENDING) {
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
@@ -1223,7 +1267,7 @@ int main(int argc, char **argv) {
             ftexts.erase(std::remove_if(ftexts.begin(), ftexts.end(), [](auto &f) { return f.life <= 0; }), ftexts.end());
             if ((int)parts.size() < 580 && frame % 3 == 0 && st != ST_DRAFT)
                 parts.push_back({px - 28, py + (float)((rng() % 9) - 4), -180, (float)((rng() % 40) - 20), 0.3f, 0.3f, {255, 150, 60, 255}, 3});
-        } else if (st == ST_SHOWDOWN || st == ST_ENDING || st == ST_STORY || st == ST_DISCARD) {
+        } else if (st == ST_SHOWDOWN || st == ST_ENDING || st == ST_STORY || st == ST_DISCARD || st == ST_DEBRIEF) {
             for (auto &p : parts) { p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.life -= rawDt; }
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
         }
@@ -1298,8 +1342,17 @@ int main(int argc, char **argv) {
                 DrawRectangle((int)(b.x + shx) - 2, (int)b.y - 3, 16, 6, YELLOW);
             }
         }
-        // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。判定不変・描画のみ
-        if (st == ST_FLY || st == ST_ACTION) {
+        // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
+        if ((st == ST_FLY || st == ST_ACTION) && bossActive) {
+            float bwB = 260;
+            float bhB = hasBoss ? bwB * texBoss.height / (float)texBoss.width : 80;
+            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {bossX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
+            else { DrawRectangleGradientH((int)(bossX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+            DrawRectangle((int)(bossX - 100 + shx), (int)(bossY - bhB / 2 - 18), 200, 8, BLACK);
+            DrawRectangle((int)(bossX - 100 + shx), (int)(bossY - bhB / 2 - 18), (int)(200 * bossHP / bossMaxHP), 8, RED);
+        }
+        // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。ボス未出現時の予告・判定不変
+        if ((st == ST_FLY || st == ST_ACTION) && !bossActive) {
             float bw2 = 210;
             float bh2 = hasBoss ? bw2 * texBoss.height / (float)texBoss.width : 60;
             float by = 100;
@@ -1307,14 +1360,22 @@ int main(int argc, char **argv) {
             else { DrawRectangleGradientH((int)(W - bw2 - 12 + shx), (int)by, (int)bw2, 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
             jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
         }
-        // 自機
+        // 自機（FB対応: 生成タイルで機体化。無ければ矩形既存のまま）
         {
-            DrawCircleGradient((int)(px + shx), (int)py, 44, Fade(SKYBLUE, 0.55f), Fade(SKYBLUE, 0.0f));
-            float fl = 12 + 6 * sinf(timeAcc * 40);
-            DrawTriangle({px - 26 + shx, py - 5}, {px - 26 - fl + shx, py}, {px - 26 + shx, py + 5}, ORANGE);
-            DrawRectangle((int)(px + shx - 28), (int)(py - 9), 36, 18, WHITE);
-            DrawRectangle((int)(px + shx + 2), (int)(py - 12), 12, 24, {140, 190, 255, 255});
-            DrawRectangle((int)(px + shx + 12), (int)(py - 3), 14, 6, {255, 90, 60, 255});
+            bool tiled = false;
+            if (hasTileB) {
+                float tw = 84, th = 84 * texTileB.height / (float)texTileB.width;
+                DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(int)(px + shx - tw / 2), (int)(py - th / 2), tw, th}, {0, 0}, 0, WHITE);
+                tiled = true;
+            }
+            DrawCircleGradient((int)(px + shx), (int)py, tiled ? 60 : 44, Fade(SKYBLUE, 0.55f), Fade(SKYBLUE, 0.0f));
+            if (!tiled) {
+                float fl = 12 + 6 * sinf(timeAcc * 40);
+                DrawTriangle({px - 26 + shx, py - 5}, {px - 26 - fl + shx, py}, {px - 26 + shx, py + 5}, ORANGE);
+                DrawRectangle((int)(px + shx - 28), (int)(py - 9), 36, 18, WHITE);
+                DrawRectangle((int)(px + shx + 2), (int)(py - 12), 12, 24, {140, 190, 255, 255});
+                DrawRectangle((int)(px + shx + 12), (int)(py - 3), 14, 6, {255, 90, 60, 255});
+            }
             if (st == ST_ACTION) DrawCircleLines((int)(px + shx), (int)py, 34 + (int)(4 * sinf(timeAcc * 10)), GOLD);
         }
         for (auto &p : parts) {
@@ -1361,24 +1422,34 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_STORY) {
-            // STORY-1: ブリーフィング4点（目的・敵・チップ操作・出撃条件）。判定不変・文言のみ
+            // FB対応: ブリーフィング往復3ページ（0:目的 1:駆け引き 2:操作）。顔グラ付き・判定不変
             DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
             DrawRectangle(0, 160, W, 300, {8, 16, 36, 210});
             DrawRectangle(0, 160, W, 3, SKYBLUE);
             DrawRectangle(0, 457, W, 3, SKYBLUE);
             const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
-            const char *msg1 = (stageNo == 1) ? "リナ:「真ん中の数字だけ集めな！端と紫は後でいいよ」"
-                : (stageNo == 2) ? "リナ:「敵旗艦、指令チップを異常集積中……止められるなら今！」"
-                : "リナ:「次はあたしは助けないよ。あんたが決めな」";
-            const char *purpose = (stageNo == 1) ? "目的:9枚から2枚奪い陣形を育てろ"
-                : (stageNo == 2) ? "目的:敵の指令集積を止めろ" : "目的:中枢を落とし作戦を終えろ";
+            if (hasRina) { float rh = 220; float rw = rh * texRina.width / (float)texRina.height; DrawTexturePro(texRina, {0, 0, (float)texRina.width, (float)texRina.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
+            if (hasRival) { float vh = 220; float vw = vh * texRival.width / (float)texRival.height; DrawTexturePro(texRival, {0, 0, (float)texRival.width, (float)texRival.height}, {W - 60 - vw, 180, vw, vh}, {0, 0}, 0, WHITE); }
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
             jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
-            jp::TextC(font, purpose, W / 2, 268, 20, WHITE);
-            jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 296, 18, LIGHTGRAY);
-            jp::TextC(font, msg1, W / 2, 330, 18, WHITE);
-            jp::TextC(font, shotMode ? "記録中…" : "決定で出撃", W / 2, 420, 22, GREEN);
+            if (storyPage == 0) {
+                jp::TextC(font, "君は戦闘機で出撃しボスを倒すんだ", W / 2, 280, 20, WHITE);
+                jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 320, 18, WHITE);
+            } else if (storyPage == 1) {
+                jp::TextC(font, "ボスは一筋縄ではいかない", W / 2, 280, 20, WHITE);
+                jp::TextC(font, "数字を奪い合い有利な陣形で追い詰める", W / 2, 308, 18, LIGHTGRAY);
+                const char *msg1 = (stageNo == 1) ? "リナ:「真ん中の数字だけ集めな！端と紫は後でいいよ」"
+                    : (stageNo == 2) ? "リナ:「敵旗艦、指令チップを異常集積中……止められるなら今！」"
+                    : "リナ:「次はあたしは助けないよ。あんたが決めな」";
+                jp::TextC(font, msg1, W / 2, 340, 18, WHITE);
+            } else {
+                jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 280, 20, WHITE);
+                jp::TextC(font, "捨て1枚→引き1枚で手を整える", W / 2, 308, 18, LIGHTGRAY);
+                jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 18, WHITE);
+            }
+            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 395, 16, GRAY);
+            jp::TextC(font, shotMode ? "記録中…" : "決定で次へ", W / 2, 420, 22, GREEN);
         }
 
         if (st == ST_TITLE) {
@@ -1621,6 +1692,24 @@ int main(int argc, char **argv) {
                 jp::TextC(font, fin, W / 2, 470, 22, GOLD);
             }
             if (showT > 1.0f) jp::TextC(font, shotMode ? "記録中…" : "決定で進む", W / 2, 545, 20, GRAY);
+        }
+
+        if (st == ST_DEBRIEF) {
+            // FB対応: デブリーフィング（うまくやったね）。2ページ往復・判定不変
+            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
+            DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
+            DrawRectangle(0, 180, W, 3, GOLD);
+            DrawRectangle(0, 437, W, 3, GOLD);
+            if (hasRina) { float rh = 220; float rw = rh * texRina.width / (float)texRina.height; DrawTexturePro(texRina, {0, 0, (float)texRina.width, (float)texRina.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
+            if (debriefPage == 0) {
+                jp::TextC(font, showWin ? "リナ:「うまくやったね！」" : "リナ:「次は陣形を整えて出直しだよ」", W / 2, 260, 26, GOLD);
+                jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
+            } else {
+                jp::TextC(font, stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
+                jp::TextC(font, TextFormat("体力 %d", hp), W / 2, 320, 20, LIGHTGRAY);
+            }
+            jp::TextC(font, TextFormat("(%d/2)", debriefPage + 1, 2), W / 2, 395, 16, GRAY);
+            jp::TextC(font, shotMode ? "記録中…" : "決定で次へ", W / 2, 420, 22, GREEN);
         }
 
         if (st == ST_ENDING) {

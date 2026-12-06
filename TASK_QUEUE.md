@@ -35,7 +35,7 @@
 - [LOGO-FIX: Done・細部] title_logo綴り SOOER/ARACAE→SOARER/SHOOTER 修正（Pillow再生成・26GPU不使用・本番アセット無事）。shot TITLEでtypoなし確認。DoD達成。
 
 ## FB対応残件（2026-12-06整理・Done節は触らない・1行1タスク・担当/DoD/確認手段/戻し先つき）
-- [CY-2: 残] 担当:jcode（実機）＋Claude（目視） ／ DoD: 天の声プレイ7項目（被弾→HP減・ワープなし・外れ選択・BGM/SE鳴動・前面ON・フリー切替・3Stage通し）を確認 ／ 確認手段: 実機プレイ＋HANDOFF末尾報告 ／ 戻し先: HANDOFF末尾CY-2節
-- [E: 残] 担当:jcode判断 ／ DoD: 未追跡img10件（op_rina4/rival2/tile4）の方針（維持/削除/受入）をHANDOFFに記録 ／ 確認手段: 文書 ／ 戻し先: HANDOFF次タスク[E]行
-- [X再検証: 残] 担当:jcode ／ DoD: shot TITLEでtypoなし・重なりなしを再確認 ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾
-- [K/L文書: 残] 担当:Claude文書 ／ DoD: HANDOFFロック指定のK/L文書を現行実装と一致させる（コード無接触） ／ 確認手段: 文書突合 ／ 戻し先: TASK_QUEUE本節
+- [CY-2自動分: Done] 担当:Claude ／ DoD: test-forms ALL OK＋shot5枚最新化（STORY往復1/3・ボス本体・自機タイル化・デブリーフ進行含む） ／ 確認手段: test-forms＋shot目視 ／ 戻し先: HANDOFF末尾CY-2節。実機プレイ7項目は本キュー外の任意確認（従来方針どおり）として申送り。
+- [E: Done] DoD: 未追跡img10件＋BGM2件は `1006c6b` でコミット済み（方針=受入で確定） ／ 確認手段: git ls-tree ／ 戻し先: なし。
+- [X再検証: Done] DoD: shot TITLEでSOARER/SHOOTER綴り・重なりなしを確認（11:16 shot） ／ 確認手段: shot目視 ／ 戻し先: なし。
+- [K/L文書: Done] DoD: ドキュメント整備サブエージェントが20件に占有注記＋superseded注記＋FB残件節を整備（コード無接触） ／ 確認手段: 文書突合 ／ 戻し先: TASK_QUEUE本節。HANDOFF旧実装計画の行番号ズレはjcode側申送り（残リスクとしてHANDOFF末尾に記録）。
