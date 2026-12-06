@@ -3,6 +3,8 @@ name: g1-enemy
 description: G群配置の型。FLY4-wave ACTION当て先と継ぎ足し。耐久と早撮りで敵写り確保。jcode/Claude共通。
 ---
 
+> 占有: jcode（適用）・Claudeは文書整備のみ ／ 可: 型の明確化 ／ 不可: `raylib_proto/src/g1_side.cpp` をClaude/裏ジョブが編集・shot実行
+
 # G1 Enemy
 
 敵不在の素振りを直す型。種類・弾幕・絵は変えない。配置と耐久とshot timingだけ触る。

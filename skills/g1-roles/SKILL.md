@@ -3,6 +3,9 @@ name: g1-roles
 description: I役追加を1家族ずつ足す順番と壊さない条件。H図鑑と9話への橋渡し。jcode/Claude共通。
 ---
 
+> 占有: jcode（適用）・Claudeは文書整備のみ ／ 可: 順番の明確化 ／ 不可: `raylib_proto/src/g1_side.cpp` をClaude/裏ジョブが編集・shot実行
+> 注記(2026-12-06): I-1〜I-4は適用・test-forms回帰ずみ（Done）。本手順は履歴＋次家族追加時の型として残す。
+
 # G1 Roles
 
 現行5陣形を固めたまま1家族ずつ足す。新規絵・新規演出は増やさない。

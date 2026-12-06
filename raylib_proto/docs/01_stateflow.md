@@ -1,3 +1,6 @@
+> 占有: Claude文書整備 ／ 可: 本注記の更新 ／ 不可: `raylib_proto/src/g1_side.cpp` 読取編集・ビルド/shot実行・クレデンシャル転記
+> superseded(2026-12-06): 状態名・遷移（TITLE/AUTO_FLY/CUTIN_SLOW/ACTION_PLAY/ENDING）は旧試作のもの。現行状態（ST_STORY/DRAFT/ACTION/SHOWDOWN/DISCARD等）は `../../design.md` §2・§7を正とする。本文は履歴として残す。
+
 # 01 状態遷移と時間制御
 
 ## 状態一覧

@@ -3,6 +3,8 @@ name: jcode-collab
 description: jcode↔Claude連携の不可侵ルール。HANDOFFロック・g1_side.cpp禁止・shot報告・TASK_QUEUE追記専用。
 ---
 
+> 占有: 共通（Claude文書整備） ／ 可: ルールの明確化 ／ 不可: HANDOFF先頭ロック行の更新・`raylib_proto/src/g1_side.cpp` をClaude/裏ジョブが編集・shot実行・クレデンシャル転記
+
 # Jcode Collab
 
 - HANDOFF: 先頭ロック行を読む。**ロック行は更新しない**。競合は後着がstashして前を優先。

@@ -6,3 +6,8 @@ raylib_proto/build_fresh2/*.exe
 raylib_proto/build_fresh2/**/*.exe
 # 直下ROM shooting.exe は成果物として残す
 !shooting.exe
+# 実行時生成物・作業スクラッチは入れない
+catalog.dat
+tmp_rx26/
+shots/progress_20261206.mp4
+shots/g1_story.png

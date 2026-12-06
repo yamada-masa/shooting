@@ -24,7 +24,7 @@ struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
 // AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
-enum State { ST_TITLE, ST_FLY, ST_DRAFT, ST_ACTION, ST_SHOWDOWN, ST_ENDING, ST_GAMEOVER };
+enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
 struct GameState { int hp = 100; int score = 0; int draftIdx = 0; std::vector<int> wall; std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles; };
 
 // ---- 隠し論理: 34種 (表記はチップのみ) ----
@@ -81,8 +81,31 @@ static void DrawChipTile(Font font, int tileId, float x, float y, float w, float
     DrawRectangle((int)x, (int)y, (int)w, (int)(h * 0.28f), top);
     DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : WHITE);
     jp::TextC(font, ColorName(tc), (int)(x + w / 2), (int)(y + 1), (int)(h * 0.2f), BLACK);
-    char big[16]; snprintf(big, sizeof(big), "%s", KanjiNum(TileNum(tileId)));
+    // MJ-5: 指令の大字は英字化（A〜G）。数牌の一〜九と衝突させない。判定はTileNumのまま不変
+    char big[16];
+    if (tc == 3) { const char *abc[7] = {"A", "B", "C", "D", "E", "F", "G"}; int n = TileNum(tileId); snprintf(big, sizeof(big), "%s", abc[n >= 1 && n <= 7 ? n - 1 : 0]); }
+    else snprintf(big, sizeof(big), "%s", KanjiNum(TileNum(tileId)));
     jp::TextC(font, big, (int)(x + w / 2), (int)(y + h * 0.28f), (int)(h * 0.42f), ghost ? GRAY : WHITE);
+}
+// ST-7: 全面麻雀モード用。同一矩形のまま牌表記に差し替え（紅＝萬子・蒼＝筒子・翡翠＝索子・指令＝字牌）
+static const char *MahjongSuit(int c) {
+    if (c == 0) return "萬";
+    if (c == 1) return "筒";
+    if (c == 2) return "索";
+    return "字";
+}
+static void DrawMahjongTile(Font font, int tileId, float x, float y, float w, float h, bool ghost) {
+    int tc = TileColor(tileId), tn = TileNum(tileId);
+    DrawRectangle((int)x, (int)y, (int)w, (int)h, {240, 235, 220, 255});
+    DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : BLACK);
+    if (tc < 3) {
+        char big[16]; snprintf(big, sizeof(big), "%s", KanjiNum(tn));
+        jp::TextC(font, big, (int)(x + w / 2), (int)(y + 2), (int)(h * 0.45f), BLACK);
+        jp::TextC(font, MahjongSuit(tc), (int)(x + w / 2), (int)(y + h * 0.55f), (int)(h * 0.3f), tc == 0 ? RED : (tc == 1 ? BLUE : GREEN));
+    } else {
+        const char *ji[7] = {"東", "南", "西", "北", "白", "發", "中"};
+        jp::TextC(font, ji[tn - 1], (int)(x + w / 2), (int)(y + h * 0.2f), (int)(h * 0.5f), tn >= 5 ? RED : BLACK);
+    }
 }
 static float DrawHandMahjong(Font font, const std::vector<int> &tiles, float x0, float y0, float tw, float th) {
     std::vector<int> s = SortedTiles(tiles);
@@ -318,7 +341,10 @@ static std::string TilesLine(const std::vector<int> &v) {
     std::string s;
     for (size_t i = 0; i < v.size(); i++) {
         char b[64];
-        snprintf(b, sizeof(b), "%s%s%s", ColorName(TileColor(v[i])), KanjiNum(TileNum(v[i])), (i + 1 < v.size() ? " " : ""));
+        int tc = TileColor(v[i]), tn = TileNum(v[i]);
+        // MJ-5: 指令はA〜G表示。判定不変、表示層のみ
+        if (tc == 3) { const char *abc[7] = {"A", "B", "C", "D", "E", "F", "G"}; snprintf(b, sizeof(b), "指令%s%s", abc[tn >= 1 && tn <= 7 ? tn - 1 : 0], (i + 1 < v.size() ? " " : "")); }
+        else snprintf(b, sizeof(b), "%s%s%s", ColorName(tc), KanjiNum(tn), (i + 1 < v.size() ? " " : ""));
         s += b;
     }
     return s;
@@ -356,6 +382,7 @@ static void BestPair(const std::vector<int> &mine, const int offer[9], int &bi, 
     }
 }
 // D: ヒント1行「○○まであと2枚！」＋国士は「13種中N種・対子あり/なし」。数字スコアは出さない
+// MJ導線: 刻子/対子が鍵の形は素性を1文足す（判定不変・表示のみ）
 static std::string HintOneLine(const std::vector<int> &mine, const int offer[9]) {
     int bi = -1, bj = -1, bs = -1;
     FormResult best{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
@@ -368,6 +395,12 @@ static std::string HintOneLine(const std::vector<int> &mine, const int offer[9])
     if (best.role == 5) {
         char b[96];
         snprintf(b, sizeof(b), "天元一撃まであと2枚！ 13種中%d種・対子%s", best.kokProgress, best.kokPair ? "あり" : "なし");
+        return std::string(b);
+    }
+    // 対々和狙いは刻子/対子の素性を出す
+    if (best.role == 8) {
+        char b[96];
+        snprintf(b, sizeof(b), "対々和まであと2枚！（刻子そろい狙い・対子%d）", best.pairs);
         return std::string(b);
     }
     // 現状の到達形から次に狙える本命だけ出す（中堅→連鎖→完全の順で段階化）
@@ -461,6 +494,28 @@ int main(int argc, char **argv) {
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
+    // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／SHOWDOWNデブリーフィング用）。無ければ文字のみ既存のまま
+    Texture2D texRina = {0}, texRival = {0};
+    bool hasRina = false, hasRival = false;
+    {
+        const char *candsR[] = {"raylib_proto/assets/img/op_rina_normal.png", "assets/img/op_rina_normal.png", "img/op_rina_normal.png"};
+        for (auto p : candsR) if (FileExists((char *)p)) { texRina = LoadTexture(p); hasRina = (texRina.id != 0); break; }
+        const char *candsV[] = {"raylib_proto/assets/img/rival_normal.png", "assets/img/rival_normal.png", "img/rival_normal.png"};
+        for (auto p : candsV) if (FileExists((char *)p)) { texRival = LoadTexture(p); hasRival = (texRival.id != 0); break; }
+    }
+    // FB対応: 生成タイル結線（自機・敵・チップ描画の仮矩形置換用）。無ければ矩形既存のまま
+    Texture2D texTileR = {0}, texTileB = {0}, texTileG = {0}, texTileP = {0};
+    bool hasTileR = false, hasTileB = false, hasTileG = false, hasTileP = false;
+    {
+        const char *cR[] = {"raylib_proto/assets/img/tile_red.png", "assets/img/tile_red.png", "img/tile_red.png"};
+        for (auto p : cR) if (FileExists((char *)p)) { texTileR = LoadTexture(p); hasTileR = (texTileR.id != 0); break; }
+        const char *cB[] = {"raylib_proto/assets/img/tile_blue.png", "assets/img/tile_blue.png", "img/tile_blue.png"};
+        for (auto p : cB) if (FileExists((char *)p)) { texTileB = LoadTexture(p); hasTileB = (texTileB.id != 0); break; }
+        const char *cG[] = {"raylib_proto/assets/img/tile_green.png", "assets/img/tile_green.png", "img/tile_green.png"};
+        for (auto p : cG) if (FileExists((char *)p)) { texTileG = LoadTexture(p); hasTileG = (texTileG.id != 0); break; }
+        const char *cP[] = {"raylib_proto/assets/img/tile_purple.png", "assets/img/tile_purple.png", "img/tile_purple.png"};
+        for (auto p : cP) if (FileExists((char *)p)) { texTileP = LoadTexture(p); hasTileP = (texTileP.id != 0); break; }
+    }
     // 受入アセット4: SE/BGM (無ければ無音のまま。AudioDevice必須化しない)
     bool hasAudio = false;
     Sound seDecide = {0}, seDraft = {0}, seLaser = {0}, seBomb = {0}, seShow = {0};
@@ -477,7 +532,7 @@ int main(int argc, char **argv) {
         };
         bool anySe = false;
         for (auto &e : seC) if (FileExists((char *)e[0])) { anySe = true; break; }
-        const char *bgmC[] = {"raylib_proto/assets/bgm/bgm_main.wav", "assets/bgm/bgm_main.wav", "bgm/bgm_main.wav"};
+        const char *bgmC[] = {"raylib_proto/assets/bgm/bgm_stage_5min.ogg", "raylib_proto/assets/bgm/bgm_battle.ogg", "raylib_proto/assets/bgm/bgm_main.wav", "assets/bgm/bgm_main.wav", "bgm/bgm_main.wav"}; // CY-1(3): 通し5分優先・フェードつなぎなし
         bool anyBgm = false;
         for (auto p : bgmC) if (FileExists((char *)p)) { anyBgm = true; break; }
         if (anySe || anyBgm) {
@@ -517,11 +572,30 @@ int main(int argc, char **argv) {
     float px = 240, py = 360, shootT = 0, spawnT = 0, capT = 3;
     // AF: 持越し保存のみ。新規挙動なし。ACTIONレール上書きのワープを次FLYで戻す
     float retPx = 240, retPy = 360;
+    // STG監査反映: ACTION突入/復帰の0.5sブレンド用。判定不変・描画位置のみ
+    float blendT = 0, fromX = 240, fromY = 360;
+    float retBlendT = 1;
     float flash = 0, shake = 0, titleT = 0;
     int frame = 0;
     int hp = 100, score = 0;
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     const int kDrafts = 6;
+    // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
+    float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
+    bool bossActive = false;
+    int storyPage = 0; // ブリーフィング往復ページ
+    float debriefT = 0;
+    int debriefPage = 0;
+    // ST-1: Stage進行の器。1..3で全3話を回す。STORY導入→6ドラフト→SHOWDOWN→次STORY→…→Ending
+    int stageNo = 1; // 1..3
+    float storyT = 0;
+    // ST-5: ランダムSTG用シード。Stage指定なし・育成なしで回せるフリー対戦用
+    uint32_t stgSeed = 0;
+    bool stgFree = false;
+    // ST-6: ランダム麻雀用。完全ランダム山＋CPU Stage3級固定。ST-5と合体でフリー一局完成
+    bool mahjongFree = false;
+    // ST-4: TITLEメニュー選択。0=出撃 1=フリー一局 2=前面麻雀切替
+    int titleCursor = 0;
     std::vector<int> wall;
     std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles;
     int offer[9] = {0};
@@ -530,6 +604,8 @@ int main(int argc, char **argv) {
     float draftT = 0, confirmT = 0;
     bool confirmed = false;
     int confirmCool = 0;
+    float discardT = 0;
+    int discardCursor = 0;
     int fullT = 0; // 2枚揃ってからの自動進行タイマ (実機用)
     int lastDrain = 0, lastExtra = 0;
     std::string lastMsg;
@@ -599,6 +675,51 @@ int main(int argc, char **argv) {
     };
 
     auto startRun = [&]() {
+        // ST-1: Stage開始時はSTORY導入を挟む。TITLE直後はstageNo=1から。
+        // HP/手持ちはStage継続（全3話通算）。初回のみ初期化は呼び出し側でstageNo==1かつdraftIdx==0の時に行う
+        stateT = 0; storyT = 0; storyPage = 0;
+        st = ST_STORY;
+    };
+
+    auto startStage = [&]() {
+        // FB対応: Stage毎リセット。ボスを倒した時点で手持ちリセット（HP/スコアは通算維持・判定はEvalForm維持）
+        // 初回（stageNo==1）はHP初期化＋Stage1教材。2話以降は手持ちだけ作り直し
+        bool freshRun = (stageNo == 1);
+        if (freshRun) {
+            hp = 100; score = 0;
+            killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
+            skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
+        }
+        buildWall();
+        if (!mahjongFree && freshRun) {
+            // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
+            auto takeFixed = [&](int id) -> int {
+                auto it = std::find(wall.begin(), wall.end(), id);
+                if (it != wall.end()) { wall.erase(it); return id; }
+                return drawWall();
+            };
+            myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
+            myTiles.push_back(takeFixed(4));
+            myTiles.push_back(takeFixed(13));
+            for (int i = 0; i < 2; i++) { bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+        } else {
+            // 2話以降・フリー時: 完全配り直し（教材なし・育成なし持越しなし）
+            myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
+            for (int i = 0; i < 2; i++) { myTiles.push_back(drawWall()); bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+        }
+        atkBoost = 0; shieldT = 0; dodgeT = 0;
+        // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
+        bossActive = false; bossX = 1400; bossY = 300;
+        bossMaxHP = bossHP = (float)(60 + stageNo * 30);
+        draftIdx = 0;
+        bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
+        px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
+        stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
+        lastMsg = "";
+        st = ST_FLY;
+    };
+
+    auto startRunOld = [&]() {
         hp = 100; score = 0; draftIdx = 0;
         killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
         skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
@@ -715,22 +836,45 @@ int main(int argc, char **argv) {
         if (moveCool > 0) moveCool--;
         if (confirmCool > 0) confirmCool--;
 
-        scroll += dt * 130.0f;
+        scroll += dt * 130.0f * (1.0f + draftIdx * 0.15f + (stageNo - 1) * 0.3f);
         for (auto &s : stars) {
-            float m = (st == ST_TITLE) ? 0.5f : 1.2f;
+            float m = (st == ST_TITLE) ? 0.5f : (1.2f + draftIdx * 0.2f + (stageNo - 1) * 0.3f);
             s.x -= (s.layer == 0 ? 26 : (s.layer == 1 ? 70 : 150)) * rawDt * m;
             if (s.x < 0) { s.x = W + 4; s.y = (float)(rng() % H); }
         }
 
-        if (shotMode && st == ST_TITLE && frame >= 50) startRun();
+        if (shotMode && st == ST_TITLE && frame >= 50) { stageNo = 1; storyT = 0; stateT = 0; st = ST_STORY; }
 
         // ===== 更新 =====
         if (st == ST_TITLE) {
             titleT += rawDt;
             py = 360 + sinf(titleT * 1.6f) * 40;
             px = 240 + sinf(titleT * 0.9f) * 20;
-            if (!shotMode && pad::Decide()) { if (hasSeDecide) PlaySound(seDecide); startRun(); }
+            // ST-4: TITLEメニュー選択。上下で0=出撃/1=フリー/2=前面切替、決定で分岐
+            if (!shotMode) {
+                pad::Move tm = pad::Get();
+                bool tU = (tm.y < -0.5f) || IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W);
+                bool tD = (tm.y > 0.5f) || IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S);
+                if (moveCool <= 0 && (tU || tD)) {
+                    titleCursor = (titleCursor + (tD ? 1 : 2)) % 3;
+                    moveCool = 12;
+                }
+            }
+            // ST-1: TITLE→STORY導入（Stage1から）。決定でSTORYへ
+            if (!shotMode && pad::Decide()) {
+                if (hasSeDecide) PlaySound(seDecide);
+                if (titleCursor == 0) { stageNo = 1; stgFree = false; mahjongFree = false; startRun(); }
+                else if (titleCursor == 1) { stageNo = 1; stgFree = true; mahjongFree = true; startRun(); }
+                else { if (catalogUnlocked) { catalogFront = !catalogFront; saveCatalog(); } }
+            }
+        } else if (st == ST_STORY) {
+            // ST-1: STORY導入1枚。無線1〜2行＋ボス名だけ。決定でSTGへ
+            storyT += rawDt;
+            if (!shotMode && storyT > 0.5f && pad::Decide()) { if (hasSeDecide) PlaySound(seDecide); startStage(); }
+            if (shotMode && storyT > 1.0f) startStage();
         } else if (st == ST_FLY) {
+            // STG監査反映: ACTION復帰の0.5s線形復帰。shotMode自動飛行とは競合しない範囲
+            if (retBlendT < 0.5f && !shotMode) { retBlendT += rawDt; float b = retBlendT / 0.5f; if (b > 1) b = 1; px = fromX + (retPx - fromX) * b; py = fromY + (retPy - fromY) * b; }
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode) {
                 pad::Move mm = pad::Get();
@@ -765,7 +909,7 @@ int main(int argc, char **argv) {
             if (spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
                 spawnT = 1.6f;
-                int wave = (int)((frame / 100 + draftIdx * 2) % 4);
+                int wave = stgFree ? (int)(rng() % 4) : (int)((frame / 100 + draftIdx * 2) % 4); // ST-5
                 float ey = (float)(150 + rng() % (H - 300));
                 if (ey < 140) ey = 140;
                 if (ey > H - 180) ey = (float)(H - 180);
@@ -827,15 +971,12 @@ int main(int argc, char **argv) {
                         }
                     }
                     if (pad::Decide() && confirmCool <= 0) {
-                        // クリック時は上で処理済みなので、ここはカーソル確定
-                        // マウス直後の二重取り防止: キー系のみ
-                        if (IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) {
-                            if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
-                            else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
-                        }
+                        // CY-1(4): パッド対応。クリック時は上で処理済みなのでここはカーソル確定のみ
+                        if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                     }
-                    // D: STG戦果スキルは全体リロード1種のみ。Xで使う
-                    bool allKey = IsKeyPressed(KEY_X) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+                    // D: STG戦果スキルは全体リロード1種のみ。Xで使う（CY-1(4): パッドB対応）
+                    bool allKey = pad::Cancel();
                     if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
@@ -860,6 +1001,8 @@ int main(int argc, char **argv) {
                     if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        // STG監査反映: ACTION突入時のレールジャンプを0.5sブレンドで吸収。判定不変
+                        fromX = px; fromY = py; blendT = 0;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
                         bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
@@ -879,8 +1022,12 @@ int main(int argc, char **argv) {
         } else if (st == ST_ACTION) {
             actionT += rawDt;
             float k = actionT / actionDur;
-            px = 300 + sinf(k * 6.28f) * 120 + k * 160;
-            py = 360 + sinf(k * 12.56f + actionFx) * (60 + actionFx * 12);
+            // STG監査反映: 先頭0.5sは突入位置→レールの線形ブレンド、以降レール100%。判定不変
+            float rx = 300 + sinf(k * 6.28f) * 120 + k * 160;
+            float ry = 360 + sinf(k * 12.56f + actionFx) * (60 + actionFx * 12);
+            blendT += rawDt;
+            if (blendT < 0.5f) { float b = blendT / 0.5f; px = fromX + (rx - fromX) * b; py = fromY + (ry - fromY) * b; }
+            else { px = rx; py = ry; }
             // G: 必殺中の継ぎ足し。kind0のみ、低速漂流、発射なし
             spawnT -= rawDt;
             if (spawnT <= 0) {
@@ -918,28 +1065,66 @@ int main(int argc, char **argv) {
                 if (e.hp <= 0 && !e.dead) { e.dead = true; score += 200; burst(e.x, e.y, ORANGE, 14, 300); }
             }
             if (actionT >= actionDur) {
-                enemies.clear();
+                // CY-1(1): STG連続性。ACTION終了時の全消去をやめ、弱った敵だけ残して次FLYへ持ち越す
+                for (auto &e : enemies) if (!e.dead && e.hp > 5) e.hp = 5;
                 draftIdx++;
-                if (draftIdx >= kDrafts) setupShowdown();
+                // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
+                if (draftIdx >= kDrafts) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; }
                 else {
                     st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
-                    // AF(1復元): ACTIONレール持越しを戻してワープ感を消す
-                    px = retPx; py = retPy;
+                    // STG監査反映: AF復元は瞬時戻しをやめ、次FLY先頭0.5sで線形復帰。判定不変
+                    fromX = px; fromY = py; retBlendT = 0;
+                }
+            }
+        } else if (st == ST_DISCARD) {
+            // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
+            discardT += rawDt;
+            if (!shotMode) {
+                pad::Move m = pad::Get();
+                bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
+                bool R = (m.x > 0.5f) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
+                if (moveCool <= 0 && (L || R)) {
+                    int n = (int)myTiles.size();
+                    if (n > 0) discardCursor = (discardCursor + (R ? 1 : n - 1)) % n;
+                    moveCool = 10;
+                }
+                auto doDiscard = [&]() {
+                    if (!myTiles.empty()) {
+                        int n = (int)myTiles.size();
+                        int k = discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
+                        myTiles.erase(myTiles.begin() + k);
+                    }
+                    setupShowdown();
+                };
+                if (pad::Decide()) doDiscard();
+                // shotMode/タイムアウト: 自動で先頭1枚を捨てる
+                if (shotMode && discardT > 1.5f) doDiscard();
+                if (!shotMode && discardT > 8.0f) doDiscard();
+            } else {
+                if (discardT > 1.5f) {
+                    if (!myTiles.empty()) myTiles.erase(myTiles.begin());
+                    setupShowdown();
                 }
             }
         } else if (st == ST_SHOWDOWN) {
             showT += rawDt;
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
             if (frame % 8 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
+            // CY-1(2): ボス戦ナレ死対策。終盤1秒で暗転フェード＋振動を重ねて次話へ送る
+            if (showT > (shotMode ? 2.2f : 5.0f) - 1.0f) {
+                shake = std::max(shake, 6.0f);
+            }
             if (showT > (shotMode ? 2.2f : 5.0f)) {
-                if (!shotMode) {
-                    if (pad::Decide()) {
-                        if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
-                        else { st = ST_ENDING; stateT = 0; }
-                    }
-                } else {
+                // ST-1: SHOWDOWN→次STORY（Stage+1）or Ending。3Stage通算でEndingへ
+                auto advanceStage = [&]() {
                     if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
-                    else { st = ST_ENDING; stateT = 0; }
+                    else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
+                    else { stageNo++; stateT = 0; storyT = 0; st = ST_STORY; }
+                };
+                if (!shotMode) {
+                    if (pad::Decide()) advanceStage();
+                } else {
+                    advanceStage();
                 }
             }
         } else if (st == ST_ENDING) {
@@ -1038,7 +1223,7 @@ int main(int argc, char **argv) {
             ftexts.erase(std::remove_if(ftexts.begin(), ftexts.end(), [](auto &f) { return f.life <= 0; }), ftexts.end());
             if ((int)parts.size() < 580 && frame % 3 == 0 && st != ST_DRAFT)
                 parts.push_back({px - 28, py + (float)((rng() % 9) - 4), -180, (float)((rng() % 40) - 20), 0.3f, 0.3f, {255, 150, 60, 255}, 3});
-        } else if (st == ST_SHOWDOWN || st == ST_ENDING) {
+        } else if (st == ST_SHOWDOWN || st == ST_ENDING || st == ST_STORY || st == ST_DISCARD) {
             for (auto &p : parts) { p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.life -= rawDt; }
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
         }
@@ -1049,6 +1234,9 @@ int main(int argc, char **argv) {
         BeginDrawing();
         ClearBackground({4, 7, 20, 255});
         Color top = {14, 22, 52, 255}, bot = {5, 9, 26, 255};
+        // STG監査反映: Stage進行で色替え（draftIdx分岐は維持・判定不変）
+        if (stageNo == 2) top = {28, 30, 58, 255};
+        if (stageNo == 3) top = {48, 22, 40, 255};
         if (draftIdx == 1 || draftIdx == 2) top = {30, 24, 50, 255};
         if (draftIdx >= 3) top = {40, 20, 34, 255};
         if (st == ST_SHOWDOWN || st == ST_ENDING) top = {52, 18, 30, 255};
@@ -1066,11 +1254,12 @@ int main(int argc, char **argv) {
         DrawRectangle(0, 620, W, 100, {10, 18, 38, 255});
         DrawRectangle(0, 620, W, 3, SKYBLUE);
 
-        // 背景ゲージ SPEED/MISSILE 等
+        // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
         const char *gauge[5] = {"SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION"};
+        bool litG[5] = {dodgeT > 0, atkBoost >= 1, (int)myTiles.size() >= 6, cmdStock > 0, shieldT > 0};
         for (int i = 0; i < 5; i++) {
-            // 実機の見た目: 取得チップ数で段階点灯 (2枚=1段階)
-            bool lit = ((int)myTiles.size() > i * 2);
+            // 実機の見た目: 効果連動で段階点灯
+            bool lit = litG[i];
             Color bg = lit ? Color{60, 120, 220, 90} : Color{30, 40, 70, 70};
             DrawRectangle(140 + i * 200, 66, 190, 26, bg);
             if (lit) DrawRectangle(140 + i * 200, 66, 190, 5, SKYBLUE);
@@ -1089,7 +1278,13 @@ int main(int argc, char **argv) {
             DrawCircleGradient((int)(e.x + shx), (int)e.y, 30, Fade(glow, 0.5f), Fade(glow, 0.0f));
             Color body = e.kind == 0 ? Color{200, 50, 50, 255} : (e.kind == 1 ? Color{220, 140, 40, 255} : Color{150, 80, 230, 255});
             float sz = 22;
+            // AS-1: 敵意匠（目玉＋発光縁で仮矩形感を消す）。判定不変・描画のみ
+            DrawRectangleLines((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
             DrawRectangle((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
+            DrawCircle((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
+            DrawCircle((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
+            DrawCircle((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
+            DrawCircle((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
             DrawRectangle((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
             if (e.maxHp > 1) {
                 DrawRectangle((int)(e.x + shx) - 20, (int)e.y - 24, 40, 5, BLACK);
@@ -1102,6 +1297,15 @@ int main(int argc, char **argv) {
                 DrawCircleGradient((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f), Fade(ORANGE, 0.0f));
                 DrawRectangle((int)(b.x + shx) - 2, (int)b.y - 3, 16, 6, YELLOW);
             }
+        }
+        // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。判定不変・描画のみ
+        if (st == ST_FLY || st == ST_ACTION) {
+            float bw2 = 210;
+            float bh2 = hasBoss ? bw2 * texBoss.height / (float)texBoss.width : 60;
+            float by = 100;
+            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {W - bw2 - 12 + shx, by, bw2, bh2}, {0, 0}, 0, Fade(WHITE, 0.9f));
+            else { DrawRectangleGradientH((int)(W - bw2 - 12 + shx), (int)by, (int)bw2, 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+            jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
         }
         // 自機
         {
@@ -1156,30 +1360,64 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 60, (int)(W * (1 - k)), 4, SKYBLUE);
         }
 
+        if (st == ST_STORY) {
+            // STORY-1: ブリーフィング4点（目的・敵・チップ操作・出撃条件）。判定不変・文言のみ
+            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
+            DrawRectangle(0, 160, W, 300, {8, 16, 36, 210});
+            DrawRectangle(0, 160, W, 3, SKYBLUE);
+            DrawRectangle(0, 457, W, 3, SKYBLUE);
+            const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
+            const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
+            const char *msg1 = (stageNo == 1) ? "リナ:「真ん中の数字だけ集めな！端と紫は後でいいよ」"
+                : (stageNo == 2) ? "リナ:「敵旗艦、指令チップを異常集積中……止められるなら今！」"
+                : "リナ:「次はあたしは助けないよ。あんたが決めな」";
+            const char *purpose = (stageNo == 1) ? "目的:9枚から2枚奪い陣形を育てろ"
+                : (stageNo == 2) ? "目的:敵の指令集積を止めろ" : "目的:中枢を落とし作戦を終えろ";
+            jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
+            jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
+            jp::TextC(font, purpose, W / 2, 268, 20, WHITE);
+            jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 296, 18, LIGHTGRAY);
+            jp::TextC(font, msg1, W / 2, 330, 18, WHITE);
+            jp::TextC(font, shotMode ? "記録中…" : "決定で出撃", W / 2, 420, 22, GREEN);
+        }
+
         if (st == ST_TITLE) {
             // H: 前面切替はアンロック後のみ。Cキー/パッドYで切替。保存復帰する
             if (!shotMode && catalogUnlocked) {
-                bool tg = IsKeyPressed(KEY_C) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_UP);
-                if (tg) { catalogFront = !catalogFront; saveCatalog(); }
+                // CY-1(4): パッド対応。pad::Special()（Y/C）に一本化
+                if (pad::Special()) { catalogFront = !catalogFront; saveCatalog(); }
             }
             DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
             DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
             DrawRectangle(0, 180, W, 3, SKYBLUE);
             DrawRectangle(0, 437, W, 3, SKYBLUE);
             if (hasLogo) {
-                float lw = 560;
+                float lw = 520;
                 float lh = lw * texLogo.height / (float)texLogo.width;
-                DrawTexturePro(texLogo, {0, 0, (float)texLogo.width, (float)texLogo.height}, {W / 2 - lw / 2, 190, lw, lh}, {0, 0}, 0, WHITE);
+                // AQ: ロゴ単独化。帯下にゲーム文字を退避し重なり解消
+                DrawTexturePro(texLogo, {0, 0, (float)texLogo.width, (float)texLogo.height}, {W / 2 - lw / 2, 180, lw, lh}, {0, 0}, 0, WHITE);
+                // ST-4: TITLEメニュー。上下選択＋決定で分岐（0=出撃/1=フリー/2=前面切替）
+                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 500, 24, titleCursor == 0 ? YELLOW : GRAY);
+                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 525, 22, titleCursor == 1 ? YELLOW : GREEN);
+                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 550, 18, titleCursor == 2 ? YELLOW : GRAY);
+                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 572, 16, GRAY);
+                // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
+                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 588, 16, GOLD);
+                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中" : "図鑑:チップ表示中", W / 2, 588, 16, GRAY);
             } else {
                 jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
+                // ST-4: TITLEメニュー（no-logo側も同様）
+                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 315, 24, titleCursor == 0 ? YELLOW : GRAY);
+                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 340, 22, titleCursor == 1 ? YELLOW : GREEN);
+                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 365, 20, titleCursor == 2 ? YELLOW : GRAY);
+                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 390, 18, GRAY);
+                // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
+                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 418, 16, GOLD);
+                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中 Cで前面" : "図鑑:チップ表示中", W / 2, 418, 16, GRAY);
+                // ST-4: エンドコンテンツ導線（no-logo側も同様）
+                jp::TextC(font, "フリー一局:ランダム山+CPU強 (準備中)", W / 2, 434, 16, GRAY);
+                jp::TextC(font, "前面麻雀:牌表記+役名直出し (準備中)", W / 2, 450, 16, GRAY);
             }
-            jp::TextC(font, "9枚から2枚奪い 14枚で決戦", W / 2, 315, 24, YELLOW);
-            jp::TextC(font, "決定で出撃", W / 2, 340, 22, GREEN);
-            jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 378, 18, GRAY);
-            jp::TextC(font, "図鑑:中堅/連鎖/完全…集めた陣形を記録", W / 2, 398, 16, GRAY);
-            // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
-            if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 418, 16, GOLD);
-            else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中 Cで前面" : "図鑑:チップ表示中", W / 2, 418, 16, GRAY);
         }
 
         if (st == ST_DRAFT) {
@@ -1206,7 +1444,9 @@ int main(int argc, char **argv) {
                 bool isPk = picked[i];
                 bool isBest = (i == bbi || i == bbj) && !confirmed;
                 if (isBest) DrawRectangleLines((int)x0 - 5, (int)y0 - 5, (int)cw2 + 10, (int)ch2 + 10, Fade(GOLD, 0.5f + 0.4f * sinf(timeAcc * 6)));
-                DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
+                // ST-7: 前面時は牌表記に差し替え（紅＝萬子・蒼＝筒子・翡翠＝索子・指令＝字牌）
+                if (catalogFront) DrawMahjongTile(font, offer[i], x0, y0, cw2, ch2, false);
+                else DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
                 if (isPk) DrawRectangle((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
                 if (isCur) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
                 if (isBest) DrawCircle((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
@@ -1223,22 +1463,28 @@ int main(int argc, char **argv) {
                 std::vector<int> s = SortedTiles(myTiles);
                 float hx = 60;
                 for (size_t i = 0; i < s.size() && hx < 900; i++) {
-                    DrawChipTile(font, s[i], hx, 556, 44, 72, false);
+                    // ST-7: 前面時は牌表記
+                    if (catalogFront) DrawMahjongTile(font, s[i], hx, 556, 44, 72, false);
+                    else DrawChipTile(font, s[i], hx, 556, 44, 72, false);
                     hx += 47;
                 }
                 float px2 = hx + 14;
                 for (size_t i = 0; i < cand.size() && px2 < W - 60; i++) {
-                    DrawChipTile(font, cand[i], px2, 548, 44, 72, false);
+                    if (catalogFront) DrawMahjongTile(font, cand[i], px2, 548, 44, 72, false);
+                    else DrawChipTile(font, cand[i], px2, 548, 44, 72, false);
                     DrawRectangleLines((int)px2 - 2, 546, 48, 76, GOLD);
                     px2 += 47;
                 }
                 if (!confirmed && (int)cand.size() == 1) {
-                    DrawChipTile(font, offer[cursor], px2, 548, 44, 72, true);
+                    if (catalogFront) DrawMahjongTile(font, offer[cursor], px2, 548, 44, 72, true);
+                    else DrawChipTile(font, offer[cursor], px2, 548, 44, 72, true);
                     DrawRectangleLines((int)px2 - 2, 546, 48, 76, Fade(WHITE, 0.7f));
                 }
             }
             if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 520, 22, GOLD);
             else jp::TextC(font, cur.name.c_str(), W / 2, 520, 22, GOLD);
+            // ST-7: 前面モード時は裏役名（タンヤオ等）をそのまま出す。クリア後アンロック維持
+            if (catalogFront && !cur.ura.empty()) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 542, 16, GOLD);
             // U: 警告1行。2周目以降(draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
             if (draftIdx >= 3) {
                 int bc = 0; for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
@@ -1251,9 +1497,37 @@ int main(int argc, char **argv) {
                 const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
                 jp::TextC(font, TextFormat("%s  %d/2", dots, pickCount), W / 2, 624, 18, WHITE);
                 jp::TextC(font, HintOneLine(myTiles, offer).c_str(), W / 2, 600, 18, GOLD);
+                // MJスキル: 全体リロード残数＋チャージ条件を1行で教える（判定不変）
+                if (skillFull > 0) jp::TextC(font, TextFormat("X/B:全体リロード残り%d（9枚引き直し）", skillFull), W / 2, 582, 16, SKYBLUE);
+                else jp::TextC(font, "X/B:全体リロードなし（敵4機で+1）", W / 2, 582, 14, GRAY);
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 624, 18, YELLOW);
             }
+        }
+
+        if (st == ST_DISCARD) {
+            // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。左右で選択・決定で捨てる
+            DrawRectangle(0, 0, W, H, {0, 0, 0, 160});
+            jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 90, 28, GOLD);
+            FormResult cur = EvalForm(myTiles);
+            jp::TextC(font, cur.name.c_str(), W / 2, 125, 22, LIGHTGRAY);
+            // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
+            {
+                const char *waitMsg = (cur.role != 0) ? TextFormat("待ち:%s完成狙い", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
+                jp::TextC(font, waitMsg, W / 2, 150, 18, GOLD);
+            }
+            {
+                int n = (int)myTiles.size();
+                float cw2 = 76, ch2 = 108;
+                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 170;
+                for (int i = 0; i < n; i++) {
+                    int col = i % 7, row = i / 7;
+                    float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
+                    DrawChipTile(font, myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
+                    if (i == discardCursor) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
+                }
+            }
+            jp::TextC(font, shotMode ? "記録中…" : "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
         }
 
         if (st == ST_SHOWDOWN) {
@@ -1341,13 +1615,25 @@ int main(int argc, char **argv) {
             // T: 敗因1語。散開vs散開でも理由が読める。数字は出さない
             if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 528, 18, GOLD);
             else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 528, 18, LIGHTGRAY);
+            // ST-2: ボス決着演出。勝敗に応じた3段階をSHOWDOWN 5秒の中に重ねる（ナレ死防止）
+            if (showWin) {
+                const char *fin = (myForm.score >= 2000) ? "極太ビームで蒸発！" : (myForm.score >= 600) ? "貫通爆発で撃破！" : "連射で装甲破壊！";
+                jp::TextC(font, fin, W / 2, 470, 22, GOLD);
+            }
             if (showT > 1.0f) jp::TextC(font, shotMode ? "記録中…" : "決定で進む", W / 2, 545, 20, GRAY);
         }
 
         if (st == ST_ENDING) {
             DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
+            // ST-4: Ending S/A/B/C＋GameOverの分岐をStage通算で確定。文言1行案（数字なし）
+            const char *endRank = "作戦成功！";
             if (endWin == 1) {
-                jp::TextC(font, "作戦成功！", W / 2, 240, 56, GOLD);
+                bool hasTen = (myForm.score >= 3000);
+                if (hasTen && hp >= 50) endRank = "伝説の編隊！ (S)";
+                else if (hp >= 70) endRank = "エースの帰還！ (A)";
+                else if (allyHelp) endRank = "満身創痍の英雄！ (B)";
+                else endRank = "影の暗殺者！ (C)";
+                jp::TextC(font, endRank, W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
                 jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 18, GRAY);
@@ -1375,6 +1661,7 @@ int main(int argc, char **argv) {
 
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
+            if (st == ST_STORY && storyT > 0.5f) { SaveShot("g1_story.png"); }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_SHOWDOWN && !shotShow && showT > 1.6f) { SaveShot("g1_showdown.png"); shotShow = true; }
@@ -1386,6 +1673,12 @@ int main(int argc, char **argv) {
     if (hasBg) UnloadTexture(texBg);
     if (hasLogo) UnloadTexture(texLogo);
     if (hasBoss) UnloadTexture(texBoss);
+    if (hasRina) UnloadTexture(texRina);
+    if (hasRival) UnloadTexture(texRival);
+    if (hasTileR) UnloadTexture(texTileR);
+    if (hasTileB) UnloadTexture(texTileB);
+    if (hasTileG) UnloadTexture(texTileG);
+    if (hasTileP) UnloadTexture(texTileP);
     if (hasAudio) {
         if (hasSeDecide) UnloadSound(seDecide);
         if (hasSeDraft) UnloadSound(seDraft);

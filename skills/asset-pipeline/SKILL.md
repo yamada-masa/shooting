@@ -3,6 +3,9 @@ name: asset-pipeline
 description: make_assets.py土台→サーバー本番→受入後追いの流れ。未追跡10件の方針待ち運用。
 ---
 
+> 占有: 裏ジョブ（生成）・jcode（受入結線）・Claude（文書整備） ／ 可: 流れの明確化 ／ 不可: `raylib_proto/src/g1_side.cpp` 編集・無断add・全体再実行・クレデンシャル転記
+> 注記(2026-12-06): `make_assets.py` の全体実行で本番img3+SE5が上書きされた事故あり。以降は個別関数指定のみ・全体実行禁止。
+
 # Asset Pipeline
 
 1. 土台: `raylib_proto/assets/make_assets.py`（Pillow+numpyのみ。小容量生成）。

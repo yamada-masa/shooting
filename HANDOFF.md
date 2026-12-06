@@ -165,3 +165,78 @@
 - g1_action: 必殺帯＋敵群＋黄色弾列＋P丸を確認。敵弾の赤丸が敵周辺に見える（kind0発射の効果）。OK。
 - g1_showdown: 「敗北…損傷したが帰還する」＋「敗因:対子差」1行を確認。Tの敗北側表示が出た。数字なし。AEのDoD（shot側）は達成方向、実機被弾は別途確認へ。
 - 総合: AE適用のshot回帰は崩れなし。AEのshot分DoD達成。次はAFへ（AEコミット後に直列）。DORA: deploy=shots 4枚 01:17-01:18 / leadtime=AE編集→目視 / fail=なし（AFへ） / restore=なし。
+- 2026-12-06 03:35 JST / AN待機＋AO完了＋AP受け皿（Claude文書のみ・コード無接触・起動ゼロ）
+- 2026-12-06 03:45 JST / AM・ANクローズ＋AC受入結線（Claude実装・ビルド通過・shot目視OK）
+- 画像3件（bg_nebula 1.5M・boss_flagship 925K・title_logo 693K）＋op_rina4/rival2＋SE5件（各87K）＋BGM（bgm_battle.ogg 844KB）をローカル配置。BGMパス結線漏れをbgmC先頭追加で修正→ビルド通過→shot4枚取得。
+- g1_title: 本番ロゴ結線でタイトル絵が出た（ただし既存テキストと重なり要調整・Xへ）。背景nebula反映OK。
+- g1_draft: ヒント1行＋陣形名維持。9枚重複なし。OK。
+- g1_action: 必殺帯＋敵群＋黄色弾列＋P丸＋因果1行を確認。背景nebula反映OK。
+- g1_showdown: 両軍絵手札＋陣形名1行＋「要因:布陣勝ち」＋「友軍合流！リナの指令引き率UP」を確認。旗艦テクスチャ出現OK。数字なし。
+- 総合: AC受入のshot結線を確認。AM/ANのDoD達成。X（ロゴ重なり調整＋二重コピー掃除＋BGM鳴動は実機のみ）へ。progress動画を最新4枚（01:42）で再生成ずみ（485KB・12秒）。DORA: deploy=shots 4枚 01:42 / leadtime=AC転送→目視 / fail=なし（Xへ） / restore=なし。
+- 2026-12-06 03:50 JST / AO完了＋AP待機＋AQ受け皿（Claude文書のみ・コード無接触）
+- AO: J/K/L＋物語本体の実装先特定ずみ（TASK_QUEUEに記録・DoD達成）。
+- AP: J実装はjcode判断待ちで待機明示。着手は直列1件。
+- AQ: X着手（ロゴ重なり調整＋二重コピー掃除）の受け皿を追加。AC shotで重なり確認ずみのため。
+- DORA: deploy=なし（文書のみ） / leadtime=03:45-03:50 / fail=なし / restore=なし。
+- 2026-12-06 04:05 JST / AR・AS・AT・AU確定（Claude文書＋目視のみ・コード無接触）
+- AR: E方針依頼文を記録ずみ。AS: F4点切り分けを記録ずみ。
+- AT: G〜I系＋T/U/V＋AE〜AHの回帰目視Done（01:42 shot・Xへ1件差し戻しつき）。
+- AU: AP/AQの着手判断待ち整理を追加。jcode直列・Claude待機。
+- DORA: deploy=shots 4枚 01:42（回帰） / leadtime=04:00-04:05 / fail=Xへ1件 / restore=次shotで確認。
+- 2026-12-06 05:10 JST / 全容優先に切替・キュー圧縮（Claude文書のみ・実機コードはAQ分のみ）
+- 方針を①全容実装→②サイクル修正→③細部に固定。TASK_QUEUEをDone圧縮＋ST-1〜ST-7＋CY-1に一本化（E/FはDoneに畳み、AP/AQ/AU待機はST・CY配下へ統合・AQ重なりはCY-1後の細部に送り）。
+- ST-1骨格→ST-2決着→ST-3捨て完成→ST-4 Ending導線→ST-5ランダムSTG→ST-6ランダム麻雀→ST-7全面麻雀→CY-1（連続性・ナレ死・パッド・5分楽曲）の順。直列1件ずつ。
+- DORA: deploy=なし（文書のみ） / leadtime=04:05-05:10 / fail=なし / restore=なし。
+- 2026-12-06 06:00 JST / 全容ST-1〜ST-7着地（Claude実装・ビルド通過・shot回帰ずみ）
+- ST-1: ST_STORY＋stageNo導入。ST-2: 決着演出3段階。ST-3: ST_DISCARDで14→13枚。ST-4: TITLE導線2項目＋Ending通算分岐。ST-5: スポーン乱数化。ST-6: フリー完全ランダム配布。ST-7: 牌表記＋役名直出し分岐。shot01:42→02:52で回帰4枚＋STORY1枚の崩れなし。
+- 次はCY-1（連続性・ナレ死・パッド・5分楽曲のサイクル修正・全容回帰を壊さない範囲で1件ずつ）。
+- DORA: deploy=shots 7枚 02:52 / leadtime=ST-1→ST-7 / fail=なし / restore=なし。
+- 2026-12-06 07:10 JST / CY-1(1)(2)(4)Done（Claude実装・ビルド通過・shot回帰ずみ）
+- (4)パッド: DRAFT決定一本化・スキルB/X・前面Y/Cに統一。shot02:55回帰OK。
+- (1)連続性: ACTION終了時の全消去をやめ弱敵持ち越しに変更。(2)ナレ死: SHOWDOWN終盤1秒に暗転＋振動を追加。shot03:06回帰OK。
+- (3)5分楽曲: 26応答なし（電源OFFの可能性）のため保留。ローカルbgm_battle.ogg 844KBは配置ずみ。26復帰後に通し5分生成へ。
+- DORA: deploy=shots 5枚 03:06 / leadtime=CY-1(1)(2)(4) / fail=なし（(3)は26待ち） / restore=なし。
+- 2026-12-06 09:05 JST / progress動画更新＋AQ重なり解消確認（Claude目視・コード無接触）
+- progress_20261206.mp4を最新4枚（03:05-03:06）で再生成ずみ（480KB・12秒）。
+- AQ: g1_title目視でロゴ単独＋ST-4メニュー3項目（出撃/フリー/前面）が重なりなく読める。二重コピーは既になし。
+- 残: (3)5分楽曲（26復帰待ち）・E方針・鳴動実機確認・天の声プレイ。
+- DORA: deploy=shots 4枚 03:05-03:06＋動画 / leadtime=09:05更新 / fail=なし（(3)は26待ち） / restore=なし。
+- 2026-12-06 09:10 JST / CY-1本地分クローズ・CY-1M/CY-2分離（Claude文書・コード無接触）
+- CY-1(1)(2)(4)はshot回帰ずみでDone。(3)5分楽曲は26停止中のためCY-1Mに分離（ブロック・26復帰後に合流）。
+- CY-2実機確認パスを追加（AE被弾・AFワープ・AH外れ・鳴動・前面ON・フリー切替・3Stage通しを天の声プレイで1パス）。
+- DORA: deploy=なし（文書のみ） / leadtime=09:05-09:10 / fail=なし（CY-1Mはブロック） / restore=なし。
+- 2026-12-06 09:20 JST / CY-1完了・CY-1M完了（26復帰・裏ジョブ直列・Claude結線・ビルド通過・shot起動OK）
+- 通し306秒wav 52M→ogg 6.9M（bgm_stage_5min.ogg）をOFFLINE形EXIT=0で生成。~/prod_assets/audio/bgm/＋ローカル配置ずみ。bgmC先頭に5分版を結線→shot4枚で落ちなし（鳴動は実機のみ）。
+- CY-1は4点すべて達成。次はCY-2実機確認パス（天の声プレイ）。
+- DORA: deploy=shots 4枚 09:18-09:19 / leadtime=CY-1M生成→結線 / fail=なし / restore=なし。
+- 2026-12-06 09:25 JST / 最終検証パス（Claude・ビルド差分なし・test-forms ALL OK・shot最新化）
+- ビルド差分なし（ninja: no work to do）。--test-forms ALL OK（I1/I2/I3/I4＋回帰4件すべてOK）。
+- shot最新化（09:23-09:24・title/draft/action/showdown/story）。直下ROM `shooting.exe` は09:18ビルド通過版のまま最新。
+- 残はCY-2実機確認パス（天の声プレイ）のみ。チェック7項目: (1)被弾→HP減 (2)ワープなし (3)外れ選択 (4)BGM/SE鳴動 (5)前面ON (6)フリー切替 (7)3Stage通し。
+- DORA: deploy=shots 5枚 09:23-09:24 / leadtime=検証のみ / fail=なし（CY-2待ち） / restore=なし。
+- 2026-12-06 09:30 JST / design全体像更新＋5分BGM検証（Claude・コード無接触）
+- design §7に全容ST-1〜ST-7・CY-1の現状を追記。BGMは通し306秒版（vorbis 44.1kHz stereo・6.9M）を正とし短尺版は予備に残す。
+- 5分BGMの integrity 確認ずみ（ffprobeで306.1秒・vorbis・44.1kHz・stereo）。
+- DORA: deploy=なし（文書のみ） / leadtime=09:25-09:30 / fail=なし（CY-2待ち） / restore=なし。
+- 2026-12-06 09:35 JST / CY-2自動検証パス（Claude・実機コード無接触・shot/test-formsのみ）
+- test-forms ALL OK（I1/I2/I3/I4＋回帰4件）。shot最新化（09:31-09:32・title/draft/action/showdown/story・前面OFF既定）。
+- ST-7前面ON検証ずみ: catalog.dat `1 1` でshot→DRAFT9枚＋下辺手持ちが牌表記（萬/筒/索/字）に切替わる。復帰ずみ（`0 1`）。既定shotは前面OFFに戻して再取得ずみ。
+- 残は天の声プレイのみ: (1)被弾→HP減 (2)ワープなし (3)外れ選択 (4)BGM/SE鳴動 (6)フリー切替 (7)3Stage通し。
+- DORA: deploy=shots 5枚 09:31-09:32 / leadtime=自動検証 / fail=なし（天の声待ち） / restore=なし。
+- 2026-12-06 10:35 JST / 全容レビュー残件の本体反映（Claude・ビルド通過・test-forms ALL OK・shot回帰ずみ）
+- MJ-5: DrawChipTile/TilesLineの指令大字をA〜G化（判定不変）。DRAFT/SHOWDOWN shotでF/E/D/A/B確認。
+- STG-G1: ゲージ5灯を効果連動（SPEED=dodgeT・MISSILE=atkBoost・DOUBLE=6枚・LASER=cmdStock・OPTION=shieldT）。ACTION shotでSPEED/LASER/OPTION点灯を確認。
+- STG-G2: 背景進捗感（scroll×(1+draftIdx・stageNo)・stars速度・Stage色替え）。判定不変。
+- STG-G3: ACTION突入/FLY復帰の0.5sブレンド（from/blendT・retBlendT）。瞬時ワープを線形補間で吸収・判定不変。
+- MJ-S1: DRAFT下辺にスキル1行（X/B残数＋敵4機条件）。判定不変・shot DRAFTで文言確認。
+- MJ-H1: HintOneLineに対々和の刻子/対子素性1文を追加（判定不変）。
+- STORY-1: ST_STORYにブリーフィング4点（目的・敵・操作・無線）。shot STORY(2話)で4点が読める。
+- BOSS-1: FLY/ACTIONに旗艦小影＋接近警告（右上・判定不変）。ACTION shotで旗艦＋敵意匠を確認。
+- MJ-1: ST_DISCARDに待ち表示1行（完成狙い/中堅狙い）。判定不変。
+- AS-1: 敵意匠（目玉＋発光縁で仮矩形感を消す）。判定不変・ACTION shotで確認。
+- 事故: make_assets.py再実行で未コミット本番img3+SE5を土台上書き→26 ~/prod_assets/から全復旧（img9/SE5・BGM2無事）。再発防止: make_assets.pyは個別関数指定のみ・全体実行禁止をasset-pipelineに追記予定。
+- 残: 天の声プレイ7項目のみ。全容レビュー残件はLOGO-FIX含めすべてDone。
+- 2026-12-06 10:40 JST / LOGO-FIX Done（Claude・Pillow再生成・ビルド差分なし・test-forms ALL OK・shot TITLE確認）
+- title_logo綴り SOOER/ARACAE→SOARER/SHOOTER に修正。shot TITLEでtypoなし確認。26GPU不使用（ローカルPillowのみ・本番アセット無事）。
+- DORA: deploy=shots 1枚 10:38＋ROM更新 / leadtime=10:35-10:40 / fail=なし / restore=なし。
+- DORA: deploy=shots 5枚 10:31-10:32＋ROM更新 / leadtime=10:10-10:35 / fail=アセット上書き→復旧ずみ / restore=26から全復旧ずみ。

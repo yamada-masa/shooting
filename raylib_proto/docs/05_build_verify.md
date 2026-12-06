@@ -1,3 +1,6 @@
+> 占有: Claude文書整備 ／ 可: 本注記の更新 ／ 不可: `raylib_proto/src/g1_side.cpp` 読取編集・ビルド/shot実行・クレデンシャル転記
+> superseded(2026-12-06・部分): g2/g3ターゲット・12枚保存は旧い。現行: targetは `game_side` のみ、shots直下5枚（g1_title/draft/action/showdown/story）、直下 `shooting.exe` を正、中間exe・story・progress動画はコミット対象外。g1節の手順自体は有効。
+
 # 05 構成とビルドと確認方法
 
 ## 構成

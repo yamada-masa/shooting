@@ -1,3 +1,6 @@
+> 占有: Claude文書整備 ／ 可: 本注記の更新 ／ 不可: `raylib_proto/src/g1_side.cpp` 読取編集・ビルド/shot実行・クレデンシャル転記
+> superseded(2026-12-06): 5フェーズ・Ending A/B/C（SYNC/CHARGE条件）は旧試作のもの。現行は全3ステージ・Ending S/A/B/C＋GameOver（`../../design.md` §4）を正とする。本文は履歴として残す。
+
 # 03 全5フェーズと3エンディング
 
 ## 全体流れ

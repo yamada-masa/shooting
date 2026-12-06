@@ -3,6 +3,8 @@ name: review-cycle
 description: shot目視レビュー＋開発サイクル維持の定型手順。HANDOFF末尾追記・TASK_QUEUE枯渇防止・jcode直列依頼に使う。
 ---
 
+> 占有: Claude（文書整備） ／ 可: 定型の明確化 ／ 不可: コード/ビルド/GPU起動・`raylib_proto/src/g1_side.cpp` 読取編集・HANDOFF先頭ロック行の更新・クレデンシャル転記
+
 # Review Cycle
 
 このスキルはレビュー役と開発サイクル維持の手順を定める。コード・ビルド・GPU起動には触れない。`raylib_proto/src/g1_side.cpp` はjcode占有中、読み取り最小・編集禁止。HANDOFF先頭ロック行は更新しない。
