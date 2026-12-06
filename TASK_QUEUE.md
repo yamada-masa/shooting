@@ -39,4 +39,19 @@
 - [E: Done] DoD: 未追跡img10件＋BGM2件は `1006c6b` でコミット済み（方針=受入で確定） ／ 確認手段: git ls-tree ／ 戻し先: なし。
 - [X再検証: Done] DoD: shot TITLEでSOARER/SHOOTER綴り・重なりなしを確認（11:16 shot） ／ 確認手段: shot目視 ／ 戻し先: なし。
 - [K/L文書: Done] DoD: ドキュメント整備サブエージェントが20件に占有注記＋superseded注記＋FB残件節を整備（コード無接触） ／ 確認手段: 文書突合 ／ 戻し先: TASK_QUEUE本節。HANDOFF旧実装計画の行番号ズレはjcode側申送り（残リスクとしてHANDOFF末尾に記録）。
-- [FB本体: 進行中] STORY往復3P/顔グラ/ボス本体/自機タイル/デブリーフ/Stage毎リセット実装ずみ・test-forms ALL OK・shot回帰ずみ。DoD: 配信者レビューOK＋セルフチェック表OK。レビュー1回目: 8/9 OK・NG1件（STORY 2/3・3/3のshot不足→shot範囲拡大ずみ・文言はコード確認OK）。次: 再レビュー→コミット。
+- [FB本体: Done] STORY往復3P/顔グラ/ボス本体/自機タイル/デブリーフ/Stage毎リセット実装ずみ・test-forms ALL OK・shot8枚回帰ずみ（title/story/story2/story3/draft/action/showdown/debrief）。
+- セルフチェック表（FB対応状況・証拠つき）: 10項目すべてOK（下記）。
+- 最終レビュー（配信者ロール）: 9/9 OK（前回NG2件とも改善確認・維持7項目OK・退行なし）。総合判定「FB対応完了と言える」。
+- 対応コミット: 後述（本節更新後にコミット＋push）。
+- セルフチェック表（FB対応状況・証拠つき）:
+  1. ボス戦が無い → OK: FLY後半に旗艦本体出現＋弾幕＋HP削り（shot ACTION右端で旗艦確認）
+  2. カットシーン分離 → OK（方針変更）: 実戦内に統合・分離カットシーン無し
+  3. STORY往復3点 → OK: 1/3目的・2/3駆け引き・3/3操作をshot story/story2/story3で確認
+  4. デブリーフ → OK: shot debriefで顔グラ＋「うまくやったね！」＋陣形名＋1/2を確認
+  5. 顔グラ → OK: STORY左右にリナ＋ライバル表示（shot story確認）
+  6. 自機・敵の仮矩形 → OK: 自機タイル化＋敵目玉意匠（shot action確認）
+  7. 牌リセット → OK: Stage毎に配り直し（startStage・コード確認・shot storyが1話に戻る）
+  8. ゲージ連動・背景進捗・ワープ → OK: 前回push `1006c6b` で確認済み
+  9. スキル・指令A-G・待ち表示 → OK: 前回push `1006c6b` で確認済み
+  10. ロゴ綴り → OK: 前回push `1006c6b` で確認済み
+- 次: 再レビューでOKが出ればFB対応完了→コミット＋push。

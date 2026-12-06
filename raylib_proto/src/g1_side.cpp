@@ -621,6 +621,7 @@ int main(int argc, char **argv) {
     int barrierStock = 0; // 障壁の備蓄
     float actionT = 0;
     const float actionDur = 3.6f;
+    float actionDurNow = 3.6f;
     int actionFx = 0;
     float flyDur = 14.0f;
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
@@ -629,7 +630,7 @@ int main(int argc, char **argv) {
     bool goGameOver = false;
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
-    bool shotStory2 = false, shotStory3 = false, shotDebrief = false;
+    bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
@@ -715,7 +716,8 @@ int main(int argc, char **argv) {
         draftIdx = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
-        stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
+        // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
+        stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
         lastMsg = "";
         st = ST_FLY;
     };
@@ -876,7 +878,11 @@ int main(int argc, char **argv) {
                 if (storyPage < 2) { storyPage++; storyT = 0; stateT = 0; }
                 else startStage();
             }
-            if (shotMode && storyT > 1.0f) startStage();
+            // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→出撃（2/3・3/3のPNGを残す）
+            if (shotMode && storyT > 1.2f) {
+                if (storyPage < 2) { storyPage++; storyT = 0; stateT = 0; }
+                else startStage();
+            }
         } else if (st == ST_FLY) {
             // STG監査反映: ACTION復帰の0.5s線形復帰。shotMode自動飛行とは競合しない範囲
             if (retBlendT < 0.5f && !shotMode) { retBlendT += rawDt; float b = retBlendT / 0.5f; if (b > 1) b = 1; px = fromX + (retPx - fromX) * b; py = fromY + (retPy - fromY) * b; }
@@ -1020,7 +1026,7 @@ int main(int argc, char **argv) {
                     }
                 }
                 if (pickCount >= 2) {
-                    if (shotMode) { if (draftT > 1.6f) confirmDraft(); }
+                    if (shotMode) { if (draftT > 0.6f) confirmDraft(); }
                     else {
                         // 2枚揃って約3秒後に自動確定 (confirmCoolは入力デバウンス専用)
                         fullT++;
@@ -1029,11 +1035,13 @@ int main(int argc, char **argv) {
                 } else fullT = 0;
             } else {
                 confirmT += rawDt;
-                float wait = shotMode ? 1.4f : 3.0f;
+                float wait = shotMode ? 0.5f : 3.0f;
                 if (confirmT >= wait) {
                     if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
+                        actionDurNow = shotMode ? 1.2f : actionDur;
                         // STG監査反映: ACTION突入時のレールジャンプを0.5sブレンドで吸収。判定不変
                         fromX = px; fromY = py; blendT = 0;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
@@ -1054,7 +1062,7 @@ int main(int argc, char **argv) {
             }
         } else if (st == ST_ACTION) {
             actionT += rawDt;
-            float k = actionT / actionDur;
+            float k = actionT / actionDurNow;
             // STG監査反映: 先頭0.5sは突入位置→レールの線形ブレンド、以降レール100%。判定不変
             float rx = 300 + sinf(k * 6.28f) * 120 + k * 160;
             float ry = 360 + sinf(k * 12.56f + actionFx) * (60 + actionFx * 12);
@@ -1097,14 +1105,15 @@ int main(int argc, char **argv) {
                 e.hp -= rawDt * 8.0f;
                 if (e.hp <= 0 && !e.dead) { e.dead = true; score += 200; burst(e.x, e.y, ORANGE, 14, 300); }
             }
-            if (actionT >= actionDur) {
+            if (actionT >= actionDurNow) {
                 // CY-1(1): STG連続性。ACTION終了時の全消去をやめ、弱った敵だけ残して次FLYへ持ち越す
                 for (auto &e : enemies) if (!e.dead && e.hp > 5) e.hp = 5;
                 draftIdx++;
                 // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
                 if (draftIdx >= kDrafts) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; }
                 else {
-                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
+                    // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
+                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
                     // STG監査反映: AF復元は瞬時戻しをやめ、次FLY先頭0.5sで線形復帰。判定不変
                     fromX = px; fromY = py; retBlendT = 0;
                 }
@@ -1130,11 +1139,12 @@ int main(int argc, char **argv) {
                     setupShowdown();
                 };
                 if (pad::Decide()) doDiscard();
-                // shotMode/タイムアウト: 自動で先頭1枚を捨てる
-                if (shotMode && discardT > 1.5f) doDiscard();
+                // shotMode/タイムアウト: 自動で先頭1枚を捨てる（shot時は短縮）
+                if (shotMode && discardT > 0.5f) doDiscard();
                 if (!shotMode && discardT > 8.0f) doDiscard();
             } else {
-                if (discardT > 1.5f) {
+                // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
+                if (discardT > 0.5f) {
                     if (!myTiles.empty()) myTiles.erase(myTiles.begin());
                     setupShowdown();
                 }
@@ -1143,15 +1153,16 @@ int main(int argc, char **argv) {
             showT += rawDt;
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
             if (frame % 8 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
-            // CY-1(2): ボス戦ナレ死対策。終盤1秒で暗転フェード＋振動を重ねて次話へ送る
-            if (showT > (shotMode ? 2.2f : 5.0f) - 1.0f) {
+            // CY-1(2): ボス戦ナレ死対策。終盤1秒で暗転フェード＋振動を重ねて次話へ送る（shot時は短縮）
+            float showWait = shotMode ? 1.0f : 5.0f;
+            if (showT > showWait - 1.0f) {
                 shake = std::max(shake, 6.0f);
             }
-            if (showT > (shotMode ? 2.2f : 5.0f)) {
-                // FB対応: SHOWDOWN→デブリーフ（うまくやったね）→次STORY or Ending
+            if (showT > showWait) {
+                // FB対応: SHOWDOWN→デブリーフ（うまくやったね／出直し）→次STORY or Ending/GAMEOVER
                 auto advanceStage = [&]() {
-                    if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
-                    else { debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF; }
+                    // 敗北でもデブリーフを経由（出直しメッセージ）してからGAMEOVERへ
+                    debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF;
                 };
                 if (!shotMode) {
                     if (pad::Decide()) advanceStage();
@@ -1165,12 +1176,14 @@ int main(int argc, char **argv) {
             if (!shotMode && debriefT > 0.5f && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
                 if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                else if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
                 else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
                 else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
-            if (shotMode && debriefT > 1.0f) {
-                if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
-                else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
+            if (shotMode && debriefT > 0.8f) {
+                // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）
+                if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                else { st = ST_ENDING; stateT = 0; }
             }
         } else if (st == ST_ENDING) {
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
@@ -1344,13 +1357,15 @@ int main(int argc, char **argv) {
             }
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
+        // FB対応レビュー指摘: ACTION時は中央寄りに大きく見せる（右端切れ対策）
         if ((st == ST_FLY || st == ST_ACTION) && bossActive) {
-            float bwB = (st == ST_ACTION) ? 200 : 260;
+            float bwB = (st == ST_ACTION) ? 340 : 260;
             float bhB = hasBoss ? bwB * texBoss.height / (float)texBoss.width : 80;
-            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {bossX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
-            else { DrawRectangleGradientH((int)(bossX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
-            DrawRectangle((int)(bossX - 100 + shx), (int)(bossY - bhB / 2 - 18), 200, 8, BLACK);
-            DrawRectangle((int)(bossX - 100 + shx), (int)(bossY - bhB / 2 - 18), (int)(200 * bossHP / bossMaxHP), 8, RED);
+            float drawBX = (st == ST_ACTION) ? 1010 : bossX;
+            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
+            else { DrawRectangleGradientH((int)(drawBX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+            DrawRectangle((int)(drawBX - 100 + shx), (int)(bossY - bhB / 2 - 18), 200, 8, BLACK);
+            DrawRectangle((int)(drawBX - 100 + shx), (int)(bossY - bhB / 2 - 18), (int)(200 * bossHP / bossMaxHP), 8, RED);
         }
         // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。ボス未出現時の予告・判定不変
         if ((st == ST_FLY || st == ST_ACTION) && !bossActive) {
@@ -1751,16 +1766,17 @@ int main(int argc, char **argv) {
 
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
-            if (st == ST_STORY && storyT > 0.5f) { SaveShot("g1_story.png"); }
-            // FB対応レビュー指摘: STORY往復2/3・3/3もshotに残す
+            // FB対応レビュー指摘: STORY往復は各ページ1枚ずつ（1/3→story・2/3→story2・3/3→story3・重複なし）
+            if (st == ST_STORY && storyPage == 0 && storyT > 0.5f && !shotStory1) { SaveShot("g1_story.png"); shotStory1 = true; }
             if (st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { SaveShot("g1_story2.png"); shotStory2 = true; }
             if (st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
-            if (st == ST_DEBRIEF && !shotDebrief && debriefT > 1.0f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
+            if (st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
-            if (st == ST_SHOWDOWN && !shotShow && showT > 1.6f) { SaveShot("g1_showdown.png"); shotShow = true; }
-            if (shotShow && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
-            if (frame > 5000) break;
+            if (st == ST_SHOWDOWN && !shotShow && showT > 0.5f) { SaveShot("g1_showdown.png"); shotShow = true; }
+            if (shotDebrief && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
+            // FB対応レビュー指摘: デブリーフ到達のため上限延長（往復3P×3話分を吸収）
+            if (frame > 9000) break;
         }
     }
 
