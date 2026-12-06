@@ -629,6 +629,7 @@ int main(int argc, char **argv) {
     bool goGameOver = false;
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
+    bool shotStory2 = false, shotStory3 = false, shotDebrief = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
@@ -1344,7 +1345,7 @@ int main(int argc, char **argv) {
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
         if ((st == ST_FLY || st == ST_ACTION) && bossActive) {
-            float bwB = 260;
+            float bwB = (st == ST_ACTION) ? 200 : 260;
             float bhB = hasBoss ? bwB * texBoss.height / (float)texBoss.width : 80;
             if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {bossX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
             else { DrawRectangleGradientH((int)(bossX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
@@ -1751,6 +1752,10 @@ int main(int argc, char **argv) {
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
             if (st == ST_STORY && storyT > 0.5f) { SaveShot("g1_story.png"); }
+            // FB対応レビュー指摘: STORY往復2/3・3/3もshotに残す
+            if (st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { SaveShot("g1_story2.png"); shotStory2 = true; }
+            if (st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
+            if (st == ST_DEBRIEF && !shotDebrief && debriefT > 1.0f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_SHOWDOWN && !shotShow && showT > 1.6f) { SaveShot("g1_showdown.png"); shotShow = true; }
