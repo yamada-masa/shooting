@@ -495,17 +495,27 @@ int main(int argc, char **argv) {
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
     // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／SHOWDOWNデブリーフィング用）。無ければ文字のみ既存のまま
-    Texture2D texRina = {0}, texRival = {0};
-    bool hasRina = false, hasRival = false;
+    Texture2D texRina = {0}, texRival = {0}, texRinaSmile = {0}, texRinaAngry = {0}, texRinaSad = {0}, texRivalAngry = {0};
+    bool hasRina = false, hasRival = false, hasRinaSmile = false, hasRinaAngry = false, hasRinaSad = false, hasRivalAngry = false;
     {
         const char *candsR[] = {"raylib_proto/assets/img/op_rina_normal.png", "assets/img/op_rina_normal.png", "img/op_rina_normal.png"};
         for (auto p : candsR) if (FileExists((char *)p)) { texRina = LoadTexture(p); hasRina = (texRina.id != 0); break; }
         const char *candsV[] = {"raylib_proto/assets/img/rival_normal.png", "assets/img/rival_normal.png", "img/rival_normal.png"};
         for (auto p : candsV) if (FileExists((char *)p)) { texRival = LoadTexture(p); hasRival = (texRival.id != 0); break; }
+        const char *cRS[] = {"raylib_proto/assets/img/op_rina_smile.png", "assets/img/op_rina_smile.png", "img/op_rina_smile.png"};
+        for (auto p : cRS) if (FileExists((char *)p)) { texRinaSmile = LoadTexture(p); hasRinaSmile = (texRinaSmile.id != 0); break; }
+        const char *cRA[] = {"raylib_proto/assets/img/op_rina_angry.png", "assets/img/op_rina_angry.png", "img/op_rina_angry.png"};
+        for (auto p : cRA) if (FileExists((char *)p)) { texRinaAngry = LoadTexture(p); hasRinaAngry = (texRinaAngry.id != 0); break; }
+        const char *cRSd[] = {"raylib_proto/assets/img/op_rina_sad.png", "assets/img/op_rina_sad.png", "img/op_rina_sad.png"};
+        for (auto p : cRSd) if (FileExists((char *)p)) { texRinaSad = LoadTexture(p); hasRinaSad = (texRinaSad.id != 0); break; }
+        const char *cVA[] = {"raylib_proto/assets/img/rival_angry.png", "assets/img/rival_angry.png", "img/rival_angry.png"};
+        for (auto p : cVA) if (FileExists((char *)p)) { texRivalAngry = LoadTexture(p); hasRivalAngry = (texRivalAngry.id != 0); break; }
     }
     // FB対応: 生成タイル結線（自機・敵・チップ描画の仮矩形置換用）。無ければ矩形既存のまま
     Texture2D texTileR = {0}, texTileB = {0}, texTileG = {0}, texTileP = {0};
     bool hasTileR = false, hasTileB = false, hasTileG = false, hasTileP = false;
+    Texture2D texSelf = {0}, texEn0 = {0}, texEn1 = {0}, texEn2 = {0};
+    bool hasSelf = false, hasEn0 = false, hasEn1 = false, hasEn2 = false;
     {
         const char *cR[] = {"raylib_proto/assets/img/tile_red.png", "assets/img/tile_red.png", "img/tile_red.png"};
         for (auto p : cR) if (FileExists((char *)p)) { texTileR = LoadTexture(p); hasTileR = (texTileR.id != 0); break; }
@@ -515,6 +525,14 @@ int main(int argc, char **argv) {
         for (auto p : cG) if (FileExists((char *)p)) { texTileG = LoadTexture(p); hasTileG = (texTileG.id != 0); break; }
         const char *cP[] = {"raylib_proto/assets/img/tile_purple.png", "assets/img/tile_purple.png", "img/tile_purple.png"};
         for (auto p : cP) if (FileExists((char *)p)) { texTileP = LoadTexture(p); hasTileP = (texTileP.id != 0); break; }
+        const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
+        for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }
+        const char *cE0[] = {"raylib_proto/assets/img/enemy_0.png", "assets/img/enemy_0.png", "img/enemy_0.png"};
+        for (auto p : cE0) if (FileExists((char *)p)) { texEn0 = LoadTexture(p); hasEn0 = (texEn0.id != 0); break; }
+        const char *cE1[] = {"raylib_proto/assets/img/enemy_1.png", "assets/img/enemy_1.png", "img/enemy_1.png"};
+        for (auto p : cE1) if (FileExists((char *)p)) { texEn1 = LoadTexture(p); hasEn1 = (texEn1.id != 0); break; }
+        const char *cE2[] = {"raylib_proto/assets/img/enemy_2.png", "assets/img/enemy_2.png", "img/enemy_2.png"};
+        for (auto p : cE2) if (FileExists((char *)p)) { texEn2 = LoadTexture(p); hasEn2 = (texEn2.id != 0); break; }
     }
     // 受入アセット4: SE/BGM (無ければ無音のまま。AudioDevice必須化しない)
     bool hasAudio = false;
@@ -1326,34 +1344,54 @@ int main(int argc, char **argv) {
 
         for (auto &c : caps) {
             float p = 0.6f + 0.4f * sinf(timeAcc * 6 + c.x * 0.05f);
-            DrawCircleLines((int)(c.x + shx), (int)c.y, 16, Fade(GOLD, p));
-            DrawCircle((int)(c.x + shx), (int)c.y, 10, ORANGE);
-            DrawCircle((int)(c.x + shx), (int)c.y, 6, GOLD);
-            jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
+            if (hasTileG) {
+                float cw = 36, ch = cw * texTileG.height / (float)texTileG.width;
+                DrawTexturePro(texTileG, {0, 0, (float)texTileG.width, (float)texTileG.height}, {(int)(c.x + shx - cw / 2), (int)(c.y - ch / 2), cw, ch}, {0, 0}, 0, Fade(WHITE, p));
+                jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, WHITE);
+            } else {
+                DrawCircleLines((int)(c.x + shx), (int)c.y, 16, Fade(GOLD, p));
+                DrawCircle((int)(c.x + shx), (int)c.y, 10, ORANGE);
+                DrawCircle((int)(c.x + shx), (int)c.y, 6, GOLD);
+                jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
+            }
         }
         for (auto &e : enemies) {
             Color glow = e.kind == 0 ? RED : (e.kind == 1 ? ORANGE : VIOLET);
             DrawCircleGradient((int)(e.x + shx), (int)e.y, 30, Fade(glow, 0.5f), Fade(glow, 0.0f));
-            Color body = e.kind == 0 ? Color{200, 50, 50, 255} : (e.kind == 1 ? Color{220, 140, 40, 255} : Color{150, 80, 230, 255});
+            Texture2D et = {0}; bool het = false;
+            if (e.kind == 0 && hasEn0) { et = texEn0; het = true; }
+            else if (e.kind == 1 && hasEn1) { et = texEn1; het = true; }
+            else if (e.kind == 2 && hasEn2) { et = texEn2; het = true; }
             float sz = 22;
-            // AS-1: 敵意匠（目玉＋発光縁で仮矩形感を消す）。判定不変・描画のみ
+            if (het) {
+                float ew = sz * 2 + 28, eh = ew * et.height / (float)et.width;
+                DrawTexturePro(et, {0, 0, (float)et.width, (float)et.height}, {(int)(e.x + shx - ew / 2), (int)(e.y - eh / 2), ew, eh}, {0, 0}, 0, WHITE);
+            } else {
+                Color body = e.kind == 0 ? Color{200, 50, 50, 255} : (e.kind == 1 ? Color{220, 140, 40, 255} : Color{150, 80, 230, 255});
+                DrawRectangle((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
+            }
             DrawRectangleLines((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
-            DrawRectangle((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
-            DrawCircle((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
-            DrawCircle((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
-            DrawCircle((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
-            DrawCircle((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
-            DrawRectangle((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
+            if (!het) {
+                DrawCircle((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
+                DrawCircle((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
+                DrawCircle((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
+                DrawCircle((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
+                DrawRectangle((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
+            }
             if (e.maxHp > 1) {
                 DrawRectangle((int)(e.x + shx) - 20, (int)e.y - 24, 40, 5, BLACK);
                 DrawRectangle((int)(e.x + shx) - 20, (int)e.y - 24, (int)(40 * e.hp / e.maxHp), 5, RED);
             }
         }
         for (auto &b : bullets) {
-            if (b.foe) DrawCircle((int)(b.x + shx), (int)b.y, 6, RED);
+            // アセット全チェックA: 敵弾=紫タイル芯（死に解消）・自弾=黄タイル芯（赤は視認性のため不使用→tile_redはチップ温存）
+            if (b.foe) {
+                if (hasTileP) DrawTexturePro(texTileP, {0, 0, (float)texTileP.width, (float)texTileP.height}, {(int)(b.x - 8), (int)(b.y - 11), 16, 22}, {0, 0}, 0, WHITE);
+                else DrawCircle((int)(b.x + shx), (int)b.y, 6, RED);
+            }
             else {
                 DrawCircleGradient((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f), Fade(ORANGE, 0.0f));
-                DrawRectangle((int)(b.x + shx) - 2, (int)b.y - 3, 16, 6, YELLOW);
+                DrawRectangle((int)(b.x + shx) - 2, (int)(b.y - 3), 16, 6, YELLOW);
             }
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
@@ -1376,16 +1414,21 @@ int main(int argc, char **argv) {
             else { DrawRectangleGradientH((int)(W - bw2 - 12 + shx), (int)by, (int)bw2, 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
             jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
         }
-        // 自機（FB対応: 生成タイルで機体化。無ければ矩形既存のまま）
+        // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
         {
-            bool tiled = false;
-            if (hasTileB) {
+            bool sprited = false;
+            if (hasSelf) {
+                float sw = 120, sh = sw * texSelf.height / (float)texSelf.width;
+                DrawCircleGradient((int)(px + shx), (int)py, 70, Fade(SKYBLUE, 0.6f), Fade(SKYBLUE, 0.0f));
+                DrawTexturePro(texSelf, {0, 0, (float)texSelf.width, (float)texSelf.height}, {(int)(px + shx - sw / 2), (int)(py - sh / 2), sw, sh}, {0, 0}, 0, WHITE);
+                sprited = true;
+            } else if (hasTileB) {
                 float tw = 84, th = 84 * texTileB.height / (float)texTileB.width;
                 DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(int)(px + shx - tw / 2), (int)(py - th / 2), tw, th}, {0, 0}, 0, WHITE);
-                tiled = true;
+                sprited = true;
             }
-            DrawCircleGradient((int)(px + shx), (int)py, tiled ? 60 : 44, Fade(SKYBLUE, 0.55f), Fade(SKYBLUE, 0.0f));
-            if (!tiled) {
+            DrawCircleGradient((int)(px + shx), (int)py, sprited ? 60 : 44, Fade(SKYBLUE, 0.55f), Fade(SKYBLUE, 0.0f));
+            if (!sprited) {
                 float fl = 12 + 6 * sinf(timeAcc * 40);
                 DrawTriangle({px - 26 + shx, py - 5}, {px - 26 - fl + shx, py}, {px - 26 + shx, py + 5}, ORANGE);
                 DrawRectangle((int)(px + shx - 28), (int)(py - 9), 36, 18, WHITE);
@@ -1445,8 +1488,13 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 457, W, 3, SKYBLUE);
             const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
-            if (hasRina) { float rh = 220; float rw = rh * texRina.width / (float)texRina.height; DrawTexturePro(texRina, {0, 0, (float)texRina.width, (float)texRina.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
-            if (hasRival) { float vh = 220; float vw = vh * texRival.width / (float)texRival.height; DrawTexturePro(texRival, {0, 0, (float)texRival.width, (float)texRival.height}, {W - 60 - vw, 180, vw, vh}, {0, 0}, 0, WHITE); }
+            Texture2D rinaFace = texRina; bool hrFace = hasRina;
+            if (storyPage == 1 && hasRinaAngry) { rinaFace = texRinaAngry; hrFace = true; }
+            else if (storyPage == 2 && hasRinaSmile) { rinaFace = texRinaSmile; hrFace = true; }
+            Texture2D rivalFace = texRival; bool hrFaceV = hasRival;
+            if (stageNo >= 3 && hasRivalAngry) { rivalFace = texRivalAngry; hrFaceV = true; }
+            if (hrFace) { float rh = 220; float rw = rh * rinaFace.width / (float)rinaFace.height; DrawTexturePro(rinaFace, {0, 0, (float)rinaFace.width, (float)rinaFace.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
+            if (hrFaceV) { float vh = 220; float vw = vh * rivalFace.width / (float)rivalFace.height; DrawTexturePro(rivalFace, {0, 0, (float)rivalFace.width, (float)rivalFace.height}, {W - 60 - vw, 180, vw, vh}, {0, 0}, 0, WHITE); }
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
             jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
             if (storyPage == 0) {
@@ -1716,7 +1764,10 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
             DrawRectangle(0, 180, W, 3, GOLD);
             DrawRectangle(0, 437, W, 3, GOLD);
-            if (hasRina) { float rh = 220; float rw = rh * texRina.width / (float)texRina.height; DrawTexturePro(texRina, {0, 0, (float)texRina.width, (float)texRina.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
+            Texture2D debFace = texRina; bool hDeb = hasRina;
+            if (showWin && hasRinaSmile) { debFace = texRinaSmile; hDeb = true; }
+            else if (!showWin && hasRinaSad) { debFace = texRinaSad; hDeb = true; }
+            if (hDeb) { float rh = 220; float rw = rh * debFace.width / (float)debFace.height; DrawTexturePro(debFace, {0, 0, (float)debFace.width, (float)debFace.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
             if (debriefPage == 0) {
                 jp::TextC(font, showWin ? "リナ:「うまくやったね！」" : "リナ:「次は陣形を整えて出直しだよ」", W / 2, 260, 26, GOLD);
                 jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
@@ -1785,10 +1836,18 @@ int main(int argc, char **argv) {
     if (hasBoss) UnloadTexture(texBoss);
     if (hasRina) UnloadTexture(texRina);
     if (hasRival) UnloadTexture(texRival);
+    if (hasRinaSmile) UnloadTexture(texRinaSmile);
+    if (hasRinaAngry) UnloadTexture(texRinaAngry);
+    if (hasRinaSad) UnloadTexture(texRinaSad);
+    if (hasRivalAngry) UnloadTexture(texRivalAngry);
     if (hasTileR) UnloadTexture(texTileR);
     if (hasTileB) UnloadTexture(texTileB);
     if (hasTileG) UnloadTexture(texTileG);
     if (hasTileP) UnloadTexture(texTileP);
+    if (hasSelf) UnloadTexture(texSelf);
+    if (hasEn0) UnloadTexture(texEn0);
+    if (hasEn1) UnloadTexture(texEn1);
+    if (hasEn2) UnloadTexture(texEn2);
     if (hasAudio) {
         if (hasSeDecide) UnloadSound(seDecide);
         if (hasSeDraft) UnloadSound(seDraft);
