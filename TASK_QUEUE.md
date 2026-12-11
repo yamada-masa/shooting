@@ -1,4 +1,4 @@
-> 占有: Claude（追記専用） ／ 可: FB残件節の追記・superseded注記 ／ 不可: Done節の書換・`g1_side.cpp` 編集・ビルド/shot実行・クレデンシャル転記
+> 占有: Claude（追記専用） ／ 可: FB残件節の追記・superseded注記 ／ 不可: Done節の書換・`g1_side.cpp` 編集・ビルド/shot実行・クレデンシャル転記 ／ CONFLICT-1注記: 上記「不可: g1_side.cpp編集」に対し、過去にClaude側でg1_side.cpp編集が発生した実績あり（HANDOFF.md L244-245）。現行の占有方針はHANDOFF.md L250「g1_side.cppはjcode占有継続」。過去の編集実績と現在の占有方針を併記し、どちらが正かは本注記では判定しない。
 > Done節は履歴として残す。追加はFB対応残件のみ1行ずつ。
 
 # TASK_QUEUE（空・ゴール達成）
@@ -55,4 +55,7 @@
   9. スキル・指令A-G・待ち表示 → OK: 前回push `1006c6b` で確認済み
   10. ロゴ綴り → OK: 前回push `1006c6b` で確認済み
 - 次: 再レビューでOKが出ればFB対応完了→コミット＋push。
-- [R4松山審査: Done] 総合判定「FB対応完了と言えない」(残課題:P0出荷体裁・勝利PV・同名開示・旗艦馴染・DRAFT一言化)。R1 NG/R2 NG/R3 OK。P0P1P2適用済(test-forms ALL OK)。shot撮直しと動画は依頼時のみ。
+- [R4松山審査: 再レビュー待ち] 総合判定「FB対応完了と言えない」(残課題:P0出荷体裁・勝利PV・同名開示・旗艦馴染・DRAFT一言化)。R1 NG/R2 NG/R3 OK。P0P1P2適用済(test-forms ALL OK)。shot撮直しと動画は依頼時のみ。理由: 総合判定がNGのためDone表記は実態と不一致。P0P1P2適用後の再レビューでOKが出るまでDoneにしない。
+- [TEX-1/BOSS-1/ASSET-1コード側: 完了・確認ずみ] 担当: jcode ／ DoD: DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient系0件・boss_battle.png Load/Draw/Unload結線・ST_BOSS→ST_DISCARD→ST_SHOWDOWN×3回(kBossRounds=3)・build/test-forms ALL OK(9/9)/--shot EXIT=0・commit 2f9745c push済み（根拠: HANDOFF.md L250-251） ／ 確認手段: HANDOFF.md L250-251突合＋Grep該当ゼロ ／ 戻し先: HANDOFF末尾jcode完了確認節。
+- [R4再判定: 待ち] 担当: 依頼者（松山再レビュー） ／ DoD: P0P1P2適用後の再レビューでOK→FB対応完了判定 ／ 確認手段: 再レビュー結果の文書反映 ／ 戻し先: 本節L58（[R4松山審査: 再レビュー待ち]）。
+- [HANDOFF旧実装計画の行番号ズレ: 申送り] 担当: jcode側（HANDOFF更新権限） ／ DoD: 旧実装計画の行番号を現行ファイルに合わせ補正または注記 ／ 確認手段: HANDOFF内の行番号参照突合 ／ 戻し先: HANDOFF末尾（残リスクとして記録ずみ）。

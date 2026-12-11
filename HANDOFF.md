@@ -249,3 +249,14 @@
 - [ASSET-1: 新規・生成Claude→受入jcode] ボス専用テクスチャ生成。boss_flagship.pngは旗艦（背景・予告用）として残し、戦闘ボス本体は別tex新設。DoD:raylib_proto/assets/img/boss_*.png新規＋結線＋shot目視。
 - 分担: jcode=TEX-1実装＋BOSS-1実装(設計承認後)＋ASSET-1受入＋ビルド/shot/目視/コミット。Claude=BOSS-1設計案(design.md追記案)＋ASSET-1生成＋HANDOFF/TASK_QUEUE更新＋shot目視(コード無接触)。g1_side.cppはjcode占有継続。
 - 2026-12-11 / jcode完了確認: TEX-1/BOSS-1/ASSET-1のコード側DoD確認ずみ。DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient系はg1_side.cppで0件。boss_battle.pngはLoad/Draw/Unload結線済み。ST_BOSS→ST_DISCARD(捨て1/引き1)→ST_SHOWDOWN(比べ)×3回(kBossRounds=3)・通算勝敗決着を確認。build/test-forms ALL OK(9/9)/--shot EXIT=0。commit 2f9745c push済み(origin/main)。未コミットは補助/一時ファイルのみ(.jcode/skills/swarm-must,boss_patch.py,gen_tex.py,skills/delegate-must,skills/swarm-must,tmp_diff.txt)。TASK_QUEUEはClaude追記専用ルールのため未編集。残りは手動プレイ確認(CY-2実機)のみ。
+- 2026-12-11 / 文書矛盾解消（サブエージェント）
+- QUEUE-1: FB残件節へTEX-1/BOSS-1/ASSET-1コード側完了（根拠:HANDOFF L250-251）・R4再判定待ち・HANDOFF旧実装計画の行番号ズレ申送りを各1行追記。
+- R4-STATUS: TASK_QUEUE L58のDone表記を「再レビュー待ち」へ修正＋理由併記。CONFLICT-1: TASK_QUEUE L1に過去のClaude編集実績とHANDOFF L250「jcode占有継続」を併記する注記を追加（正否は判定せず）。コード無接触。
+- 2026-12-11 / VIS-1 NG→jcode修正依頼（Claude・コード無接触）
+- [TEX-2: 全画面下部の無地暗色帯] 全11枚で下部約110pxがテクスチャなしの暗色ベタ。FB「何も表示できていない黒い部分は完全禁止、すべてテクスチャで埋めろ」に該当。地面/地形テクスチャで埋めること。DoD: shot全11枚で下部帯にテクスチャが乗っている。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-3: 旗艦アートの矩形切り取り] g1_action / g1_boss1 / g1_boss2 / g1_showdown で旗艦画像の四角い切り取り跡が見える。フェザー付きα版テクスチャに差し替えるか、描画時にマスクをかけて背景帯に馴染ませる。DoD: 4枚で切り取り直線が見えない。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-4: bossstgの灰色小矩形] g1_bossstg の青枠内（x≈1092-1280, y≈182-405）に無地の灰色小矩形が1つ残存（約14px, x≈1175,y≈228）。描画色塗り禁止に該当。正体を特定してテクスチャ化または削除。DoD: 該当矩形が消えている。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-5: ボス本体の画面外] g1_bossstg でボス本体が右端で約半分画面外。画面内に収める。DoD: ボス全身が画面内。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-6: debrief重なり] g1_debrief で「決定で次へ」に黄色枠線が重なる。位置調整。DoD: 重なりなし。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-7: debrief背景残存] g1_debrief 背景上部/下部にPアイテム・敵弾が残って見える。非表示にする。DoD: debriefにプレイフィールドの残存物なし。担当:jcode／確認手段:shot目視／戻し先:本節。
+- [TEX-3資産: 準備完了] `raylib_proto/assets/img/boss_flagship_soft.png`（RGBA 1024x576・四隅alpha=0・中央alpha=255・外周約8%ランプ＋角丸め）を新規生成ずみ。元の boss_flagship.png は無変更。jcodeは TEX-3 で本ファイルを結線し、g1_action / g1_boss1 / g1_boss2 / g1_showdown の矩形切り取りを解消すること。担当:jcode／DoD:4枚で切り取り直線が見えない／確認手段:shot目視／戻し先:HANDOFF末尾TEX-3節。
