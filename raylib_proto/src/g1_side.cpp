@@ -1679,12 +1679,13 @@ int main(int argc, char **argv) {
             jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
         }
         // BOSS-1:専用STG帯。回戦/通算を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
+        // UI-1: LASERゲージ(y=66-92, x=740-930帯)と重なるため帯/文字を下へ退避
         if (st == ST_BOSS) {
-            TexSolid(0, 64, W, 66, {40, 6, 10, 190});
+            TexSolid(0, 96, W, 56, {40, 6, 10, 190});
             int dispRound = std::min(bossRound + 1, kBossRounds);
-            if (bossKo) jp::TextC(font, TextFormat("第%d/3回戦 撃破！比べ有利 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 70, 22, GOLD);
-            else jp::TextC(font, TextFormat("ボス戦 第%d/3回戦 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 70, 22, GOLD);
-            jp::TextC(font, "戦闘ボスを叩け！時間切れで捨て→引き→比べ", W / 2, 98, 18, WHITE);
+            if (bossKo) jp::TextC(font, TextFormat("第%d/3回戦 撃破！比べ有利 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
+            else jp::TextC(font, TextFormat("ボス戦 第%d/3回戦 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
+            jp::TextC(font, "戦闘ボスを叩け！時間切れで捨て→引き→比べ", W / 2, 130, 18, WHITE);
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
         {
@@ -1790,7 +1791,8 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 18, WHITE);
             }
             jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 395, 16, GRAY);
-            jp::TextC(font, "決定で次へ", W / 2, 420, 22, GREEN);
+            // UI-1: パネル下線(y=457)と重ならないよう上げる
+            jp::TextC(font, "決定で次へ", W / 2, 414, 22, GREEN);
         }
 
         if (st == ST_TITLE) {
@@ -1837,8 +1839,9 @@ int main(int argc, char **argv) {
             TexDarkPanel(0, 90, (float)W, 560, WHITE);
             TexSolid(0, 90, W, 3, GOLD);
             TexSolid(0, 647, W, 3, GOLD);
-            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 28, GOLD);
-            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 122, 18, GOLD);
+            // UI-1: 1/6(28px@100)と説明文(18px@122)の縦重なりを解消
+            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 96, 28, GOLD);
+            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 132, 18, GOLD);
             int bbi = -1, bbj = -1;
             BestPair(myTiles, offer, bbi, bbj);
             std::vector<int> cand;
@@ -1871,27 +1874,28 @@ int main(int argc, char **argv) {
                 }
             }
             // 下辺: 手持ちを麻雀みたいに並べる + 取ったらどうなるかの絵プレビュー
-            TexDarkPanel(0, 512, (float)W, 135, WHITE);
+            // UI-1: 下部ゲージ帯(y=620-)と手札/プレビューが被らないよう少し上へ詰める
+            TexDarkPanel(0, 512, (float)W, 106, WHITE);
             {
                 std::vector<int> s = SortedTiles(myTiles);
                 float hx = 60;
                 for (size_t i = 0; i < s.size() && hx < 900; i++) {
                     // ST-7: 前面時は牌表記
-                    if (catalogFront) DrawMahjongTile(font, s[i], hx, 556, 44, 72, false);
-                    else DrawChipTile(font, s[i], hx, 556, 44, 72, false);
+                    if (catalogFront) DrawMahjongTile(font, s[i], hx, 546, 44, 68, false);
+                    else DrawChipTile(font, s[i], hx, 546, 44, 68, false);
                     hx += 47;
                 }
                 float px2 = hx + 14;
                 for (size_t i = 0; i < cand.size() && px2 < W - 60; i++) {
-                    if (catalogFront) DrawMahjongTile(font, cand[i], px2, 548, 44, 72, false);
-                    else DrawChipTile(font, cand[i], px2, 548, 44, 72, false);
-                    TexFrame((int)px2 - 2, 546, 48, 76, GOLD);
+                    if (catalogFront) DrawMahjongTile(font, cand[i], px2, 546, 44, 68, false);
+                    else DrawChipTile(font, cand[i], px2, 546, 44, 68, false);
+                    TexFrame((int)px2 - 2, 544, 48, 72, GOLD);
                     px2 += 47;
                 }
                 if (!confirmed && (int)cand.size() == 1) {
-                    if (catalogFront) DrawMahjongTile(font, offer[cursor], px2, 548, 44, 72, true);
-                    else DrawChipTile(font, offer[cursor], px2, 548, 44, 72, true);
-                    TexFrame((int)px2 - 2, 546, 48, 76, Fade(WHITE, 0.7f));
+                    if (catalogFront) DrawMahjongTile(font, offer[cursor], px2, 546, 44, 68, true);
+                    else DrawChipTile(font, offer[cursor], px2, 546, 44, 68, true);
+                    TexFrame((int)px2 - 2, 544, 48, 72, Fade(WHITE, 0.7f));
                 }
             }
             if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 520, 22, GOLD);
@@ -1978,12 +1982,13 @@ int main(int argc, char **argv) {
                 TexGradH((int)selfX, 338, W - (int)selfX, 14, WHITE, Fade(GOLD, 0.1f));
                 TexDot((int)bossX + 40, 345, 30 + (int)(8 * sinf(timeAcc * 20)), Fade(WHITE, 0.8f));
             }
-            TexDarkPanel(0, 110, (float)W, 470, WHITE);
+            TexDarkPanel(0, 110, (float)W, 490, WHITE);
             TexSolid(0, 110, W, 3, RED);
-            TexSolid(0, 577, W, 3, RED);
+            TexSolid(0, 597, W, 3, RED);
             jp::TextC(font, "決戦布陣比べ", W / 2, 122, 40, RED);
             // T2: ラウンド表示（通算勝敗つき）
-            if (bossRound > 0) jp::TextC(font, TextFormat("第%d/%d回戦 通算%d勝%d敗", std::min(bossRound, kBossRounds), kBossRounds, bossWins, bossLosses), W / 2, 160, 20, GOLD);
+            // UI-1: タイトル(40px@122 => ~122-162)と重ならないよう回戦行を下げる
+            if (bossRound > 0) jp::TextC(font, TextFormat("第%d/%d回戦 通算%d勝%d敗", std::min(bossRound, kBossRounds), kBossRounds, bossWins, bossLosses), W / 2, 170, 20, GOLD);
             // 自軍
             TexDarkPanel(140, 190, 460, 220, WHITE);
             TexFrame(140, 190, 460, 220, showWin ? GOLD : GRAY);
@@ -2027,17 +2032,18 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "友軍合流！リナの指令引き率UP", W / 2, 438, 26, SKYBLUE);
             }
             const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
-            jp::TextC(font, r, W / 2, 500, 30, showWin ? GOLD : RED);
+            // UI-1: 勝敗(30px)/敗因(18px)/内訳(16px)/決定で進む(18px) の縦重なりを解消
+            jp::TextC(font, r, W / 2, 494, 30, showWin ? GOLD : RED);
             if (myForm.name == bossForm.name) jp::TextC(font, TextFormat("内訳 面子%d-%d 対子%d-%d", myForm.mentsu, bossForm.mentsu, myForm.pairs, bossForm.pairs), W / 2, 552, 16, LIGHTGRAY);
             // T: 敗因1語。散開vs散開でも理由が読める。数字は出さない
-            if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 528, 18, GOLD);
-            else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 528, 18, LIGHTGRAY);
+            if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 530, 18, GOLD);
+            else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 530, 18, LIGHTGRAY);
             // ST-2: ボス決着演出。勝敗に応じた3段階をSHOWDOWN 5秒の中に重ねる（ナレ死防止）
             if (showWin) {
                 const char *fin = (myForm.score >= 2000) ? "極太ビームで蒸発！" : (myForm.score >= 600) ? "貫通爆発で撃破！" : "連射で装甲破壊！";
                 jp::TextC(font, fin, W / 2, 470, 22, GOLD);
             }
-            if (showT > 1.0f) jp::TextC(font, "決定で進む", W / 2, 545, 20, GRAY);
+            if (showT > 1.0f) jp::TextC(font, "決定で進む", W / 2, 574, 18, GRAY);
         }
 
         if (st == ST_DEBRIEF) {
@@ -2058,7 +2064,8 @@ int main(int argc, char **argv) {
                 jp::TextC(font, TextFormat("体力 %d", hp), W / 2, 320, 20, LIGHTGRAY);
             }
             jp::TextC(font, TextFormat("(%d/2)", debriefPage + 1, 2), W / 2, 395, 16, GRAY);
-            jp::TextC(font, "決定で次へ", W / 2, 420, 22, GREEN);
+            // UI-1: パネル下線(y=437)と重ならないよう上げる
+            jp::TextC(font, "決定で次へ", W / 2, 414, 22, GREEN);
         }
 
         if (st == ST_ENDING) {
