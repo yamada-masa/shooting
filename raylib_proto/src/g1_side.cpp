@@ -454,6 +454,8 @@ static std::string TilesLine(const std::vector<int> &v) {
     return s;
 }
 
+static std::vector<int> HandAfterDiscard(const std::vector<int>& hand14, int idx){ std::vector<int> t=hand14; if(idx>=0 && idx<(int)t.size()) t.erase(t.begin()+idx); return t; }
+
 // 履歴と役ヒント用: 今の手持ちに候補2枚を足したら何になるか
 static std::string HintFor(const std::vector<int> &mine, const std::vector<int> &cand) {
     std::vector<int> t = mine;
@@ -1931,10 +1933,21 @@ int main(int argc, char **argv) {
                 const char *waitMsg = (cur.role != 0) ? TextFormat("待ち:%s完成狙い", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
                 jp::TextC(font, waitMsg, W / 2, 150, 18, GOLD);
             }
+            // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
+            {
+                int n = (int)myTiles.size();
+                int k = (n > 0) ? std::clamp(discardCursor, 0, n - 1) : 0;
+                if (n > 0) {
+                    std::vector<int> after13 = HandAfterDiscard(myTiles, k);
+                    FormResult after = EvalForm(after13);
+                    const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
+                    jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 172, 18, YELLOW);
+                }
+            }
             {
                 int n = (int)myTiles.size();
                 float cw2 = 76, ch2 = 108;
-                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 170;
+                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 194;
                 for (int i = 0; i < n; i++) {
                     int col = i % 7, row = i / 7;
                     float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
