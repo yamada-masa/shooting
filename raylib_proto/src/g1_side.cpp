@@ -1529,21 +1529,25 @@ int main(int argc, char **argv) {
                     float dx = e.x - px, dy = e.y - py;
                     if (dx * dx + dy * dy < 30 * 30) {
                         e.dead = true;
-                        int dmg = (shieldT > 0) ? 3 : 6; // 蒼障壁で半減
-                        hp -= dmg;
+                        // STG-6: 1被弾でゲームオーバー
+                        hp = 0;
                         flash = 0.9f; shake = 10;
-                        burst(px, py, shieldT > 0 ? SKYBLUE : RED, 16, 300);
-                        ftexts.push_back({px, py - 24, 0.9f, shieldT > 0 ? "障壁-3" : "被弾-6", shieldT > 0 ? SKYBLUE : RED});
+                        burst(px, py, RED, 16, 300);
+                        ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
+                        st = ST_GAMEOVER; stateT = 0;
                     }
                 }
                 for (auto &b : bullets) {
                     if (b.dead || !b.foe) continue;
                     float dx = b.x - px, dy = b.y - py;
                     if (dx * dx + dy * dy < 24 * 24) {
-                        b.dead = true; hp -= 2;
+                        b.dead = true;
+                        // STG-6: 1被弾でゲームオーバー
+                        hp = 0;
                         flash = 0.5f;
                         burst(px, py, RED, 8, 220);
-                        ftexts.push_back({px, py - 24, 0.8f, "被弾-2", RED});
+                        ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
+                        st = ST_GAMEOVER; stateT = 0;
                     }
                 }
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
@@ -1679,16 +1683,10 @@ int main(int argc, char **argv) {
             TexDraw(gT_HpBack, (float)((int)(drawBX - 100 + shx)), (float)((int)(bossY - bhB / 2 - 18)), 200, 8, WHITE);
             TexDraw(gT_HpBar, (float)((int)(drawBX - 100 + shx)), (float)((int)(bossY - bhB / 2 - 18)), (float)((int)(200 * bossHP / bossMaxHP)), 8, RED);
         }
-        // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。ボス未出現時の予告・判定不変
-        if ((st == ST_FLY || st == ST_ACTION) && !bossActive) {
-            float bw2 = 210;
-            float bh2 = hasBoss ? bw2 * texBoss.height / (float)texBoss.width : 60;
-            float by = 100;
-            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {W - bw2 - 12 + shx, by, bw2, bh2}, {0, 0}, 0, Fade(WHITE, 0.9f));
-            else if (gT_BossBat.id != 0) { TexDraw(gT_BossBat, (float)((int)(W - bw2 - 12 + shx)), (float)((int)by), (float)((int)bw2), 60, WHITE); } else { TexGradH((float)((int)(W - bw2 - 12 + shx)), (float)((int)by), (float)((int)bw2), 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
-            jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
-            // T2: ボス循環中のSTGで回戦表示
-            if (bossLoopActive && !bossRoundMsg.empty()) jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
+        // STG-4: FLY/ACTIONの旗艦予告・接近警告は削除。ボス本体はST_BOSSのみ表示。
+        // T2: ボス循環中のSTGで回戦表示（予告なし）
+        if ((st == ST_FLY || st == ST_ACTION) && !bossActive && bossLoopActive && !bossRoundMsg.empty()) {
+            jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
         }
         // BOSS-1:専用STG帯。回戦/通算を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
         if (st == ST_BOSS) {
@@ -1744,9 +1742,11 @@ int main(int argc, char **argv) {
         if (st != ST_STORY && st != ST_DEBRIEF && st != ST_TITLE && st != ST_ENDING && st != ST_GAMEOVER) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         TexDarkPanel(0, 0, (float)W, 60, WHITE);
-        jp::Text(font, TextFormat("%d", hp), 12, 8, 20, WHITE);
+        // STG-6: 1被弾即終了のためLIFE表示（レイアウトは既存位置を維持）
+        int lifeDisp = (hp > 0) ? 1 : 0;
+        jp::Text(font, TextFormat("LIFE %d", lifeDisp), 12, 8, 20, WHITE);
         TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
-        TexDraw(gT_HpBar, 12, 36, (float)((int)(240 * hp / 100.0f)), 12, hp > 30 ? WHITE : RED);
+        TexDraw(gT_HpBar, 12, 36, lifeDisp > 0 ? 240.0f : 0.0f, 12, WHITE);
         {
             std::vector<int> s = SortedTiles(myTiles);
             float hx = 270;
