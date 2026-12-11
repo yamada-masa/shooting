@@ -1188,7 +1188,9 @@ int main(int argc, char **argv) {
                     }
                     if (pad::Decide() && confirmCool <= 0) {
                         // CY-1(4): パッド対応。クリック時は上で処理済みなのでここはカーソル確定のみ
-                        if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        // MJ-3: 2枚選択済みで未選択枠を決定すると明示確定（通常プレイの自動確定タイマは廃止）
+                        if (pickCount >= 2 && !picked[cursor]) { confirmDraft(); confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        else if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                         else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                     }
                     // D: STG戦果スキルは全体リロード1種のみ。Xで使う（CY-1(4): パッドB対応）
@@ -1203,12 +1205,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 if (pickCount >= 2) {
+                    // MJ-3: shotModeのみ自動確定（撮影完走のため）。通常プレイは決定入力で確定。
                     if (shotMode) { if (draftT > 0.6f) confirmDraft(); }
-                    else {
-                        // 2枚揃って約3秒後に自動確定 (confirmCoolは入力デバウンス専用)
-                        fullT++;
-                        if (fullT > 180) confirmDraft();
-                    }
+                    else { fullT = 0; }
                 } else fullT = 0;
             } else {
                 confirmT += rawDt;
@@ -1390,12 +1389,11 @@ int main(int argc, char **argv) {
                     discardCursor = 0;
                     setupShowdown();
                 };
+                // MJ-3: 通常プレイは決定入力でのみ捨てる（待ち時間での自動捨て禁止）
                 if (pad::Decide()) doDiscard();
-                // shotMode/タイムアウト: 自動で先頭1枚を捨てる（shot時は短縮）
-                if (shotMode && discardT > 0.5f) doDiscard();
-                if (!shotMode && discardT > 8.0f) doDiscard();
             } else {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
+                // MJ-3: shotModeのみ自動捨て（撮影完走のため）
                 if (discardT > 0.5f) {
                     if (!myTiles.empty()) myTiles.erase(myTiles.begin());
                     // T2: shot時も捨て→引き
