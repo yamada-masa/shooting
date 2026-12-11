@@ -240,3 +240,11 @@
 - title_logo綴り SOOER/ARACAE→SOARER/SHOOTER に修正。shot TITLEでtypoなし確認。26GPU不使用（ローカルPillowのみ・本番アセット無事）。
 - DORA: deploy=shots 1枚 10:38＋ROM更新 / leadtime=10:35-10:40 / fail=なし / restore=なし。
 - DORA: deploy=shots 5枚 10:31-10:32＋ROM更新 / leadtime=10:10-10:35 / fail=アセット上書き→復旧ずみ / restore=26から全復旧ずみ。
+- 2026-12-11 / 矛盾整理＋新規タスク（Claude文書・コード無接触・jcode着手待ち）
+- 矛盾1: TASK_QUEUE 1行目「Claudeはg1_side.cpp編集不可」に対し、現行T2/T3/P0P1P2作業でClaude側g1_side.cpp編集が発生。ルールと実態が乖離。
+- 矛盾2: R4松山審査Done表記と総合判定「FB対応完了と言えない」の不一致。DoneなのにNG残存。
+- 矛盾3: T2ボスループは6ドラフト一本勝負＋SHOWDOWN判定のまま。FB要求「ボスと戦いながらツモ→捨て→繰り返して役に近づけて倒す」とズレ。
+- [TEX-1: 新規・jcode] 黒ベタ・描画色塗り全廃→全テクスチャ化。対象:g1_side.cpp内 DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient* 約110箇所。UI装飾含め除外なし。DoD:Grep該当ゼロ＋shot目視で黒ベタ・矩形残存なし＋test-forms ALL OK。
+- [BOSS-1: 新規・設計Claude→実装jcode] ボス戦＝ボス戦STG新設＋繰返し対戦。①ボス専用tex新設（boss_flagship.pngとは別）②道中雑魚とボス分離、ボス戦フェーズは専用STG ③ボスフェーズ内でSTG→1枚捨て→1枚引き→比べをN回繰返し。N・勝敗蓄積・決着条件は設計固定 ④自機HP見直し（現行100＋被弾-6/-2体系と整合する値に）。DoD:ボス専用tex表示＋繰返しN回をshot確認＋test-forms ALL OK。
+- [ASSET-1: 新規・生成Claude→受入jcode] ボス専用テクスチャ生成。boss_flagship.pngは旗艦（背景・予告用）として残し、戦闘ボス本体は別tex新設。DoD:raylib_proto/assets/img/boss_*.png新規＋結線＋shot目視。
+- 分担: jcode=TEX-1実装＋BOSS-1実装(設計承認後)＋ASSET-1受入＋ビルド/shot/目視/コミット。Claude=BOSS-1設計案(design.md追記案)＋ASSET-1生成＋HANDOFF/TASK_QUEUE更新＋shot目視(コード無接触)。g1_side.cppはjcode占有継続。

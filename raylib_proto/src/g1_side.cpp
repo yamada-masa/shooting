@@ -24,7 +24,12 @@ struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
 // AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
-enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
+enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
+// BOSS-1設計: 道中STG(ST_FLY/ST_ACTION)とボス専用STG(ST_BOSS)を分離。
+// 道中=雑魚のみ/旗艦は予告小影。ボス=雑魚なし/戦闘本体のみ。
+// 循環: ST_BOSS(専用STG)→ST_DISCARD(1枚捨て)→1枚引き→ST_SHOWDOWN(比べ)をN=3回。
+// N=3固定/勝敗蓄積/決着は通算勝敗。EvalForm不変。HPは100+被弾-6/-2体系と整合
+// (周回小増減+4/-4、決着+10/-30)。
 struct GameState { int hp = 100; int score = 0; int draftIdx = 0; std::vector<int> wall; std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles; };
 
 // ---- 隠し論理: 34種 (表記はチップのみ) ----
@@ -75,6 +80,98 @@ static std::vector<int> SortedTiles(const std::vector<int> &v) {
 }
 static Texture2D gTileTex[4] = {0};
 static bool gHasTile[4] = {false, false, false, false};
+
+static Texture2D gT_BandDark = {0}, gT_BandBlue = {0}, gT_GaugeBg = {0}, gT_GaugeBar = {0};
+static Texture2D gT_HpBack = {0}, gT_HpBar = {0}, gT_Star = {0}, gT_Glow = {0};
+static Texture2D gT_BSelf = {0}, gT_BFoe = {0}, gT_Cap = {0}, gT_BossBack = {0};
+static Texture2D gT_Beam = {0}, gT_Sel = {0}, gT_SelW = {0}, gT_BossBat = {0};
+static inline void TexDraw(Texture2D tt, float x, float y, float w, float h, Color tint) {
+    if (tt.id == 0 || w <= 0 || h <= 0) return;
+    DrawTexturePro(tt, {0, 0, (float)tt.width, (float)tt.height}, {x, y, w, h}, {0, 0}, 0, tint);
+}
+static inline void TexSolid(float x, float y, float w, float h, Color c) {
+    if (gT_Beam.id == 0 || w <= 0 || h <= 0) return;
+    Rectangle src = {0, 2, (float)gT_Beam.width, 4};
+    DrawTexturePro(gT_Beam, src, {x, y, w, h}, {0, 0}, 0, c);
+}
+static inline void TexGlow(float cx, float cy, float r, Color c) {
+    if (gT_Glow.id == 0 || r <= 0) return;
+    DrawTexturePro(gT_Glow, {0, 0, (float)gT_Glow.width, (float)gT_Glow.height}, {cx - r, cy - r, r * 2, r * 2}, {0, 0}, 0, c);
+}
+static inline void TexGlow2(float cx, float cy, float r, Color c1, Color c2) { (void)c2; TexGlow(cx, cy, r, c1); }
+static inline void TexDot(float cx, float cy, float r, Color c) { TexGlow(cx, cy, r, c); }
+static inline void TexRing(float cx, float cy, float r, Color c) {
+    if (gT_Cap.id != 0 && r > 0) { TexDraw(gT_Cap, cx - r, cy - r, r * 2, r * 2, c); return; }
+    TexGlow(cx, cy, r, c);
+}
+static inline void TexStar(float x, float y, float s, Color c) {
+    if (gT_Star.id == 0 || s <= 0) return;
+    DrawTexturePro(gT_Star, {0, 0, (float)gT_Star.width, (float)gT_Star.height}, {x, y, s, s}, {0, 0}, 0, c);
+}
+static inline void TexDarkPanel(float x, float y, float w, float h, Color tint) {
+    if (gT_BandDark.id != 0 && w > 0 && h > 0) {
+        Rectangle src = {0, 8, (float)gT_BandDark.width, (float)(gT_BandDark.height - 16)};
+        if (src.height < 1) src.height = (float)gT_BandDark.height;
+        DrawTexturePro(gT_BandDark, src, {x, y, w, h}, {0, 0}, 0, tint);
+    } else TexSolid(x, y, w, h, tint);
+}
+static inline void TexBluePanel(float x, float y, float w, float h, Color tint) {
+    if (gT_BandBlue.id != 0 && w > 0 && h > 0) {
+        Rectangle src = {0, 8, (float)gT_BandBlue.width, (float)(gT_BandBlue.height - 16)};
+        if (src.height < 1) src.height = (float)gT_BandBlue.height;
+        DrawTexturePro(gT_BandBlue, src, {x, y, w, h}, {0, 0}, 0, tint);
+    } else TexSolid(x, y, w, h, tint);
+}
+static inline void TexGradV(float x, float y, float w, float h, Color tp, Color bt) {
+    if (gT_Beam.id == 0 || w <= 0 || h <= 0) return;
+    const int N = 8;
+    for (int i = 0; i < N; i++) {
+        float t0 = (float)i / N, t1 = (float)(i + 1) / N;
+        float m = (t0 + t1) * 0.5f;
+        Color c = {(unsigned char)(tp.r + (bt.r - tp.r) * m), (unsigned char)(tp.g + (bt.g - tp.g) * m), (unsigned char)(tp.b + (bt.b - tp.b) * m), (unsigned char)(tp.a + (bt.a - tp.a) * m)};
+        TexSolid(x, y + h * t0, w, h / N + 1, c);
+    }
+}
+static inline void TexGradH(float x, float y, float w, float h, Color l, Color r) {
+    if (gT_Beam.id == 0 || w <= 0 || h <= 0) return;
+    const int N = 8;
+    for (int i = 0; i < N; i++) {
+        float t0 = (float)i / N, t1 = (float)(i + 1) / N;
+        float m = (t0 + t1) * 0.5f;
+        Color c = {(unsigned char)(l.r + (r.r - l.r) * m), (unsigned char)(l.g + (r.g - l.g) * m), (unsigned char)(l.b + (r.b - l.b) * m), (unsigned char)(l.a + (r.a - l.a) * m)};
+        TexSolid(x + w * t0, y, w / N + 1, h, c);
+    }
+}
+static inline void TexFrame(float x, float y, float w, float h, Color c) {
+    bool gold = (c.r == 255 && c.g == 215 && c.b == 0) || (c.r == 255 && c.g == 215 && c.b == 90);
+    if (gold && gT_Sel.id != 0) { TexDraw(gT_Sel, x, y, w, h, c); return; }
+    if (gT_SelW.id != 0) { TexDraw(gT_SelW, x, y, w, h, (c.r == 255 && c.g == 255 && c.b == 255) ? WHITE : c); return; }
+    TexSolid(x, y, w, 3, c); TexSolid(x, y + h - 3, w, 3, c); TexSolid(x, y, 3, h, c); TexSolid(x + w - 3, y, 3, h, c);
+}
+static inline void TexTri(float x0, float y0, float x1, float y1, float x2, float y2, Color c) {
+    float ymin = y0; if (y1 < ymin) ymin = y1; if (y2 < ymin) ymin = y2;
+    float ymax = y0; if (y1 > ymax) ymax = y1; if (y2 > ymax) ymax = y2;
+    if (ymax <= ymin) return;
+    const int N = 12;
+    for (int i = 0; i < N; i++) {
+        float ya = ymin + (ymax - ymin) * i / N;
+        float yb = ymin + (ymax - ymin) * (i + 1) / N;
+        float xs[3] = {x0, x1, x2}, ys[3] = {y0, y1, y2};
+        float xl = 1e9, xr = -1e9;
+        float ym = (ya + yb) * 0.5f;
+        for (int e = 0; e < 3; e++) {
+            float ax = xs[e], ay = ys[e], bx = xs[(e + 1) % 3], by = ys[(e + 1) % 3];
+            if ((ay <= ym && by > ym) || (by <= ym && ay > ym)) {
+                float tt = (ym - ay) / (by - ay);
+                float xi = ax + (bx - ax) * tt;
+                if (xi < xl) xl = xi;
+                if (xi > xr) xr = xi;
+            }
+        }
+        if (xr > xl) TexSolid(xl, ya, xr - xl, yb - ya + 1, c);
+    }
+}
+
 static void DrawChipTile(Font font, int tileId, float x, float y, float w, float h, bool ghost) {
     int tc = TileColor(tileId);
     Color top = ChipColor(tc);
@@ -83,9 +180,9 @@ static void DrawChipTile(Font font, int tileId, float x, float y, float w, float
         Color tint = ghost ? Fade(WHITE, 0.45f) : WHITE;
         DrawTexturePro(gTileTex[tc], {0, 0, (float)gTileTex[tc].width, (float)gTileTex[tc].height}, {(float)(int)x, (float)(int)y, (float)(int)w, (float)(int)h}, {0, 0}, 0, tint);
     } else {
-        DrawRectangle((int)x, (int)y, (int)w, (int)h, {16, 24, 52, 255});
-        DrawRectangle((int)x, (int)y, (int)w, (int)(h * 0.28f), top);
-        DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : WHITE);
+        TexSolid((float)((int)x), (float)((int)y), (float)((int)w), (float)((int)h), {16, 24, 52, 255});
+        TexSolid((float)((int)x), (float)((int)y), (float)((int)w), (float)((int)(h * 0.28f)), top);
+        TexFrame((float)((int)x), (float)((int)y), (float)((int)w), (float)((int)h), ghost ? GRAY : WHITE);
     }
     jp::TextC(font, ColorName(tc), (int)(x + w / 2), (int)(y + 1), (int)(h * 0.2f), BLACK);
     // MJ-5: 指令の大字は英字化（A〜G）。数牌の一〜九と衝突させない。判定はTileNumのまま不変
@@ -103,8 +200,8 @@ static const char *MahjongSuit(int c) {
 }
 static void DrawMahjongTile(Font font, int tileId, float x, float y, float w, float h, bool ghost) {
     int tc = TileColor(tileId), tn = TileNum(tileId);
-    DrawRectangle((int)x, (int)y, (int)w, (int)h, {240, 235, 220, 255});
-    DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : BLACK);
+    TexSolid((float)((int)x), (float)((int)y), (float)((int)w), (float)((int)h), {240, 235, 220, 255});
+    TexFrame((float)((int)x), (float)((int)y), (float)((int)w), (float)((int)h), ghost ? GRAY : BLACK);
     if (tc < 3) {
         char big[16]; snprintf(big, sizeof(big), "%s", KanjiNum(tn));
         jp::TextC(font, big, (int)(x + w / 2), (int)(y + 2), (int)(h * 0.45f), BLACK);
@@ -503,6 +600,17 @@ int main(int argc, char **argv) {
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
+    // ASSET-1: 戦闘ボス本体 (boss_battle.png・赤重装甲512x256)。戦闘描画用・予告/SHOWDOWN旗艦はtexBossのまま
+    Texture2D texBossBattle = {0};
+    bool hasBossBattle = false;
+    {
+        const char *candsB[] = {
+            "raylib_proto/assets/img/boss_battle.png",
+            "assets/img/boss_battle.png",
+            "img/boss_battle.png",
+        };
+        for (auto p : candsB) if (FileExists((char *)p)) { texBossBattle = LoadTexture(p); hasBossBattle = (texBossBattle.id != 0); break; }
+    }
     // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／SHOWDOWNデブリーフィング用）。無ければ文字のみ既存のまま
     Texture2D texRina = {0}, texRival = {0}, texRinaSmile = {0}, texRinaAngry = {0}, texRinaSad = {0}, texRivalAngry = {0};
     bool hasRina = false, hasRival = false, hasRinaSmile = false, hasRinaAngry = false, hasRinaSad = false, hasRivalAngry = false;
@@ -539,6 +647,26 @@ int main(int argc, char **argv) {
         gTileTex[1] = texTileB; gHasTile[1] = hasTileB;
         gTileTex[2] = texTileG; gHasTile[2] = hasTileG;
         gTileTex[3] = texTileP; gHasTile[3] = hasTileP;
+        auto loadOne = [&](const char *a, const char *b, const char *c, Texture2D &tx) {
+            const char *cands[3] = {a, b, c};
+            for (auto pp : cands) if (FileExists((char *)pp)) { tx = LoadTexture(pp); if (tx.id != 0) break; }
+        };
+        loadOne("raylib_proto/assets/img/band_dark.png", "assets/img/band_dark.png", "img/band_dark.png", gT_BandDark);
+        loadOne("raylib_proto/assets/img/band_blue.png", "assets/img/band_blue.png", "img/band_blue.png", gT_BandBlue);
+        loadOne("raylib_proto/assets/img/gauge_bg.png", "assets/img/gauge_bg.png", "img/gauge_bg.png", gT_GaugeBg);
+        loadOne("raylib_proto/assets/img/gauge_bar.png", "assets/img/gauge_bar.png", "img/gauge_bar.png", gT_GaugeBar);
+        loadOne("raylib_proto/assets/img/hp_back.png", "assets/img/hp_back.png", "img/hp_back.png", gT_HpBack);
+        loadOne("raylib_proto/assets/img/hp_bar.png", "assets/img/hp_bar.png", "img/hp_bar.png", gT_HpBar);
+        loadOne("raylib_proto/assets/img/star.png", "assets/img/star.png", "img/star.png", gT_Star);
+        loadOne("raylib_proto/assets/img/glow_dot.png", "assets/img/glow_dot.png", "img/glow_dot.png", gT_Glow);
+        loadOne("raylib_proto/assets/img/bullet_self.png", "assets/img/bullet_self.png", "img/bullet_self.png", gT_BSelf);
+        loadOne("raylib_proto/assets/img/bullet_foe.png", "assets/img/bullet_foe.png", "img/bullet_foe.png", gT_BFoe);
+        loadOne("raylib_proto/assets/img/cap_ring.png", "assets/img/cap_ring.png", "img/cap_ring.png", gT_Cap);
+        loadOne("raylib_proto/assets/img/boss_back.png", "assets/img/boss_back.png", "img/boss_back.png", gT_BossBack);
+        loadOne("raylib_proto/assets/img/beam.png", "assets/img/beam.png", "img/beam.png", gT_Beam);
+        loadOne("raylib_proto/assets/img/select_frame.png", "assets/img/select_frame.png", "img/select_frame.png", gT_Sel);
+        loadOne("raylib_proto/assets/img/select_frame_w.png", "assets/img/select_frame_w.png", "img/select_frame_w.png", gT_SelW);
+        loadOne("raylib_proto/assets/img/boss_battle.png", "assets/img/boss_battle.png", "img/boss_battle.png", gT_BossBat);
         const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
         for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }
         const char *cE0[] = {"raylib_proto/assets/img/enemy_0.png", "assets/img/enemy_0.png", "img/enemy_0.png"};
@@ -618,6 +746,7 @@ int main(int argc, char **argv) {
     int bossLosses = 0;
     bool bossLoopActive = false;
     std::string bossRoundMsg;
+    bool bossKo = false; // BOSS-1:当回戦STGでボス撃破→比べ有利。ST_BOSS突入毎に初期化
     // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
     float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
     bool bossActive = false;
@@ -662,6 +791,7 @@ int main(int argc, char **argv) {
     float actionDurNow = 3.6f;
     int actionFx = 0;
     float flyDur = 14.0f;
+    float bossDurNow = 8.0f; // BOSS-1専用STG時間(実機8s/shot1s)。道中flyDurとは別管理
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
     bool showWin = false, allyHelp = false;
     float showT = 0;
@@ -670,6 +800,7 @@ int main(int argc, char **argv) {
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
     bool shotBoss1 = false, shotBoss2 = false;
+    bool shotBossStg = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
@@ -750,7 +881,7 @@ int main(int argc, char **argv) {
         }
         atkBoost = 0; shieldT = 0; dodgeT = 0;
         // T2: ボス循環の初期化。Stage開始時は非循環
-        bossLoopActive = false; bossRound = 0; bossWins = 0; bossLosses = 0; bossRoundMsg = "";
+        bossLoopActive = false; bossRound = 0; bossWins = 0; bossLosses = 0; bossRoundMsg = ""; bossKo = false;
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
@@ -854,7 +985,7 @@ int main(int argc, char **argv) {
             myBonus = half;
         }
         int myS = myForm.score + myBonus;
-        bool roundWin = (myS >= bossForm.score);
+        bool roundWin = ((bossKo && bossLoopActive) || (myS >= bossForm.score)); // BOSS-1:STG撃破も当回戦の勝ちに。比べ自体はEvalForm不変
         // T2: ボス循環ラウンド制。比べはEvalFormのまま、勝敗だけ蓄積
         if (bossLoopActive) {
             bossRound++;
@@ -868,6 +999,10 @@ int main(int argc, char **argv) {
                 }
                 showWin = roundWin;
                 endWin = showWin ? 1 : 0;
+                // BOSS-1周回小増減:勝ち+4/負け-4(補給+4と同刻み)。HP100+被弾-6/-2体系と整合
+                if (roundWin) { hp = std::min(100, hp + 4); }
+                else { hp -= 4; if (hp < 0) hp = 0; }
+                goGameOver = (hp <= 0);
             } else {
                 // 最終ラウンド: 表示・決着は通算勝敗
                 showWin = (bossWins > bossLosses);
@@ -982,34 +1117,7 @@ int main(int argc, char **argv) {
                 }
             }
             spawnT -= dt;
-            // FB対応: FLY後半にボス本体出現（旗艦が戦場にいる）。stateT>=flyDur*0.6で出現
-            if (!bossActive && stateT >= flyDur * 0.6f) {
-                bossActive = true; bossX = 1400; bossY = 300;
-                ftexts.push_back({900, 120, 2.0f, "敵旗艦出現！", RED});
-                if (hasSeShow) PlaySound(seShow);
-            }
-            if (bossActive) {
-                bossX -= 120 * rawDt;
-                if (bossX < 950) bossX = 950;
-                bossY = 300 + sinf(timeAcc * 1.2f) * 60;
-                // ボス弾幕: 60F毎に自機狙い3連
-                if (frame % 60 == 0 && (int)bullets.size() < 270) {
-                    float dx = px - bossX, dy = py - bossY;
-                    float d = sqrtf(dx * dx + dy * dy) + 1;
-                    for (int k = -1; k <= 1; k++)
-                        bullets.push_back({bossX - 60, bossY + k * 20, dx / d * 260, (dy / d * 260) + k * 40, false, true});
-                }
-                // 自弾→ボス命中
-                for (auto &b : bullets) {
-                    if (b.dead || b.foe) continue;
-                    float dx = b.x - bossX, dy = b.y - bossY;
-                    if (dx * dx + dy * dy < 70 * 70) {
-                        b.dead = true; bossHP -= 1;
-                        burst(b.x, b.y, ORANGE, 4, 200);
-                        if (bossHP <= 0) { bossActive = false; burst(bossX, bossY, WHITE, 40, 400); shake = 14; flash = 1.0f; score += 500; break; }
-                    }
-                }
-            }
+            // BOSS-1:道中FLYは雑魚のみ。ボス本体は出さない(予告小影は描画側・旗艦tex)。専用STG=ST_BOSSに分離
             if (spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
                 spawnT = 1.6f;
@@ -1177,12 +1285,17 @@ int main(int argc, char **argv) {
                 draftIdx++;
                 // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
                 if (draftIdx >= kDrafts) {
-                    // T2: ボス循環開始。STG→捨て→引き→比べをN回繰り返す
-                    bossLoopActive = true; bossRound = 0; bossWins = 0; bossLosses = 0;
-                    bossRoundMsg = "ボス戦開幕！";
+                    // BOSS-1循環開始:ST_BOSS→DISCARD(捨て→引き)→SHOWDOWN(比べ)をN=3回。N固定/勝敗蓄積/決着は通算勝敗
+                    bossLoopActive = true; bossRound = 0; bossWins = 0; bossLosses = 0; bossKo = false;
+                    bossRoundMsg = "ボス戦開幕！ 第1/3回戦STG";
                     bossActive = true; bossX = 1400; bossY = 300;
                     bossHP = bossMaxHP;
-                    discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD;
+                    enemies.clear();
+                    bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
+                    bossDurNow = shotMode ? 1.0f : 8.0f;
+                    fromX = px; fromY = py; retBlendT = 0;
+                    stateT = 0; st = ST_BOSS;
+                    if (hasSeShow) PlaySound(seShow);
                 }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
@@ -1191,6 +1304,77 @@ int main(int argc, char **argv) {
                     fromX = px; fromY = py; retBlendT = 0;
                 }
             }
+        } else if (st == ST_BOSS) {
+            // BOSS-1専用STG:雑魚なし/戦闘ボス本体(boss_battle)のみ。N=3循環のSTG部分
+            // 時間切れ→DISCARD(1枚捨て→1枚引き)→SHOWDOWN(比べ)。自機HPは100+被弾-6/-2体系と整合
+            if (!shotMode) {
+                pad::Move mmb = pad::Get();
+                px += mmb.x * 460 * rawDt;
+                py += mmb.y * 460 * rawDt;
+                if (px < 60) px = 60; if (px > W - 120) px = W - 120;
+                if (py < 80) py = 80; if (py > H - 60) py = H - 60;
+            } else {
+                float atb = timeAcc * 1.4f + bossRound * 1.7f;
+                px = 240 + sinf(atb * 0.7f) * 70;
+                py = 360 + sinf(atb) * 190;
+            }
+            shootT -= dt;
+            if (shootT <= 0 && (int)bullets.size() < 280) {
+                shootT = 0.12f;
+                int extra = std::min(atkBoost, 2);
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60, 0});
+                bullets.push_back({px + 10, py - 14, 700, -40});
+                if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
+                if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
+                if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
+                // 指令=ボム:専用STGではボス直撃(所持数に応じて)
+                if (cmdStock > 0 && frame % 240 == 0) {
+                    cmdStock -= 5;
+                    if (cmdStock < 0) cmdStock = 0;
+                    bossHP -= 5;
+                    burst(bossX, bossY, WHITE, 30, 400);
+                    ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
+                }
+            }
+            // ボス接近→停滞。KO後は弾幕なし(撃破→比べ有利へ)
+            if (bossActive) {
+                if (bossX > 950) bossX -= 220 * rawDt;
+                if (bossX < 950) bossX = 950;
+                bossY = 300 + sinf(timeAcc * 1.2f) * 60;
+                // ボス弾幕:50F毎に自機狙い3連＋110F毎に5方向ばらまき
+                if (frame % 50 == 0 && (int)bullets.size() < 270) {
+                    float dx = px - bossX, dy = py - bossY;
+                    float d = sqrtf(dx * dx + dy * dy) + 1;
+                    for (int k = -1; k <= 1; k++)
+                        bullets.push_back({bossX - 80, bossY + k * 24, dx / d * 280, (dy / d * 280) + k * 40, false, true});
+                }
+                if (frame % 110 == 0 && (int)bullets.size() < 260) {
+                    for (int k = -2; k <= 2; k++)
+                        bullets.push_back({bossX - 80, bossY, -300, (float)k * 70, false, true});
+                }
+                // 自弾→ボス命中。KOでbossKo(当回戦の比べを有利に)。N回循環は維持
+                for (auto &b : bullets) {
+                    if (b.dead || b.foe) continue;
+                    float dx = b.x - bossX, dy = b.y - bossY;
+                    if (dx * dx + dy * dy < 80 * 80) {
+                        b.dead = true; bossHP -= 1;
+                        burst(b.x, b.y, ORANGE, 4, 200);
+                        if (bossHP <= 0) {
+                            bossKo = true; bossActive = false;
+                            burst(bossX, bossY, WHITE, 60, 450);
+                            shake = 14; flash = 1.0f; score += 300;
+                            ftexts.push_back({bossX - 60, bossY - 60, 1.6f, "ボス撃破！比べ有利！", GOLD});
+                            break;
+                        }
+                    }
+                }
+            }
+            if (shieldT > 0) shieldT -= rawDt;
+            if (dodgeT > 0) dodgeT -= rawDt;
+            capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
+            if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
+            // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。比べはSHOWDOWNでN回
+            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; }
         } else if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
             discardT += rawDt;
@@ -1245,11 +1429,14 @@ int main(int argc, char **argv) {
                         char rb[96];
                         snprintf(rb, sizeof(rb), "ボス戦 第%d回戦STG！", bossRound + 1);
                         bossRoundMsg = rb;
+                        // BOSS-1:次回戦は専用STGへ。雑魚なし/戦闘ボス本体のみ。N=3固定
                         bossActive = true; bossX = 1400; bossY = 300;
-                        bossHP = bossMaxHP;
-                        stateT = 0; flyDur = shotMode ? 0.8f : 6.0f;
+                        bossHP = bossMaxHP; bossKo = false;
+                        enemies.clear();
+                        bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
+                        stateT = 0; bossDurNow = shotMode ? 1.0f : 8.0f;
                         fromX = px; fromY = py; retBlendT = 0;
-                        st = ST_FLY;
+                        st = ST_BOSS;
                     } else {
                         bossLoopActive = false;
                         // 敗北でもデブリーフを経由（出直しメッセージ）してからGAMEOVERへ
@@ -1288,7 +1475,7 @@ int main(int argc, char **argv) {
         }
 
         // 共通ワールド更新
-        if (st == ST_FLY || st == ST_ACTION || st == ST_DRAFT) {
+        if (st == ST_FLY || st == ST_ACTION || st == ST_DRAFT || st == ST_BOSS) {
             for (auto &e : enemies) {
                 e.t += dt;
                 e.x += e.vx * dt;
@@ -1296,7 +1483,7 @@ int main(int argc, char **argv) {
                 if (e.kind == 0) e.y += sinf(e.t * 3.0f) * 30 * dt;
                 if (e.x < -70) e.dead = true;
                 // AE: 敵弾存在保証。kind0/1、FLY/ACTION。式は既存流用、新規絵なし
-                if ((e.kind == 0 || e.kind == 1) && frame % 70 == 0 && (int)bullets.size() < 280 && (st == ST_FLY || st == ST_ACTION)) {
+                if ((e.kind == 0 || e.kind == 1) && frame % 70 == 0 && (int)bullets.size() < 280 && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                     float dx = px - e.x, dy = py - e.y;
                     float d = sqrtf(dx * dx + dy * dy) + 1;
                     bullets.push_back({e.x - 20, e.y, dx / d * 240, dy / d * 240, false, true});
@@ -1335,7 +1522,7 @@ int main(int argc, char **argv) {
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
             // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SHOWDOWNは安全
-            if (!shotMode && (st == ST_FLY || st == ST_ACTION)) {
+            if (!shotMode && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
@@ -1390,19 +1577,20 @@ int main(int argc, char **argv) {
         if (draftIdx == 1 || draftIdx == 2) top = {30, 24, 50, 255};
         if (draftIdx >= 3) top = {40, 20, 34, 255};
         if (st == ST_SHOWDOWN || st == ST_ENDING) top = {52, 18, 30, 255};
-        DrawRectangleGradientV(0, 0, W, H, top, bot);
+        if (st == ST_BOSS) top = {64, 14, 22, 255}; // BOSS-1専用STGは赤系
+        TexGradV(0, 0, W, H, top, bot);
         if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});
-        DrawCircleGradient(1050, 150, 120, {50, 70, 130, 255}, {0, 0, 0, 0});
+        TexGlow(1050, 150, 120, {50, 70, 130, 255});
         for (auto &s : stars) {
             Color c = s.layer == 0 ? Color{70, 90, 140, 255} : (s.layer == 1 ? Color{140, 170, 220, 255} : WHITE);
-            DrawRectangle((int)(s.x + shx), (int)s.y, (int)s.s, (int)s.s, c);
+            TexStar((float)((int)(s.x + shx)), (float)((int)s.y), (float)((int)s.s), c);
         }
         for (int x = -80; x < W + 80; x += 160) {
             float wx = x - fmodf(scroll * 0.4f, 160);
-            DrawTriangle({wx + shx, 620}, {wx + 80 + shx, 500}, {wx + 160 + shx, 620}, {18, 28, 58, 255});
+            TexTri(wx + shx, 620, wx + 80 + shx, 500, wx + 160 + shx, 620, {18, 28, 58, 255});
         }
-        DrawRectangle(0, 620, W, 100, {10, 18, 38, 255});
-        DrawRectangle(0, 620, W, 3, SKYBLUE);
+        TexDarkPanel(0, 620, (float)W, 100, WHITE);
+        TexDraw(gT_GaugeBar, 0, 620, (float)W, 3, WHITE);
 
         // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
         const char *gauge[5] = {"SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION"};
@@ -1411,8 +1599,8 @@ int main(int argc, char **argv) {
             // 実機の見た目: 効果連動で段階点灯
             bool lit = litG[i];
             Color bg = lit ? Color{60, 120, 220, 90} : Color{30, 40, 70, 70};
-            DrawRectangle(140 + i * 200, 66, 190, 26, bg);
-            if (lit) DrawRectangle(140 + i * 200, 66, 190, 5, SKYBLUE);
+            (void)bg; TexDraw(gT_GaugeBg, (float)(140 + i * 200), 66, 190, 26, lit ? WHITE : Fade(WHITE, 0.55f));
+            if (lit) TexDraw(gT_GaugeBar, (float)(140 + i * 200), 66, 190, 5, WHITE);
             jp::Text(font, gauge[i], 146 + i * 200, 70, 16, lit ? WHITE : GRAY);
         }
 
@@ -1423,15 +1611,13 @@ int main(int argc, char **argv) {
                 DrawTexturePro(texTileG, {0, 0, (float)texTileG.width, (float)texTileG.height}, {(int)(c.x + shx - cw / 2), (int)(c.y - ch / 2), cw, ch}, {0, 0}, 0, Fade(WHITE, p));
                 jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, WHITE);
             } else {
-                DrawCircleLines((int)(c.x + shx), (int)c.y, 16, Fade(GOLD, p));
-                DrawCircle((int)(c.x + shx), (int)c.y, 10, ORANGE);
-                DrawCircle((int)(c.x + shx), (int)c.y, 6, GOLD);
+                TexDraw(gT_Cap, (float)((int)(c.x + shx) - 18), (float)((int)c.y - 18), 36, 36, Fade(WHITE, p));
                 jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
             }
         }
         for (auto &e : enemies) {
             Color glow = e.kind == 0 ? RED : (e.kind == 1 ? ORANGE : VIOLET);
-            DrawCircleGradient((int)(e.x + shx), (int)e.y, 30, Fade(glow, 0.5f), Fade(glow, 0.0f));
+            TexGlow((int)(e.x + shx), (int)e.y, 30, Fade(glow, 0.5f));
             Texture2D et = {0}; bool het = false;
             if (e.kind == 0 && hasEn0) { et = texEn0; het = true; }
             else if (e.kind == 1 && hasEn1) { et = texEn1; het = true; }
@@ -1449,45 +1635,49 @@ int main(int argc, char **argv) {
                 DrawTexturePro(texTileG, {0, 0, (float)texTileG.width, (float)texTileG.height}, {(float)((int)(e.x + shx - sz)), (float)((int)e.y - 12), (float)((int)(sz * 2)), 24}, {0, 0}, 0, WHITE);
             } else {
                 Color body = e.kind == 0 ? Color{200, 50, 50, 255} : (e.kind == 1 ? Color{220, 140, 40, 255} : Color{150, 80, 230, 255});
-                DrawRectangle((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
+                TexSolid((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
             }
-            DrawRectangleLines((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
+            TexFrame((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
             if (!het) {
-                DrawCircle((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
-                DrawCircle((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
-                DrawCircle((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
-                DrawCircle((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
-                DrawRectangle((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
+                TexDot((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
+                TexDot((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
+                TexDot((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
+                TexDot((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
+                TexSolid((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
             }
             if (e.maxHp > 1) {
-                DrawRectangle((int)(e.x + shx) - 20, (int)e.y - 24, 40, 5, BLACK);
-                DrawRectangle((int)(e.x + shx) - 20, (int)e.y - 24, (int)(40 * e.hp / e.maxHp), 5, RED);
+                TexDraw(gT_HpBack, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), 40, 5, WHITE);
+                TexDraw(gT_HpBar, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), (float)((int)(40 * e.hp / e.maxHp)), 5, RED);
             }
         }
         for (auto &b : bullets) {
             // アセット全チェックA: 敵弾=紫タイル芯（死に解消）・自弾=黄タイル芯（赤は視認性のため不使用→tile_redはチップ温存）
             if (b.foe) {
                 if (hasTileP) DrawTexturePro(texTileP, {0, 0, (float)texTileP.width, (float)texTileP.height}, {(int)(b.x - 8), (int)(b.y - 11), 16, 22}, {0, 0}, 0, WHITE);
-                else DrawCircle((int)(b.x + shx), (int)b.y, 6, RED);
+                else TexDraw(gT_BFoe, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
             }
             else {
                 // T3: 自弾コアをチップ化（矩形直描き削減）。グローは残す
-                DrawCircleGradient((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f), Fade(ORANGE, 0.0f));
+                TexGlow((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f));
                 if (hasTileR) DrawTexturePro(texTileR, {0, 0, (float)texTileR.width, (float)texTileR.height}, {(float)((int)(b.x + shx) - 5), (float)((int)b.y - 7), 10, 14}, {0, 0}, 0, WHITE);
-                else DrawRectangle((int)(b.x + shx) - 2, (int)(b.y - 3), 16, 6, YELLOW);
+                else TexDraw(gT_BSelf, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
             }
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
         // FB対応レビュー指摘: ACTION時は中央寄りに大きく見せる（右端切れ対策）
-        if ((st == ST_FLY || st == ST_ACTION) && bossActive) {
-            float bwB = (st == ST_ACTION) ? 340 : 260;
-            float bhB = hasBoss ? bwB * texBoss.height / (float)texBoss.width : 80;
-            float drawBX = (st == ST_ACTION) ? 1010 : bossX;
-            DrawRectangle((int)(drawBX - bwB / 2 + shx) - 10, (int)(bossY - bhB / 2) - 10, (int)bwB + 20, (int)bhB + 28, {6, 12, 28, 220});
-            if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
-            else { DrawRectangleGradientH((int)(drawBX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
-            DrawRectangle((int)(drawBX - 100 + shx), (int)(bossY - bhB / 2 - 18), 200, 8, BLACK);
-            DrawRectangle((int)(drawBX - 100 + shx), (int)(bossY - bhB / 2 - 18), (int)(200 * bossHP / bossMaxHP), 8, RED);
+        if (st == ST_BOSS && bossActive) {
+            float bwB = 380; // BOSS-1専用STGは大きく
+            // ASSET-1: 戦闘ボス本体はboss_battle(赤重装甲)。無ければ旗艦texBossへフォールバック
+            float bhB = 80;
+            if (hasBossBattle) bhB = bwB * texBossBattle.height / (float)texBossBattle.width;
+            else if (hasBoss) bhB = bwB * texBoss.height / (float)texBoss.width;
+            float drawBX = bossX;
+            TexDraw(gT_BossBack, (float)((int)(drawBX - bwB / 2 + shx) - 10), (float)((int)(bossY - bhB / 2) - 10), (float)((int)bwB + 20), (float)((int)bhB + 28), WHITE);
+            if (hasBossBattle) DrawTexturePro(texBossBattle, {0, 0, (float)texBossBattle.width, (float)texBossBattle.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
+            else if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
+            else if (gT_BossBat.id != 0) { TexDraw(gT_BossBat, (float)((int)(drawBX - bwB / 2 + shx)), (float)((int)(bossY - 40)), (float)((int)bwB), 80, WHITE); } else { TexGradH((float)((int)(drawBX - bwB / 2 + shx)), (float)((int)(bossY - 40)), (float)((int)bwB), 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+            TexDraw(gT_HpBack, (float)((int)(drawBX - 100 + shx)), (float)((int)(bossY - bhB / 2 - 18)), 200, 8, WHITE);
+            TexDraw(gT_HpBar, (float)((int)(drawBX - 100 + shx)), (float)((int)(bossY - bhB / 2 - 18)), (float)((int)(200 * bossHP / bossMaxHP)), 8, RED);
         }
         // BOSS-1: FLY/ACTIONに旗艦の気配（右上に小影＋接近警告）。ボス未出現時の予告・判定不変
         if ((st == ST_FLY || st == ST_ACTION) && !bossActive) {
@@ -1495,17 +1685,25 @@ int main(int argc, char **argv) {
             float bh2 = hasBoss ? bw2 * texBoss.height / (float)texBoss.width : 60;
             float by = 100;
             if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {W - bw2 - 12 + shx, by, bw2, bh2}, {0, 0}, 0, Fade(WHITE, 0.9f));
-            else { DrawRectangleGradientH((int)(W - bw2 - 12 + shx), (int)by, (int)bw2, 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+            else if (gT_BossBat.id != 0) { TexDraw(gT_BossBat, (float)((int)(W - bw2 - 12 + shx)), (float)((int)by), (float)((int)bw2), 60, WHITE); } else { TexGradH((float)((int)(W - bw2 - 12 + shx)), (float)((int)by), (float)((int)bw2), 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
             jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
             // T2: ボス循環中のSTGで回戦表示
             if (bossLoopActive && !bossRoundMsg.empty()) jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
+        }
+        // BOSS-1:専用STG帯。回戦/通算を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
+        if (st == ST_BOSS) {
+            TexSolid(0, 64, W, 66, {40, 6, 10, 190});
+            int dispRound = std::min(bossRound + 1, kBossRounds);
+            if (bossKo) jp::TextC(font, TextFormat("第%d/3回戦 撃破！比べ有利 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 70, 22, GOLD);
+            else jp::TextC(font, TextFormat("ボス戦 第%d/3回戦 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 70, 22, GOLD);
+            jp::TextC(font, "戦闘ボスを叩け！時間切れで捨て→引き→比べ", W / 2, 98, 18, WHITE);
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
         {
             bool sprited = false;
             if (hasSelf) {
                 float sw = 120, sh = sw * texSelf.height / (float)texSelf.width;
-                DrawCircleGradient((int)(px + shx), (int)py, 70, Fade(SKYBLUE, 0.6f), Fade(SKYBLUE, 0.0f));
+                TexGlow((int)(px + shx), (int)py, 70, Fade(SKYBLUE, 0.6f));
                 DrawTexturePro(texSelf, {0, 0, (float)texSelf.width, (float)texSelf.height}, {(int)(px + shx - sw / 2), (int)(py - sh / 2), sw, sh}, {0, 0}, 0, WHITE);
                 sprited = true;
             } else if (hasTileB) {
@@ -1513,29 +1711,29 @@ int main(int argc, char **argv) {
                 DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(int)(px + shx - tw / 2), (int)(py - th / 2), tw, th}, {0, 0}, 0, WHITE);
                 sprited = true;
             }
-            DrawCircleGradient((int)(px + shx), (int)py, sprited ? 60 : 44, Fade(SKYBLUE, 0.55f), Fade(SKYBLUE, 0.0f));
+            TexGlow((int)(px + shx), (int)py, sprited ? 60 : 44, Fade(SKYBLUE, 0.55f));
             if (!sprited) {
                 float fl = 12 + 6 * sinf(timeAcc * 40);
-                DrawTriangle({px - 26 + shx, py - 5}, {px - 26 - fl + shx, py}, {px - 26 + shx, py + 5}, ORANGE);
-                DrawRectangle((int)(px + shx - 28), (int)(py - 9), 36, 18, WHITE);
-                DrawRectangle((int)(px + shx + 2), (int)(py - 12), 12, 24, {140, 190, 255, 255});
-                DrawRectangle((int)(px + shx + 12), (int)(py - 3), 14, 6, {255, 90, 60, 255});
+                TexTri(px - 26 + shx, py - 5, px - 26 - fl + shx, py, px - 26 + shx, py + 5, ORANGE);
+                TexSolid((float)((int)(px + shx - 28)), (float)((int)(py - 9)), 36, 18, WHITE);
+                TexSolid((float)((int)(px + shx + 2)), (float)((int)(py - 12)), 12, 24, {140, 190, 255, 255});
+                TexSolid((float)((int)(px + shx + 12)), (float)((int)(py - 3)), 14, 6, {255, 90, 60, 255});
             }
-            if (st == ST_ACTION) DrawCircleLines((int)(px + shx), (int)py, 34 + (int)(4 * sinf(timeAcc * 10)), GOLD);
+            if (st == ST_ACTION || st == ST_BOSS) TexRing((int)(px + shx), (int)py, 34 + (int)(4 * sinf(timeAcc * 10)), GOLD);
         }
         for (auto &p : parts) {
             float a = p.life / p.maxLife;
-            DrawCircle((int)(p.x + shx), (int)p.y, p.size * a + 1, Fade(p.c, a));
+            TexDot((int)(p.x + shx), (int)p.y, p.size * a + 1, Fade(p.c, a));
         }
         if (st == ST_ACTION) {
             Color cols[4] = {{255, 90, 60, 255}, {90, 200, 255, 255}, {120, 255, 130, 255}, {255, 215, 90, 255}};
             Color bc = cols[actionFx % 4];
             float k = actionT / actionDur;
             float wdt = 30 + 40 * sinf(k * 20);
-            DrawRectangleGradientH((int)(px + shx), (int)(py - wdt / 2), W - (int)px, (int)wdt, bc, Fade(bc, 0.1f));
-            DrawRectangle((int)(px + shx), (int)(py - 3), W - (int)px, 6, WHITE);
-            if (flash > 0) DrawRectangle(0, 0, W, H, Fade(WHITE, fminf(flash * 0.35f, 0.35f)));
-            DrawRectangle(0, 120, W, 70, {0, 0, 0, 150});
+            TexGradH((int)(px + shx), (int)(py - wdt / 2), W - (int)px, (int)wdt, bc, Fade(bc, 0.1f));
+            TexSolid((int)(px + shx), (int)(py - 3), W - (int)px, 6, WHITE);
+            if (flash > 0) TexSolid(0, 0, W, H, Fade(WHITE, fminf(flash * 0.35f, 0.35f)));
+            TexDarkPanel(0, 120, (float)W, 70, {0, 0, 0, 150});
             jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(draftIdx + 1, 6)), W / 2, 132, 40, GOLD);
             // AH: 因果1行を既存帯に乗せる。紅/蒼/碧/指令のDRAFT→次STG効果。数字なし、新規絵なし
             if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 166, 18, WHITE);
@@ -1545,10 +1743,10 @@ int main(int argc, char **argv) {
         // P0 outfit: HUD hide during STORY/DEBRIEF/TITLE/ENDING/GAMEOVER
         if (st != ST_STORY && st != ST_DEBRIEF && st != ST_TITLE && st != ST_ENDING && st != ST_GAMEOVER) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
-        DrawRectangle(0, 0, W, 60, {8, 14, 28, 230});
+        TexDarkPanel(0, 0, (float)W, 60, WHITE);
         jp::Text(font, TextFormat("%d", hp), 12, 8, 20, WHITE);
-        DrawRectangle(12, 36, 240, 12, {40, 20, 20, 255});
-        DrawRectangle(12, 36, (int)(240 * hp / 100.0f), 12, hp > 30 ? GREEN : RED);
+        TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
+        TexDraw(gT_HpBar, 12, 36, (float)((int)(240 * hp / 100.0f)), 12, hp > 30 ? WHITE : RED);
         {
             std::vector<int> s = SortedTiles(myTiles);
             float hx = 270;
@@ -1559,22 +1757,22 @@ int main(int argc, char **argv) {
             for (int d = 0; d < 6; d++) {
                 float dx = W - 110 + d * 16;
                 bool done = d < std::min(draftIdx + (st == ST_TITLE ? 0 : 1), 6);
-                DrawCircle((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
+                TexDot((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
         } // P0 HUD gate end
-        if (st == ST_FLY) {
-            float k = 1 - stateT / flyDur;
+        if (st == ST_FLY || st == ST_BOSS) {
+            float k = 1 - stateT / (st == ST_BOSS ? bossDurNow : flyDur);
             if (k < 0) k = 0;
-            DrawRectangle(0, 60, (int)(W * (1 - k)), 4, SKYBLUE);
+            TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * (1 - k))), 4, WHITE);
         }
 
         if (st == ST_STORY) {
             // FB対応: ブリーフィング往復3ページ（0:目的 1:駆け引き 2:操作）。顔グラ付き・判定不変
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
-            DrawRectangle(0, 160, W, 300, {8, 16, 36, 210});
-            DrawRectangle(0, 160, W, 3, SKYBLUE);
-            DrawRectangle(0, 457, W, 3, SKYBLUE);
+            TexSolid(0, 0, W, H, {0, 0, 0, 150});
+            TexBluePanel(0, 160, (float)W, 300, WHITE);
+            TexSolid(0, 160, W, 3, SKYBLUE);
+            TexSolid(0, 457, W, 3, SKYBLUE);
             const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
             Texture2D rinaFace = texRina; bool hrFace = hasRina;
@@ -1611,10 +1809,10 @@ int main(int argc, char **argv) {
                 // CY-1(4): パッド対応。pad::Special()（Y/C）に一本化
                 if (pad::Special()) { catalogFront = !catalogFront; saveCatalog(); }
             }
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 200});
-            DrawRectangle(0, 180, W, 260, {8, 16, 36, 255});
-            DrawRectangle(0, 180, W, 3, SKYBLUE);
-            DrawRectangle(0, 437, W, 3, SKYBLUE);
+            TexSolid(0, 0, W, H, {0, 0, 0, 200});
+            TexBluePanel(0, 180, (float)W, 260, WHITE);
+            TexSolid(0, 180, W, 3, SKYBLUE);
+            TexSolid(0, 437, W, 3, SKYBLUE);
             if (hasLogo) {
                 float lw = 520;
                 float lh = lw * texLogo.height / (float)texLogo.width;
@@ -1645,10 +1843,10 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_DRAFT) {
-            DrawRectangle(0, 0, W, H, {0, 0, 20, 130});
-            DrawRectangle(0, 90, W, 560, {6, 12, 30, 235});
-            DrawRectangle(0, 90, W, 3, GOLD);
-            DrawRectangle(0, 647, W, 3, GOLD);
+            TexSolid(0, 0, W, H, {0, 0, 20, 130});
+            TexDarkPanel(0, 90, (float)W, 560, WHITE);
+            TexSolid(0, 90, W, 3, GOLD);
+            TexSolid(0, 647, W, 3, GOLD);
             jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 28, GOLD);
             jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 122, 18, GOLD);
             int bbi = -1, bbj = -1;
@@ -1668,22 +1866,22 @@ int main(int argc, char **argv) {
                 bool isCur = (i == cursor) && !confirmed;
                 bool isPk = picked[i];
                 bool isBest = (i == bbi || i == bbj) && !confirmed;
-                if (isBest) DrawRectangleLines((int)x0 - 5, (int)y0 - 5, (int)cw2 + 10, (int)ch2 + 10, Fade(GOLD, 0.5f + 0.4f * sinf(timeAcc * 6)));
+                if (isBest) TexFrame((int)x0 - 5, (int)y0 - 5, (int)cw2 + 10, (int)ch2 + 10, Fade(GOLD, 0.5f + 0.4f * sinf(timeAcc * 6)));
                 // ST-7: 前面時は牌表記に差し替え（紅＝萬子・蒼＝筒子・翡翠＝索子・指令＝字牌）
                 if (catalogFront) DrawMahjongTile(font, offer[i], x0, y0, cw2, ch2, false);
                 else DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
-                if (isPk) DrawRectangle((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
-                if (isCur) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
-                if (isBest) DrawCircle((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
+                if (isPk) TexSolid((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
+                if (isCur) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
+                if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
                 if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
-                if (isPk) DrawCircle((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
+                if (isPk) TexDot((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
                 if (confirmed && offerOwner[i] >= 2) {
                     Color oc = offerOwner[i] == 2 ? RED : (offerOwner[i] == 3 ? VIOLET : (offerOwner[i] == 4 ? SKYBLUE : GRAY));
-                    DrawCircle((int)(x0 + cw2 - 14), (int)(y0 + ch2 - 12), 9, oc);
+                    TexDot((int)(x0 + cw2 - 14), (int)(y0 + ch2 - 12), 9, oc);
                 }
             }
             // 下辺: 手持ちを麻雀みたいに並べる + 取ったらどうなるかの絵プレビュー
-            DrawRectangle(0, 512, W, 135, {8, 16, 32, 235});
+            TexDarkPanel(0, 512, (float)W, 135, WHITE);
             {
                 std::vector<int> s = SortedTiles(myTiles);
                 float hx = 60;
@@ -1697,13 +1895,13 @@ int main(int argc, char **argv) {
                 for (size_t i = 0; i < cand.size() && px2 < W - 60; i++) {
                     if (catalogFront) DrawMahjongTile(font, cand[i], px2, 548, 44, 72, false);
                     else DrawChipTile(font, cand[i], px2, 548, 44, 72, false);
-                    DrawRectangleLines((int)px2 - 2, 546, 48, 76, GOLD);
+                    TexFrame((int)px2 - 2, 546, 48, 76, GOLD);
                     px2 += 47;
                 }
                 if (!confirmed && (int)cand.size() == 1) {
                     if (catalogFront) DrawMahjongTile(font, offer[cursor], px2, 548, 44, 72, true);
                     else DrawChipTile(font, offer[cursor], px2, 548, 44, 72, true);
-                    DrawRectangleLines((int)px2 - 2, 546, 48, 76, Fade(WHITE, 0.7f));
+                    TexFrame((int)px2 - 2, 546, 48, 76, Fade(WHITE, 0.7f));
                 }
             }
             if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 520, 22, GOLD);
@@ -1732,7 +1930,7 @@ int main(int argc, char **argv) {
 
         if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。左右で選択・決定で捨てる
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 160});
+            TexSolid(0, 0, W, H, {0, 0, 0, 160});
             jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 90, 28, GOLD);
             FormResult cur = EvalForm(myTiles);
             jp::TextC(font, cur.name.c_str(), W / 2, 125, 22, LIGHTGRAY);
@@ -1749,9 +1947,10 @@ int main(int argc, char **argv) {
                     int col = i % 7, row = i / 7;
                     float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
                     DrawChipTile(font, myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
-                    if (i == discardCursor) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
+                    if (i == discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                 }
             }
+            if (bossLoopActive) jp::TextC(font, TextFormat("ボス戦 第%d/3回戦:捨て1枚→引き1枚→比べ 通算%d勝%d敗", std::min(bossRound + 1, kBossRounds), bossWins, bossLosses), W / 2, 530, 20, GOLD);
             jp::TextC(font, "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
         }
 
@@ -1760,11 +1959,11 @@ int main(int argc, char **argv) {
             float bk = showT;
             float bossX = 980 - std::min(bk * 120.0f, 220.0f);
             float selfX = 300 + std::min(std::max(bk - 0.6f, 0.0f) * 420.0f, 420.0f);
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 140});
+            TexSolid(0, 0, W, H, {0, 0, 0, 140});
             // 背景の爆発残光
             for (auto &p : parts) {
                 float a = p.life / p.maxLife;
-                DrawCircle((int)p.x, (int)p.y, (int)(p.size * a + 1), Fade(p.c, a));
+                TexDot((int)p.x, (int)p.y, (int)(p.size * a + 1), Fade(p.c, a));
             }
             // 敵旗艦 (右から出現): 前面パネルより前に出す
             if (hasBoss) {
@@ -1772,32 +1971,32 @@ int main(int argc, char **argv) {
                 float bh = bw * texBoss.height / (float)texBoss.width;
                 DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {(int)bossX - 180, 20, bw, bh}, {0, 0}, 0, WHITE);
             } else {
-                DrawRectangleGradientH((int)bossX - 90, 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255});
-                DrawRectangle((int)bossX - 90, 330, 220, 30, {160, 40, 50, 255});
+                if (gT_BossBat.id != 0) { TexDraw(gT_BossBat, (float)((int)bossX - 90), 300, 220, 90, WHITE); } else { TexGradH((float)((int)bossX - 90), 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255}); }
+                TexSolid((float)((int)bossX - 90), 330, 220, 30, {160, 40, 50, 255});
             }
-            DrawCircle((int)bossX + 40, 345, 22, {255, 90, 90, 255});
-            DrawCircle((int)bossX + 40, 345, 12, WHITE);
-            for (int i = 0; i < 3; i++) DrawRectangle((int)bossX - 60 + i * 50, 400, 16, 40, {80, 30, 40, 255});
+            TexDot((float)((int)bossX + 40), 345, 22, {255, 90, 90, 255});
+            TexDot((float)((int)bossX + 40), 345, 12, WHITE);
+            for (int i = 0; i < 3; i++) TexSolid((float)((int)bossX - 60 + i * 50), 400, 16, 40, {80, 30, 40, 255});
             jp::TextC(font, "敵旗艦", (int)bossX, 280, 22, RED);
             // 自機突撃
-            DrawCircleGradient((int)selfX, 345, 40, Fade(SKYBLUE, 0.6f), Fade(SKYBLUE, 0.0f));
-            DrawRectangle((int)selfX - 26, 336, 36, 18, WHITE);
-            DrawRectangle((int)selfX + 4, 333, 12, 24, {140, 190, 255, 255});
-            if (bk > 0.6f) DrawRectangle((int)selfX + 10, 342, (int)(bossX - selfX - 20), 6, showWin ? GOLD : GRAY);
+            TexGlow((int)selfX, 345, 40, Fade(SKYBLUE, 0.6f));
+            TexSolid((int)selfX - 26, 336, 36, 18, WHITE);
+            TexSolid((int)selfX + 4, 333, 12, 24, {140, 190, 255, 255});
+            if (bk > 0.6f) TexSolid((int)selfX + 10, 342, (int)(bossX - selfX - 20), 6, showWin ? GOLD : GRAY);
             if (bk > 1.2f && showWin) {
                 // とどめビーム
-                DrawRectangleGradientH((int)selfX, 338, W - (int)selfX, 14, WHITE, Fade(GOLD, 0.1f));
-                DrawCircle((int)bossX + 40, 345, 30 + (int)(8 * sinf(timeAcc * 20)), Fade(WHITE, 0.8f));
+                TexGradH((int)selfX, 338, W - (int)selfX, 14, WHITE, Fade(GOLD, 0.1f));
+                TexDot((int)bossX + 40, 345, 30 + (int)(8 * sinf(timeAcc * 20)), Fade(WHITE, 0.8f));
             }
-            DrawRectangle(0, 110, W, 470, {6, 12, 30, 240});
-            DrawRectangle(0, 110, W, 3, RED);
-            DrawRectangle(0, 577, W, 3, RED);
+            TexDarkPanel(0, 110, (float)W, 470, WHITE);
+            TexSolid(0, 110, W, 3, RED);
+            TexSolid(0, 577, W, 3, RED);
             jp::TextC(font, "決戦布陣比べ", W / 2, 122, 40, RED);
             // T2: ラウンド表示（通算勝敗つき）
             if (bossRound > 0) jp::TextC(font, TextFormat("第%d/%d回戦 通算%d勝%d敗", std::min(bossRound, kBossRounds), kBossRounds, bossWins, bossLosses), W / 2, 160, 20, GOLD);
             // 自軍
-            DrawRectangle(140, 190, 460, 220, {14, 30, 20, 255});
-            DrawRectangleLines(140, 190, 460, 220, showWin ? GOLD : GRAY);
+            TexDarkPanel(140, 190, 460, 220, WHITE);
+            TexFrame(140, 190, 460, 220, showWin ? GOLD : GRAY);
             jp::TextC(font, myForm.name.c_str(), 370, 200, 30, GOLD);
             {
                 std::vector<int> s = SortedTiles(myTiles);
@@ -1814,8 +2013,8 @@ int main(int argc, char **argv) {
             }
             // 数字は出さない (絵表示ルール: 陣形名1行だけ)
             // 敵軍
-            DrawRectangle(680, 190, 460, 220, {30, 14, 18, 255});
-            DrawRectangleLines(680, 190, 460, 220, showWin ? GRAY : RED);
+            TexDarkPanel(680, 190, 460, 220, WHITE);
+            TexFrame(680, 190, 460, 220, showWin ? GRAY : RED);
             jp::TextC(font, bossForm.name.c_str(), 910, 200, 30, {255, 120, 120, 255});
             {
                 std::vector<int> s = SortedTiles(bossTiles);
@@ -1833,8 +2032,8 @@ int main(int argc, char **argv) {
             // 数字は出さない (絵表示ルール: 陣形名1行だけ)
             // V: �助ボス時のみ貢献1行。通常時は流し扱いで隠す方針維持。毎回友軍合流で負け味を薄めない
             if (allyHelp) {
-                DrawRectangle(340, 425, 600, 60, {20, 30, 60, 255});
-                DrawRectangleLines(340, 425, 600, 60, SKYBLUE);
+                TexDarkPanel(340, 425, 600, 60, WHITE);
+                TexFrame(340, 425, 600, 60, SKYBLUE);
                 jp::TextC(font, "友軍合流！リナの指令引き率UP", W / 2, 438, 26, SKYBLUE);
             }
             const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
@@ -1853,10 +2052,10 @@ int main(int argc, char **argv) {
 
         if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。2ページ往復・判定不変
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
-            DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
-            DrawRectangle(0, 180, W, 3, GOLD);
-            DrawRectangle(0, 437, W, 3, GOLD);
+            TexSolid(0, 0, W, H, {0, 0, 0, 150});
+            TexBluePanel(0, 180, (float)W, 260, WHITE);
+            TexSolid(0, 180, W, 3, GOLD);
+            TexSolid(0, 437, W, 3, GOLD);
             Texture2D debFace = texRina; bool hDeb = hasRina;
             if (showWin && hasRinaSmile) { debFace = texRinaSmile; hDeb = true; }
             else if (!showWin && hasRinaSad) { debFace = texRinaSad; hDeb = true; }
@@ -1873,7 +2072,7 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_ENDING) {
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
+            TexSolid(0, 0, W, H, {0, 0, 0, 150});
             // ST-4: Ending S/A/B/C＋GameOverの分岐をStage通算で確定。文言1行案（数字なし）
             const char *endRank = "作戦成功！";
             if (endWin == 1) {
@@ -1899,7 +2098,7 @@ int main(int argc, char **argv) {
             if (stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, GRAY);
         }
         if (st == ST_GAMEOVER) {
-            DrawRectangle(0, 0, W, H, {20, 0, 0, 200});
+            TexSolid(0, 0, W, H, {20, 0, 0, 200});
             jp::TextC(font, "補給切れ…作戦中止", W / 2, 240, 56, RED);
             jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(draftIdx + 1, 6), score), W / 2, 330, 26, WHITE);
             jp::TextC(font, "体力が尽きた 決定で再出撃", W / 2, 380, 24, GRAY);
@@ -1918,6 +2117,7 @@ int main(int argc, char **argv) {
             if (st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
+            if (st == ST_BOSS && !shotBossStg && stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
             if (st == ST_SHOWDOWN && showT > 0.5f) {
                 // T2: 各ラウンドの比べをshot取得（最終はshowdown・途中はboss1/2）
                 if (bossRound > 0) {
@@ -1935,6 +2135,7 @@ int main(int argc, char **argv) {
     if (hasBg) UnloadTexture(texBg);
     if (hasLogo) UnloadTexture(texLogo);
     if (hasBoss) UnloadTexture(texBoss);
+    if (hasBossBattle) UnloadTexture(texBossBattle);
     if (hasRina) UnloadTexture(texRina);
     if (hasRival) UnloadTexture(texRival);
     if (hasRinaSmile) UnloadTexture(texRinaSmile);
@@ -1945,6 +2146,22 @@ int main(int argc, char **argv) {
     if (hasTileB) UnloadTexture(texTileB);
     if (hasTileG) UnloadTexture(texTileG);
     if (hasTileP) UnloadTexture(texTileP);
+    if (gT_BandDark.id) UnloadTexture(gT_BandDark);
+    if (gT_BandBlue.id) UnloadTexture(gT_BandBlue);
+    if (gT_GaugeBg.id) UnloadTexture(gT_GaugeBg);
+    if (gT_GaugeBar.id) UnloadTexture(gT_GaugeBar);
+    if (gT_HpBack.id) UnloadTexture(gT_HpBack);
+    if (gT_HpBar.id) UnloadTexture(gT_HpBar);
+    if (gT_Star.id) UnloadTexture(gT_Star);
+    if (gT_Glow.id) UnloadTexture(gT_Glow);
+    if (gT_BSelf.id) UnloadTexture(gT_BSelf);
+    if (gT_BFoe.id) UnloadTexture(gT_BFoe);
+    if (gT_Cap.id) UnloadTexture(gT_Cap);
+    if (gT_BossBack.id) UnloadTexture(gT_BossBack);
+    if (gT_Beam.id) UnloadTexture(gT_Beam);
+    if (gT_Sel.id) UnloadTexture(gT_Sel);
+    if (gT_SelW.id) UnloadTexture(gT_SelW);
+    if (gT_BossBat.id) UnloadTexture(gT_BossBat);
     if (hasSelf) UnloadTexture(texSelf);
     if (hasEn0) UnloadTexture(texEn0);
     if (hasEn1) UnloadTexture(texEn1);
