@@ -1,6 +1,7 @@
 # シナリオ（テキストアセット・LLM創作の正本）
 
-最終更新: 2026-12-06 / テキストもアセット。コード内の直書き文言は本ファイルを正本とする
+最終更新: 2026-12-11 / テキストもアセット。コード内の直書き文言は本ファイルを正本とする
+> 注記(2026-12-11 DOC-1): 文言/割当の正本は本ファイルのまま。実装状態はBOSS-1（`ST_BOSS→ST_DISCARD→ST_SHOWDOWN×3`）・TEX-1/ASSET-1反映済みだが、VSライク再設計（`docs/design-vs-cycle.md`）やBOSS-2/3は提案/未実装。物語整合は維持、ゲームサイクル詳細は `design.md` §8 / HANDOFF を優先。
 
 ## 運用
 - 本ファイルの文言を変更したら、対応するコード箇所（g1_side.cpp 行番号つき）に反映する
@@ -50,3 +51,4 @@
 | STORY 1/3・2/3・3/3 | g1_side.cpp ST_STORY描画（storyPage分岐） |
 | DEBRIEF 1/2・2/2 | g1_side.cpp ST_DEBRIEF描画（debriefPage分岐） |
 | 表情切替 | STORY: storyPage/ stageNo対応・DEBRIEF: 勝敗対応 |
+| 注記 | 2026-12-11時点: BOSS-1でボス戦ループ実装済み（commit `2f9745c`）。表情差分の実表示/shot証跡は `docs/asset-check.md` / HANDOFF を参照 |

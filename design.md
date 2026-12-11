@@ -1,5 +1,5 @@
 > 占有: Claude文書整備（企画正本） ／ 可: 節追記・superseded注記 ／ 不可: `raylib_proto/src/g1_side.cpp` 読取編集・ビルド/shot実行・クレデンシャル転記
-> 現行正本は改訂版4＋§7。旧版・旧称が残る節は注記で無効化する（本文は履歴として残す）。
+> 現行正本は改訂版4＋§7＋§8（2026-12-11 DOC-1反映）。旧版・旧称が残る節は注記で無効化する（本文は履歴として残す）。
 
 これまでのアイデアを統合し、**3日間のゲームジャム（アセット調整時間込み）で確実に完成させ、30秒PVで強烈な魅力を伝えられる**ゲーム企画書としてまとめました。
 
@@ -253,3 +253,15 @@
 * 細部（AQロゴ重なりは解消ずみ・二重コピーなし・E未使用10件は未追跡のまま）はCY-2の後に回す。
 * 追記(2026-12-06): 上記「残はCY-2のみ」は古い。T/U/V/AE/AF/AG/AHを適用ずみ（`3a13148` T敗因1語・`9077182` U指令集積警告・`8fa749c` V裏ボスのみ友軍合流＋指令引き率UP・`4f02e93` V貢献1行＋AE被弾緩和＋AF持越し＋AG型＋AH因果1行・いずれもtest-forms9件OK・shot回帰ずみ）。
 * FB対応残件（1行管理は `TASK_QUEUE.md` のFB対応残件節、`HANDOFF.md` 末尾を正とする）: CY-2実機確認パス（天の声プレイ7項目）・E未使用アセット10件方針・Xロゴ再検証・K/L文書。
+
+## 8. 改訂注記（2026-12-11・DOC-1 / FB・TEX・BOSS・ASSET実装反映）
+
+* **実装済み（コード側・根拠: HANDOFF 2026-12-11 jcode完了確認 / commit `2f9745c` push済み）**:
+  * **BOSS-1（ボス戦ループ）**: `ST_BOSS→ST_DISCARD(捨て1/引き1)→ST_SHOWDOWN(比べ)×3回`（`kBossRounds=3`）で通算勝敗決着。判定は既存EvalFormを維持（進行のみ変更）。
+  * **TEX-1/ASSET-1（テクスチャパス/アセット結線）**: `g1_side.cpp` 内の `DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient` 系を0件化。`boss_battle.png` を Load/Draw/Unload 結線。build / test-forms ALL OK (9/9) / `--shot` EXIT=0。
+  * **STG分離（実装状態）**: 現行は `ST_FLY` / `ST_ACTION` / `ST_BOSS` / `ST_DRAFT` / `ST_DISCARD` / `ST_SHOWDOWN` が分離した状態機械として実装済み（`g1_side.cpp` enum State）。本項は実装事実の記録であり、再設計案の採否は別。
+* **未解決（VIS-1・コード待ち。TEX-1完了とは別件）**: TEX-2 全画面下部の無地暗色帯、TEX-3 旗艦アート矩形切り取り跡、TEX-4 bossstg灰色小矩形（根拠: HANDOFF 2026-12-11 VIS-1節）。
+* **再設計提案ドキュメント（未実装）**:
+  * `docs/design-vs-cycle.md`（VS-1/VS-2）: **提案（設計案）**。現行実装の正ではなく、VSライク化の目標サイクル案。
+  * `docs/design-weapon-growth.md`（WEAPON-1） / `docs/design-boss-battle.md`（BOSS-2/BOSS-3）: **未作成（提案予定）**。TASK_QUEUEで着手指示待ち。存在しないため本日時点では参照先なし。
+* **superseded（履歴は残すが現行判断の根拠にしない）**: §2/§4/§6の一部状態名・フロー記述には旧称/旧案が残る。現行の実装遷移は HANDOFF 実装報告と `g1_side.cpp` を正とし、勝敗分岐の目標案は `docs/design-vs-cycle.md` を参照。TEX-1でプリミティブ撤去済みでも、VIS-1の見た目NG（TEX-2〜4）は未解決として扱う。
