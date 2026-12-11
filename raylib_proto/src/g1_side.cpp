@@ -820,8 +820,19 @@ int main(int argc, char **argv) {
         std::shuffle(wall.begin(), wall.end(), rng);
     };
     auto drawWall = [&]() -> int {
-        if (wall.empty()) buildWall();
-        int t = wall.back(); wall.pop_back();
+        std::vector<int> stash;
+        int t = -1;
+        while (true) {
+            if (wall.empty()) buildWall();
+            t = wall.back(); wall.pop_back();
+            // MJ-5: Stage1 normal only: restrict to tanyao-eligible tiles (suits 2-8), no 1/9/honor.
+            bool badStage1 = (stageNo == 1 && !mahjongFree) && !(TileColor(t) < 3 && TileNum(t) >= 2 && TileNum(t) <= 8);
+            if (!badStage1) break;
+            stash.push_back(t);
+            if ((int)stash.size() > 400) break;
+        }
+        for (int s2 : stash) wall.push_back(s2);
+        if (!stash.empty()) std::shuffle(wall.begin(), wall.end(), rng);
         return t;
     };
     // 9枚内重複禁止: 既出と同牌は一時退避→山に戻して再抽選
@@ -829,15 +840,14 @@ int main(int argc, char **argv) {
         std::vector<int> stash;
         int t = -1;
         while (true) {
-            if (wall.empty()) buildWall();
-            t = wall.back(); wall.pop_back();
+            t = drawWall();
             bool dup = false;
             for (int k = 0; k < filled; k++) if (offer[k] == t) { dup = true; break; }
             if (!dup) break;
             stash.push_back(t);
-            if ((int)stash.size() > 200) break;
+            if ((int)stash.size() > 400) break;
         }
-        for (int s : stash) wall.push_back(s);
+        for (int s2 : stash) wall.push_back(s2);
         if (!stash.empty()) std::shuffle(wall.begin(), wall.end(), rng);
         return t;
     };
