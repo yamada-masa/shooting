@@ -59,3 +59,18 @@
 - [TEX-1/BOSS-1/ASSET-1コード側: 完了・確認ずみ] 担当: jcode ／ DoD: DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient系0件・boss_battle.png Load/Draw/Unload結線・ST_BOSS→ST_DISCARD→ST_SHOWDOWN×3回(kBossRounds=3)・build/test-forms ALL OK(9/9)/--shot EXIT=0・commit 2f9745c push済み（根拠: HANDOFF.md L250-251） ／ 確認手段: HANDOFF.md L250-251突合＋Grep該当ゼロ ／ 戻し先: HANDOFF末尾jcode完了確認節。
 - [R4再判定: 待ち] 担当: 依頼者（松山再レビュー） ／ DoD: P0P1P2適用後の再レビューでOK→FB対応完了判定 ／ 確認手段: 再レビュー結果の文書反映 ／ 戻し先: 本節L58（[R4松山審査: 再レビュー待ち]）。
 - [HANDOFF旧実装計画の行番号ズレ: 申送り] 担当: jcode側（HANDOFF更新権限） ／ DoD: 旧実装計画の行番号を現行ファイルに合わせ補正または注記 ／ 確認手段: HANDOFF内の行番号参照突合 ／ 戻し先: HANDOFF末尾（残リスクとして記録ずみ）。
+- [GRADIUS-1: 監査完了・差し替え待ち] 担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線) ／ DoD: docs/asset-gradius-review.md の差し替え対象がすべて新テクスチャに置換され、shotで旧アセットが残存しない ／ 確認手段: shot目視＋Grep参照 ／ 戻し先: 本節
+- [MJ-2: 新規・jcode] 自摸→捨て→役作りの反復ループを実装（現行はST_DISCARDのdoDiscard L1390-1401が1回のみ）。担当:jcode ／ DoD: 1回の麻雀パートで「引く→捨てる」が複数回発生し都度手牌が変化することをshot確認 ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-2節。
+- [MJ-3: 新規・jcode] 麻雀の自動進行タイマー撤廃（DISCARD discardT>8.0f L1405・DRAFT fullT>180 L1206-1207・BOSS stateT>=bossDurNow L1377ほか）。担当:jcode ／ DoD: 放置で自動捨て・自動確定しない（shotは明示操作で進める） ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-3節。
+- [MJ-4: 新規・jcode] 捨て候補ごとの1行ナビを追加（EvalFormで捨て後の13枚を評価、L1931-1955へ接続）。担当:jcode ／ DoD: カーソルの牌を捨てた場合の次形が1行読める ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-4節。
+- [MJ-5: 新規・jcode] 第1話の配牌をタンヤオ成立構成に（Stage1教材 L866-876・offer抽選 L832-847）。担当:jcode ／ DoD: 第1話を指示どおり進めるとタンヤオ相当の陣形名がshotで出る ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-5節。
+- [UI-1: 新規・jcode] 文字重なり6箇所を修正（bossstgの回戦表示×LASERゲージ、showdown系の決定/内訳・敗北/敗因・タイトル/回戦、debrief/storyの決定で次へ×下辺ライン、draftの1/6×副題ほか）。担当:jcode ／ DoD: 該当文字が重ならず読める（shot目視） ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾UI-1節（座標列挙）。
+- [STG-4: 新規・jcode] FLY/ACTIONの旗艦予告と「敵旗艦接近中」を撤去（L1682-1691）。ボスはST_BOSSのみ。道中雑魚 L1121-1143 は維持。担当:jcode ／ DoD: FLY中に旗艦・「敵旗艦接近中」が出ず、ST_BOSSでは従来どおりボスが存在（shot確認） ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾STG-4節。
+- [STG-5: 新規・jcode] 麻雀後の自機自動移動を撤去（ST_ACTIONのpx/py絶対代入 L1241-1245・復帰補間 L1088）。担当:jcode ／ DoD: 麻雀明けに自動移動せず・無入力で位置不変・勝手に被弾しない（実機＋コード上でACTIONの絶対代入0件） ／ 確認手段: 実機＋shot ／ 戻し先: HANDOFF末尾STG-5節。
+- [STG-6: 新規・jcode] 1発被弾でゲームオーバー化（敵接触-6 L1532-1533・敵弾-2 L1543・HPバー L1748-1749）。担当:jcode ／ DoD: 敵弾または敵に1回当たった時点でST_GAMEOVERへ遷移・HP表示は残機制/1発表示で矛盾なし（shot確認） ／ 確認手段: 実機＋shot ／ 戻し先: HANDOFF末尾STG-6節。
+- [VS-1: 新規・サブエージェント設計→jcode実装判断] ゲームサイクルをVSライクに再設計し docs/design-vs-cycle.md を新規作成（差分分析・成長軸・麻雀＝スキル選択対応表・1周の流れ図）。担当:サブエージェント（設計）→jcode ／ DoD: ドキュメント存在＋「VSライク／スキル選択＝麻雀／勝って次ステージ」の3点充足 ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾VS-1節。
+- [VS-2: 新規・サブエージェント→jcode] 勝利＝次ステージ進行を明示（SHOWDOWN→DEBRIEF→次STORY/ENDING/GAMEOVER L1427-1466の整理＋気持ちいい勝利演出要件）。担当:サブエージェント→jcode ／ DoD: 勝利時は必ず次ステージまたはENDING・敗北時はGAMEOVERの記述が矛盾なく存在 ／ 確認手段: 文書＋shot ／ 戻し先: HANDOFF末尾VS-2節。
+- [DOC-1: 新規・サブエージェント文書] 設計資料へ今回FBを反映（design.md改訂版5・docs/fb-tasks.md・asset-intent/asset-check・review-system・story/scenario・design-vs-cycle.md、陳腐化はsuperseded注記）。担当:サブエージェント（文書） ／ DoD: 未反映ゼロ・リンク切れゼロ・design.md正本と矛盾ゼロ ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-1節。
+- [WEAPON-1: 新規・サブエージェント設計→jcode実装] 麻雀選択を永続武装強化へ。全34種（紅1-9/蒼1-9/碧1-9/指令1-7）に固有強化、数字は優劣でなく9方向の味付け、強さは順子/刻子/対子/役の組み合わせから。docs/design-weapon-growth.md。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋34行ちょうど・重複0・数字段階0・9方向欠け0・組み合わせ定義＋7点充足 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾WEAPON-1節。状態:未着手（着手指示待ち）。
+- [STG-7: 新規・サブエージェント→jcode] 背後（画面左）から来る敵の追加。現行は右からのみ（FLY L1121-1143・ACTION L1224-1231）。出現条件・種類・頻度を定義し design-weapon-growth.md かSTG設計書へ。担当:サブエージェント→jcode ／ DoD: 定義存在＋前方/背後が区別され既存敵と矛盾なし ／ 確認手段: 文書＋shot ／ 戻し先: HANDOFF末尾STG-7節。
+- [BOSS-2: 新規・サブエージェント設計→jcode実装] 役完成＝必殺技でボス一撃決着。ボス役先完成で敗北、STG決着は例外的に許容。docs/design-boss-battle.md 新規（勝敗3系統・状態遷移・演出・ボス役進捗）。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋4点充足・勝敗3系統矛盾ゼロ・SHOWDOWN置換方針明記 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾BOSS-2節。状態:未着手（着手指示待ち）。

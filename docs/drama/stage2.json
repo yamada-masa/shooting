@@ -1,0 +1,116 @@
+{
+  "id": "stage2",
+  "title": "2話:要塞本丸",
+  "boss": "双子管制AI",
+  "scenes": [
+    {
+      "id": "s2_brief_1",
+      "phase": "briefing",
+      "index": 1,
+      "total": 3,
+      "bg": "bg_nebula",
+      "bgm": "bgm_stage_5min",
+      "fx": { "flash": 0.0, "shake": 0.0 },
+      "chars": [
+        { "id": "rina", "expr": "normal", "pos": "left" },
+        { "id": "rival", "expr": "normal", "pos": "right" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "前衛の残骸から回収された管制信号は、要塞本丸で再編されていた。", "wait": 0.7 },
+        { "type": "narration", "text": "守るのは双子管制AI。二つの思考で先読みする守護者だ。", "wait": 0.7 },
+        { "type": "narration", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 0.8 },
+        { "type": "speech", "speaker": "リナ", "text": "気を抜かないで。今度の相手は二つ頭だよ", "wait": 1.0 }
+      ]
+    },
+    {
+      "id": "s2_brief_2",
+      "phase": "briefing",
+      "index": 2,
+      "total": 3,
+      "bg": "bg_nebula",
+      "bgm": "bgm_stage_5min",
+      "fx": { "flash": 0.0, "shake": 0.0 },
+      "chars": [
+        { "id": "rina", "expr": "angry", "pos": "left" },
+        { "id": "rival", "expr": "normal", "pos": "right" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "双子管制AIは、指令チップを異常集積し、こちらの手を腐らせようとしている。", "wait": 0.7 },
+        { "type": "narration", "text": "ボスとこちらのチームの駆け引きで戦うんだ。", "wait": 0.7 },
+        { "type": "speech", "speaker": "リナ", "text": "敵旗艦、指令チップを異常集積中……止められるなら今！", "wait": 1.0 },
+        { "type": "narration", "text": "数字を奪い合い、有利な陣形を作ってボスを追い詰める。", "wait": 0.8 }
+      ]
+    },
+    {
+      "id": "s2_brief_3",
+      "phase": "briefing",
+      "index": 3,
+      "total": 3,
+      "bg": "bg_nebula",
+      "bgm": "bgm_stage_5min",
+      "fx": { "flash": 0.0, "shake": 0.0 },
+      "chars": [
+        { "id": "rina", "expr": "smile", "pos": "left" },
+        { "id": "rival", "expr": "normal", "pos": "right" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "九枚から二枚、十四枚で決戦。捨て一枚、引き一枚で手を整える。", "wait": 0.7 },
+        { "type": "speech", "speaker": "リナ", "text": "陣形ができたら決戦だよ", "wait": 1.0 }
+      ]
+    },
+    {
+      "id": "s2_mid_1",
+      "phase": "midbattle",
+      "index": 1,
+      "total": 1,
+      "bg": "bg_nebula",
+      "bgm": "bgm_battle",
+      "fx": { "flash": 0.6, "shake": 0.8 },
+      "chars": [
+        { "id": "rina", "expr": "angry", "pos": "left" },
+        { "id": "rival", "expr": "normal", "pos": "right" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "五回目のドラフト直前、警告が響いた。", "wait": 0.6 },
+        { "type": "narration", "text": "双子管制AIが三核連結陣を完成させ、裏ボス・自動迎撃AIが戦域を覆う。", "wait": 0.8 },
+        { "type": "speech", "speaker": "ライバル", "text": "悪く思うな。これが要塞の流儀だ。", "wait": 0.9 },
+        { "type": "speech", "speaker": "リナ", "text": "十三の孤立、一つの帰結。見てな", "wait": 1.0 },
+        { "type": "narration", "text": "閃光が裏ボスごと戦域を薙ぎ払った。", "wait": 0.8 }
+      ]
+    },
+    {
+      "id": "s2_debrief_1",
+      "phase": "debriefing",
+      "index": 1,
+      "total": 2,
+      "bg": "bg_nebula",
+      "bgm": "bgm_stage_5min",
+      "fx": { "flash": 0.2, "shake": 0.0 },
+      "chars": [
+        { "id": "rina", "expr": "smile", "pos": "left" },
+        { "id": "rival", "expr": "normal", "pos": "right" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "双子は沈黙し、要塞が落ちた。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 },
+        { "type": "narration", "text": "リナの天元一撃陣が、裏ボスごと戦域を薙ぎ払った。", "wait": 0.8 }
+      ]
+    },
+    {
+      "id": "s2_debrief_2",
+      "phase": "debriefing",
+      "index": 2,
+      "total": 2,
+      "bg": "bg_nebula",
+      "bgm": "bgm_stage_5min",
+      "fx": { "flash": 0.0, "shake": 0.0 },
+      "chars": [
+        { "id": "rina", "expr": "normal", "pos": "left" }
+      ],
+      "lines": [
+        { "type": "narration", "text": "残るは虚空コアのみとなった。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "次の海域へ進むよ", "wait": 1.0 }
+      ]
+    }
+  ]
+}

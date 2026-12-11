@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "asset_root": "raylib_proto/assets",
+  "backgrounds": {
+    "bg_space_rich": {
+      "path": "raylib_proto/assets/img/bg_space_rich.png",
+      "exists": true,
+      "note": "宇宙背景。1話のブリーフィング／デブリーフィングで使用。"
+    },
+    "bg_nebula": {
+      "path": "raylib_proto/assets/img/bg_nebula.png",
+      "exists": true,
+      "note": "星雲背景。2話・3話で使用。"
+    }
+  },
+  "characters": {
+    "rina": {
+      "name": "リナ",
+      "exists": true,
+      "expressions": {
+        "normal": "raylib_proto/assets/img/op_rina_normal.png",
+        "smile": "raylib_proto/assets/img/op_rina_smile.png",
+        "angry": "raylib_proto/assets/img/op_rina_angry.png",
+        "sad": "raylib_proto/assets/img/op_rina_sad.png"
+      }
+    },
+    "rival": {
+      "name": "ライバル",
+      "exists": true,
+      "expressions": {
+        "normal": "raylib_proto/assets/img/rival_normal.png",
+        "angry": "raylib_proto/assets/img/rival_angry.png"
+      }
+    }
+  },
+  "bgm": {
+    "bgm_stage_5min": {
+      "path": "raylib_proto/assets/bgm/bgm_stage_5min.ogg",
+      "exists": true,
+      "note": "各話のブリーフィング／デブリーフィング用。306秒。"
+    },
+    "bgm_battle": {
+      "path": "raylib_proto/assets/bgm/bgm_battle.ogg",
+      "exists": true,
+      "note": "ミッドバトル（決戦）用。"
+    },
+    "bgm_main": {
+      "path": "raylib_proto/assets/bgm/bgm_main.wav",
+      "exists": true,
+      "note": "タイトル／メニュー用。本ドラマでは未使用。"
+    }
+  },
+  "se": {
+    "se_decide": {
+      "path": "raylib_proto/assets/se/se_decide.wav",
+      "exists": true,
+      "note": "選択確定音。"
+    },
+    "se_draft": {
+      "path": "raylib_proto/assets/se/se_draft.wav",
+      "exists": true,
+      "note": "ドラフト開始／チップ出現音。"
+    },
+    "se_showdown": {
+      "path": "raylib_proto/assets/se/se_showdown.wav",
+      "exists": true,
+      "note": "開示／決戦演出音。"
+    },
+    "se_laser": {
+      "path": "raylib_proto/assets/se/se_laser.wav",
+      "exists": true,
+      "note": "レーザー発射音。"
+    },
+    "se_bomb": {
+      "path": "raylib_proto/assets/se/se_bomb.wav",
+      "exists": true,
+      "note": "爆発音。"
+    }
+  },
+  "todo": {
+    "_note": "ここは未制作アセットの登録欄。status=TODO のIDは stage JSON から参照してはならない。制作後、上記の実在マップへ移動し、exists=true と実パスを設定する。",
+    "backgrounds": {
+      "bg_fortress": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "要塞本丸の内部背景。厚い装甲壁、赤い警報灯、無数の砲塔シルエット、奥に双子管制AIの巨大モニター。暗色SF、シネマティック、16:9、テキストなし。"
+      },
+      "bg_void_core": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "虚空コアの背景。星の墓場の中心に脈打つ巨大な黒紫の球体、吸い込まれる数字の光条、破片が周回する。暗色SF、シネマティック、16:9、テキストなし。"
+      }
+    },
+    "characters": {
+      "boss_cruiser_captain": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "巡洋艦長の顔グラ。初老の武人、白髪交じりの髭、傷だらけの軍服、誇り高い表情。表情差分: normal/angry。正面バストアップ、透過PNG、テキストなし。"
+      },
+      "boss_twin_ai": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "双子管制AIの顔グラ。左右に並ぶ二つの発光する機械顔、青い回路線、同期した眼光。表情差分: normal/angry。正面バストアップ、透過PNG、テキストなし。"
+      },
+      "boss_central_persona": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "中枢人格の顔グラ。ライバルの赤軍服と融合した機械人格、黒紫の亀裂、光る瞳、人間の輪郭が崩れかけている。表情差分: angry。正面バストアップ、透過PNG、テキストなし。"
+      }
+    },
+    "expressions": {
+      "rina_serious": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "リナの真剣表情差分。銀髪パイロットスーツ、眉をわずかに寄せ、口元を結ぶ。既存 op_rina_normal.png と同じ構図・照明で追加生成。透過PNG、テキストなし。"
+      }
+    },
+    "bgm": {
+      "bgm_boss": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "ボス戦専用BGM。重低音のシンセベース、緊迫したアルペジオ、80〜100BPM、ループ可能、30〜60秒。"
+      }
+    },
+    "se": {
+      "se_alert": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "警告音。短い2音のビープ、高めの周波数、0.5秒、ループなし。"
+      },
+      "se_victory": {
+        "status": "TODO",
+        "path": null,
+        "prompt": "勝利ジングル。明るいシンセコードの上昇、1.5秒、ループなし。"
+      }
+    }
+  }
+}
