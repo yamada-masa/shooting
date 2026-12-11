@@ -730,11 +730,7 @@ int main(int argc, char **argv) {
     State st = ST_TITLE;
     float stateT = 0, timeAcc = 0, scroll = 0;
     float px = 240, py = 360, shootT = 0, spawnT = 0, capT = 3;
-    // AF: 持越し保存のみ。新規挙動なし。ACTIONレール上書きのワープを次FLYで戻す
-    float retPx = 240, retPy = 360;
-    // STG監査反映: ACTION突入/復帰の0.5sブレンド用。判定不変・描画位置のみ
-    float blendT = 0, fromX = 240, fromY = 360;
-    float retBlendT = 1;
+    // STG-5: 自動移動(復帰補間/レールブレンド)を廃止したため専用変数は不要
     float flash = 0, shake = 0, titleT = 0;
     int frame = 0;
     int hp = 100, score = 0;
@@ -919,8 +915,6 @@ int main(int argc, char **argv) {
     };
 
     auto setupDraft = [&]() {
-        // AF(1): DRAFT突入前に位置保存。次FLYで復元してワープ感を消す
-        retPx = px; retPy = py;
         // 共有山136枚から引く。9枚内は重複禁止
         for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; offerOwner[i] = 0; }
         pickCount = 0; cursor = 4; draftT = 0; confirmT = 0; confirmed = false; confirmCool = 0; fullT = 0;
@@ -1084,8 +1078,7 @@ int main(int argc, char **argv) {
                 else startStage();
             }
         } else if (st == ST_FLY) {
-            // STG監査反映: ACTION復帰の0.5s線形復帰。shotMode自動飛行とは競合しない範囲
-            if (retBlendT < 0.5f && !shotMode) { retBlendT += rawDt; float b = retBlendT / 0.5f; if (b > 1) b = 1; px = fromX + (retPx - fromX) * b; py = fromY + (retPy - fromY) * b; }
+            // STG-5: DRAFT復帰後の自動移動(線形補間 retPx/retPy)を廃止。入力のみで移動、無入力なら位置維持。
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode) {
                 pad::Move mm = pad::Get();
@@ -1216,8 +1209,6 @@ int main(int argc, char **argv) {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
                         actionDurNow = shotMode ? 1.2f : actionDur;
-                        // STG監査反映: ACTION突入時のレールジャンプを0.5sブレンドで吸収。判定不変
-                        fromX = px; fromY = py; blendT = 0;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
                         bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
@@ -1236,14 +1227,7 @@ int main(int argc, char **argv) {
             }
         } else if (st == ST_ACTION) {
             actionT += rawDt;
-            float k = actionT / actionDurNow;
-            // STG監査反映: 先頭0.5sは突入位置→レールの線形ブレンド、以降レール100%。判定不変
-            float rx = 300 + sinf(k * 6.28f) * 120 + k * 160;
-            float ry = 360 + sinf(k * 12.56f + actionFx) * (60 + actionFx * 12);
-            blendT += rawDt;
-            if (blendT < 0.5f) { float b = blendT / 0.5f; px = fromX + (rx - fromX) * b; py = fromY + (ry - fromY) * b; }
-            else { px = rx; py = ry; }
-            // G: 必殺中の継ぎ足し。kind0のみ、低速漂流、発射なし
+            // STG-5: ACTION中のレール自動移動(絶対代入/ブレンド)を廃止。入力のみで移動、無入力なら位置維持。
             spawnT -= rawDt;
             if (spawnT <= 0) {
                 spawnT = 0.9f;
@@ -1293,15 +1277,12 @@ int main(int argc, char **argv) {
                     enemies.clear();
                     bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                     bossDurNow = shotMode ? 1.0f : 8.0f;
-                    fromX = px; fromY = py; retBlendT = 0;
                     stateT = 0; st = ST_BOSS;
                     if (hasSeShow) PlaySound(seShow);
                 }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
                     st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
-                    // STG監査反映: AF復元は瞬時戻しをやめ、次FLY先頭0.5sで線形復帰。判定不変
-                    fromX = px; fromY = py; retBlendT = 0;
                 }
             }
         } else if (st == ST_BOSS) {
@@ -1435,7 +1416,6 @@ int main(int argc, char **argv) {
                         enemies.clear();
                         bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         stateT = 0; bossDurNow = shotMode ? 1.0f : 8.0f;
-                        fromX = px; fromY = py; retBlendT = 0;
                         st = ST_BOSS;
                     } else {
                         bossLoopActive = false;
