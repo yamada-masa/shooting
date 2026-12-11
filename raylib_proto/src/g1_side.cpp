@@ -1483,6 +1483,7 @@ int main(int argc, char **argv) {
             float bwB = (st == ST_ACTION) ? 340 : 260;
             float bhB = hasBoss ? bwB * texBoss.height / (float)texBoss.width : 80;
             float drawBX = (st == ST_ACTION) ? 1010 : bossX;
+            DrawRectangle((int)(drawBX - bwB / 2 + shx) - 10, (int)(bossY - bhB / 2) - 10, (int)bwB + 20, (int)bhB + 28, {6, 12, 28, 220});
             if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
             else { DrawRectangleGradientH((int)(drawBX - bwB / 2 + shx), (int)(bossY - 40), (int)bwB, 80, {90, 20, 30, 255}, {30, 8, 12, 255}); }
             DrawRectangle((int)(drawBX - 100 + shx), (int)(bossY - bhB / 2 - 18), 200, 8, BLACK);
@@ -1533,7 +1534,7 @@ int main(int argc, char **argv) {
             float wdt = 30 + 40 * sinf(k * 20);
             DrawRectangleGradientH((int)(px + shx), (int)(py - wdt / 2), W - (int)px, (int)wdt, bc, Fade(bc, 0.1f));
             DrawRectangle((int)(px + shx), (int)(py - 3), W - (int)px, 6, WHITE);
-            if (flash > 0) DrawRectangle(0, 0, W, H, Fade(WHITE, flash * 0.5f));
+            if (flash > 0) DrawRectangle(0, 0, W, H, Fade(WHITE, fminf(flash * 0.35f, 0.35f)));
             DrawRectangle(0, 120, W, 70, {0, 0, 0, 150});
             jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(draftIdx + 1, 6)), W / 2, 132, 40, GOLD);
             // AH: 因果1行を既存帯に乗せる。紅/蒼/碧/指令のDRAFT→次STG効果。数字なし、新規絵なし
@@ -1541,6 +1542,8 @@ int main(int argc, char **argv) {
         }
         for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
 
+        // P0 outfit: HUD hide during STORY/DEBRIEF/TITLE/ENDING/GAMEOVER
+        if (st != ST_STORY && st != ST_DEBRIEF && st != ST_TITLE && st != ST_ENDING && st != ST_GAMEOVER) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         DrawRectangle(0, 0, W, 60, {8, 14, 28, 230});
         jp::Text(font, TextFormat("%d", hp), 12, 8, 20, WHITE);
@@ -1559,6 +1562,7 @@ int main(int argc, char **argv) {
                 DrawCircle((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
+        } // P0 HUD gate end
         if (st == ST_FLY) {
             float k = 1 - stateT / flyDur;
             if (k < 0) k = 0;
@@ -1598,7 +1602,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 18, WHITE);
             }
             jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 395, 16, GRAY);
-            jp::TextC(font, shotMode ? "記録中…" : "決定で次へ", W / 2, 420, 22, GREEN);
+            jp::TextC(font, "決定で次へ", W / 2, 420, 22, GREEN);
         }
 
         if (st == ST_TITLE) {
@@ -1607,8 +1611,8 @@ int main(int argc, char **argv) {
                 // CY-1(4): パッド対応。pad::Special()（Y/C）に一本化
                 if (pad::Special()) { catalogFront = !catalogFront; saveCatalog(); }
             }
-            DrawRectangle(0, 0, W, H, {0, 0, 0, 150});
-            DrawRectangle(0, 180, W, 260, {8, 16, 36, 210});
+            DrawRectangle(0, 0, W, H, {0, 0, 0, 200});
+            DrawRectangle(0, 180, W, 260, {8, 16, 36, 255});
             DrawRectangle(0, 180, W, 3, SKYBLUE);
             DrawRectangle(0, 437, W, 3, SKYBLUE);
             if (hasLogo) {
@@ -1646,6 +1650,7 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 90, W, 3, GOLD);
             DrawRectangle(0, 647, W, 3, GOLD);
             jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 28, GOLD);
+            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 122, 18, GOLD);
             int bbi = -1, bbj = -1;
             BestPair(myTiles, offer, bbi, bbj);
             std::vector<int> cand;
@@ -1747,7 +1752,7 @@ int main(int argc, char **argv) {
                     if (i == discardCursor) DrawRectangleLines((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                 }
             }
-            jp::TextC(font, shotMode ? "記録中…" : "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
+            jp::TextC(font, "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
         }
 
         if (st == ST_SHOWDOWN) {
@@ -1834,6 +1839,7 @@ int main(int argc, char **argv) {
             }
             const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
             jp::TextC(font, r, W / 2, 500, 30, showWin ? GOLD : RED);
+            if (myForm.name == bossForm.name) jp::TextC(font, TextFormat("内訳 面子%d-%d 対子%d-%d", myForm.mentsu, bossForm.mentsu, myForm.pairs, bossForm.pairs), W / 2, 552, 16, LIGHTGRAY);
             // T: 敗因1語。散開vs散開でも理由が読める。数字は出さない
             if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 528, 18, GOLD);
             else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 528, 18, LIGHTGRAY);
@@ -1842,7 +1848,7 @@ int main(int argc, char **argv) {
                 const char *fin = (myForm.score >= 2000) ? "極太ビームで蒸発！" : (myForm.score >= 600) ? "貫通爆発で撃破！" : "連射で装甲破壊！";
                 jp::TextC(font, fin, W / 2, 470, 22, GOLD);
             }
-            if (showT > 1.0f) jp::TextC(font, shotMode ? "記録中…" : "決定で進む", W / 2, 545, 20, GRAY);
+            if (showT > 1.0f) jp::TextC(font, "決定で進む", W / 2, 545, 20, GRAY);
         }
 
         if (st == ST_DEBRIEF) {
@@ -1863,7 +1869,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, TextFormat("体力 %d", hp), W / 2, 320, 20, LIGHTGRAY);
             }
             jp::TextC(font, TextFormat("(%d/2)", debriefPage + 1, 2), W / 2, 395, 16, GRAY);
-            jp::TextC(font, shotMode ? "記録中…" : "決定で次へ", W / 2, 420, 22, GREEN);
+            jp::TextC(font, "決定で次へ", W / 2, 420, 22, GREEN);
         }
 
         if (st == ST_ENDING) {
@@ -1899,7 +1905,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, "体力が尽きた 決定で再出撃", W / 2, 380, 24, GRAY);
         }
 
-        if (shotMode) jp::Text(font, TextFormat("SHOT f=%d st=%d dr=%d", frame, (int)st, draftIdx), W - 250, H - 26, 14, Fade(GRAY, 0.8f));
+        // P0 outfit: SHOT footer OFF
         EndDrawing();
         if (videoMode) { static int vf=0; static bool vd=false; if (!vd) { std::filesystem::create_directories("shots/pv_frames"); vd=true; } if (frame % 2 == 0) { Image vi=LoadImageFromScreen(); ExportImage(vi, TextFormat("shots/pv_frames/f%05d.jpg", vf++)); UnloadImage(vi); } }
 
