@@ -16,3 +16,11 @@ g1_side.cpp を触ったらこの順で閉じる。推測で閉じない。
 4. 目視: `read` で4枚見る。確認点は `g1-verify` 参照。文字化け・真っ黒・英語残り・敵不在の素振りがあれば戻る。
 5. コミット: 目視OK時のみ `git add HANDOFF.md g1_side.cpp shooting.exe shots/ TASK_QUEUE.md` してコミット＋push。NG時はコミットしない。
 6. ロック: `g1_side.cpp` はjcode占有中。Claude・裏ジョブは読み取り最小・編集禁止。競合は後着がstash。
+
+## コミットメッセージの書き方（ヒアドキュメント禁止）
+
+1. 禁止: `git commit -m "$(cat <<'EOF' ... EOF)"` 形式。この環境（シェルラッパー経由）ではヒアドキュメントが展開されず、コミットメッセージが文字列 `$(cat <<'EOF'` のまま記録されて壊れる（実例3件: d67ed10 / 2f9745c / 7316824）。
+2. 推奨: Write ツールでメッセージをファイル（例: `.git/COMMIT_MSG_TMP`）に書いてから `git commit -F <ファイル>` を使う。末尾に空行＋`Co-Authored-By: Claude Code <noreply@anthropic.com>` を入れる。
+3. 代替: 1行メッセージなら `git commit -m "1行"`（シェル変数・コマンド置換を含めない）。
+4. コミット後に必ず `git log --oneline -1` でメッセージが正しく入ったか確認する。壊れていたら報告する（履歴書換えはforce pushが必要なため勝手にやらない）。
+5. pushは `git push origin main`。force pushは禁止（ユーザーの明示指示がある場合のみ）。

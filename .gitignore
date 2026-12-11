@@ -14,3 +14,12 @@ shots/g1_story.png
 shots/pv_frames/
 shots/pv_*.mp4
 shots/pv_check*.png
+
+# local scratch
+_texgen_backup/
+boss_patch.py
+gen_tex.py
+tmp_*.py
+tmp_*.txt
+tmp_*.md
+.jcode/
