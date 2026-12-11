@@ -73,13 +73,20 @@ static std::vector<int> SortedTiles(const std::vector<int> &v) {
     });
     return s;
 }
+static Texture2D gTileTex[4] = {0};
+static bool gHasTile[4] = {false, false, false, false};
 static void DrawChipTile(Font font, int tileId, float x, float y, float w, float h, bool ghost) {
     int tc = TileColor(tileId);
     Color top = ChipColor(tc);
     if (ghost) top = Fade(top, 0.35f);
-    DrawRectangle((int)x, (int)y, (int)w, (int)h, {16, 24, 52, 255});
-    DrawRectangle((int)x, (int)y, (int)w, (int)(h * 0.28f), top);
-    DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : WHITE);
+    if (tc >= 0 && tc < 4 && gHasTile[tc]) {
+        Color tint = ghost ? Fade(WHITE, 0.45f) : WHITE;
+        DrawTexturePro(gTileTex[tc], {0, 0, (float)gTileTex[tc].width, (float)gTileTex[tc].height}, {(float)(int)x, (float)(int)y, (float)(int)w, (float)(int)h}, {0, 0}, 0, tint);
+    } else {
+        DrawRectangle((int)x, (int)y, (int)w, (int)h, {16, 24, 52, 255});
+        DrawRectangle((int)x, (int)y, (int)w, (int)(h * 0.28f), top);
+        DrawRectangleLines((int)x, (int)y, (int)w, (int)h, ghost ? GRAY : WHITE);
+    }
     jp::TextC(font, ColorName(tc), (int)(x + w / 2), (int)(y + 1), (int)(h * 0.2f), BLACK);
     // MJ-5: 指令の大字は英字化（A〜G）。数牌の一〜九と衝突させない。判定はTileNumのまま不変
     char big[16];
@@ -424,9 +431,11 @@ static void SaveShot(const char *name) {
 int main(int argc, char **argv) {
     bool shotMode = false;
     bool testForms = false;
+    bool videoMode = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--shot") == 0) shotMode = true;
         if (strcmp(argv[i], "--test-forms") == 0) testForms = true;
+        if (strcmp(argv[i], "--video") == 0) { videoMode = true; shotMode = true; }
     }
     if (testForms) {
         // I-1回帰: 判定のみ検証 (窓なし)。既存5陣形を壊さないこと
@@ -525,6 +534,11 @@ int main(int argc, char **argv) {
         for (auto p : cG) if (FileExists((char *)p)) { texTileG = LoadTexture(p); hasTileG = (texTileG.id != 0); break; }
         const char *cP[] = {"raylib_proto/assets/img/tile_purple.png", "assets/img/tile_purple.png", "img/tile_purple.png"};
         for (auto p : cP) if (FileExists((char *)p)) { texTileP = LoadTexture(p); hasTileP = (texTileP.id != 0); break; }
+        // T3: チップ描画テクスチャ化のため全体共有へ複写
+        gTileTex[0] = texTileR; gHasTile[0] = hasTileR;
+        gTileTex[1] = texTileB; gHasTile[1] = hasTileB;
+        gTileTex[2] = texTileG; gHasTile[2] = hasTileG;
+        gTileTex[3] = texTileP; gHasTile[3] = hasTileP;
         const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
         for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }
         const char *cE0[] = {"raylib_proto/assets/img/enemy_0.png", "assets/img/enemy_0.png", "img/enemy_0.png"};
@@ -598,6 +612,12 @@ int main(int argc, char **argv) {
     int hp = 100, score = 0;
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     const int kDrafts = 6;
+    const int kBossRounds = 3;
+    int bossRound = 0;
+    int bossWins = 0;
+    int bossLosses = 0;
+    bool bossLoopActive = false;
+    std::string bossRoundMsg;
     // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
     float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
     bool bossActive = false;
@@ -649,6 +669,7 @@ int main(int argc, char **argv) {
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
+    bool shotBoss1 = false, shotBoss2 = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
@@ -728,6 +749,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 2; i++) { myTiles.push_back(drawWall()); bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
         }
         atkBoost = 0; shieldT = 0; dodgeT = 0;
+        // T2: ボス循環の初期化。Stage開始時は非循環
+        bossLoopActive = false; bossRound = 0; bossWins = 0; bossLosses = 0; bossRoundMsg = "";
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
@@ -831,11 +854,35 @@ int main(int argc, char **argv) {
             myBonus = half;
         }
         int myS = myForm.score + myBonus;
-        showWin = (myS >= bossForm.score);
-        endWin = showWin ? 1 : 0;
-        if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
-        else { score += 1000; hp = std::min(100, hp + 10); }
-        goGameOver = (hp <= 0);
+        bool roundWin = (myS >= bossForm.score);
+        // T2: ボス循環ラウンド制。比べはEvalFormのまま、勝敗だけ蓄積
+        if (bossLoopActive) {
+            bossRound++;
+            if (roundWin) bossWins++; else bossLosses++;
+            if (bossRound < kBossRounds) {
+                // 次ラウンド用にボスも1枚入れ替え
+                if (!bossTiles.empty()) {
+                    bossTiles.erase(bossTiles.begin() + (rng() % bossTiles.size()));
+                    if (wall.empty()) buildWall();
+                    bossTiles.push_back(drawWall());
+                }
+                showWin = roundWin;
+                endWin = showWin ? 1 : 0;
+            } else {
+                // 最終ラウンド: 表示・決着は通算勝敗
+                showWin = (bossWins > bossLosses);
+                endWin = showWin ? 1 : 0;
+                if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
+                else { score += 1000; hp = std::min(100, hp + 10); }
+                goGameOver = (hp <= 0);
+            }
+        } else {
+            showWin = roundWin;
+            endWin = showWin ? 1 : 0;
+            if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
+            else { score += 1000; hp = std::min(100, hp + 10); }
+            goGameOver = (hp <= 0);
+        }
         showT = 0; stateT = 0;
         st = ST_SHOWDOWN;
         flash = 1.0f; shake = 12;
@@ -992,7 +1039,8 @@ int main(int argc, char **argv) {
             capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
-            if (stateT >= flyDur) setupDraft();
+            // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
+            if (stateT >= flyDur) { if (bossLoopActive) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; } else setupDraft(); }
         } else if (st == ST_DRAFT) {
             draftT += rawDt;
             if (!confirmed) {
@@ -1128,7 +1176,14 @@ int main(int argc, char **argv) {
                 for (auto &e : enemies) if (!e.dead && e.hp > 5) e.hp = 5;
                 draftIdx++;
                 // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
-                if (draftIdx >= kDrafts) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; }
+                if (draftIdx >= kDrafts) {
+                    // T2: ボス循環開始。STG→捨て→引き→比べをN回繰り返す
+                    bossLoopActive = true; bossRound = 0; bossWins = 0; bossLosses = 0;
+                    bossRoundMsg = "ボス戦開幕！";
+                    bossActive = true; bossX = 1400; bossY = 300;
+                    bossHP = bossMaxHP;
+                    discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD;
+                }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
                     st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
@@ -1154,6 +1209,10 @@ int main(int argc, char **argv) {
                         int k = discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
                         myTiles.erase(myTiles.begin() + k);
                     }
+                    // T2: 捨て→引き。山から1枚引いて14枚維持
+                    if (wall.empty()) buildWall();
+                    myTiles.push_back(drawWall());
+                    discardCursor = 0;
                     setupShowdown();
                 };
                 if (pad::Decide()) doDiscard();
@@ -1164,6 +1223,9 @@ int main(int argc, char **argv) {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
                 if (discardT > 0.5f) {
                     if (!myTiles.empty()) myTiles.erase(myTiles.begin());
+                    // T2: shot時も捨て→引き
+                    if (wall.empty()) buildWall();
+                    myTiles.push_back(drawWall());
                     setupShowdown();
                 }
             }
@@ -1177,10 +1239,22 @@ int main(int argc, char **argv) {
                 shake = std::max(shake, 6.0f);
             }
             if (showT > showWait) {
-                // FB対応: SHOWDOWN→デブリーフ（うまくやったね／出直し）→次STORY or Ending/GAMEOVER
+                // T2: 循環中は次ラウンドSTGへ。最終ラウンド後はデブリーフ→次STORY or Ending/GAMEOVER
                 auto advanceStage = [&]() {
-                    // 敗北でもデブリーフを経由（出直しメッセージ）してからGAMEOVERへ
-                    debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF;
+                    if (bossLoopActive && bossRound < kBossRounds) {
+                        char rb[96];
+                        snprintf(rb, sizeof(rb), "ボス戦 第%d回戦STG！", bossRound + 1);
+                        bossRoundMsg = rb;
+                        bossActive = true; bossX = 1400; bossY = 300;
+                        bossHP = bossMaxHP;
+                        stateT = 0; flyDur = shotMode ? 0.8f : 6.0f;
+                        fromX = px; fromY = py; retBlendT = 0;
+                        st = ST_FLY;
+                    } else {
+                        bossLoopActive = false;
+                        // 敗北でもデブリーフを経由（出直しメッセージ）してからGAMEOVERへ
+                        debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF;
+                    }
                 };
                 if (!shotMode) {
                     if (pad::Decide()) advanceStage();
@@ -1366,6 +1440,13 @@ int main(int argc, char **argv) {
             if (het) {
                 float ew = sz * 2 + 28, eh = ew * et.height / (float)et.width;
                 DrawTexturePro(et, {0, 0, (float)et.width, (float)et.height}, {(int)(e.x + shx - ew / 2), (int)(e.y - eh / 2), ew, eh}, {0, 0}, 0, WHITE);
+            } else if (e.kind == 0 && hasTileR) {
+                // T3: 敵フォールバックもテクスチャ化
+                DrawTexturePro(texTileR, {0, 0, (float)texTileR.width, (float)texTileR.height}, {(float)((int)(e.x + shx - sz)), (float)((int)e.y - 12), (float)((int)(sz * 2)), 24}, {0, 0}, 0, WHITE);
+            } else if (e.kind == 1 && hasTileB) {
+                DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(float)((int)(e.x + shx - sz)), (float)((int)e.y - 12), (float)((int)(sz * 2)), 24}, {0, 0}, 0, WHITE);
+            } else if (e.kind == 2 && hasTileG) {
+                DrawTexturePro(texTileG, {0, 0, (float)texTileG.width, (float)texTileG.height}, {(float)((int)(e.x + shx - sz)), (float)((int)e.y - 12), (float)((int)(sz * 2)), 24}, {0, 0}, 0, WHITE);
             } else {
                 Color body = e.kind == 0 ? Color{200, 50, 50, 255} : (e.kind == 1 ? Color{220, 140, 40, 255} : Color{150, 80, 230, 255});
                 DrawRectangle((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
@@ -1390,8 +1471,10 @@ int main(int argc, char **argv) {
                 else DrawCircle((int)(b.x + shx), (int)b.y, 6, RED);
             }
             else {
+                // T3: 自弾コアをチップ化（矩形直描き削減）。グローは残す
                 DrawCircleGradient((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f), Fade(ORANGE, 0.0f));
-                DrawRectangle((int)(b.x + shx) - 2, (int)(b.y - 3), 16, 6, YELLOW);
+                if (hasTileR) DrawTexturePro(texTileR, {0, 0, (float)texTileR.width, (float)texTileR.height}, {(float)((int)(b.x + shx) - 5), (float)((int)b.y - 7), 10, 14}, {0, 0}, 0, WHITE);
+                else DrawRectangle((int)(b.x + shx) - 2, (int)(b.y - 3), 16, 6, YELLOW);
             }
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
@@ -1413,6 +1496,8 @@ int main(int argc, char **argv) {
             if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {W - bw2 - 12 + shx, by, bw2, bh2}, {0, 0}, 0, Fade(WHITE, 0.9f));
             else { DrawRectangleGradientH((int)(W - bw2 - 12 + shx), (int)by, (int)bw2, 60, {90, 20, 30, 255}, {30, 8, 12, 255}); }
             jp::Text(font, "敵旗艦接近中", W - 222, (int)(by + bh2 + 6), 16, RED);
+            // T2: ボス循環中のSTGで回戦表示
+            if (bossLoopActive && !bossRoundMsg.empty()) jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
         {
@@ -1703,6 +1788,8 @@ int main(int argc, char **argv) {
             DrawRectangle(0, 110, W, 3, RED);
             DrawRectangle(0, 577, W, 3, RED);
             jp::TextC(font, "決戦布陣比べ", W / 2, 122, 40, RED);
+            // T2: ラウンド表示（通算勝敗つき）
+            if (bossRound > 0) jp::TextC(font, TextFormat("第%d/%d回戦 通算%d勝%d敗", std::min(bossRound, kBossRounds), kBossRounds, bossWins, bossLosses), W / 2, 160, 20, GOLD);
             // 自軍
             DrawRectangle(140, 190, 460, 220, {14, 30, 20, 255});
             DrawRectangleLines(140, 190, 460, 220, showWin ? GOLD : GRAY);
@@ -1814,6 +1901,7 @@ int main(int argc, char **argv) {
 
         if (shotMode) jp::Text(font, TextFormat("SHOT f=%d st=%d dr=%d", frame, (int)st, draftIdx), W - 250, H - 26, 14, Fade(GRAY, 0.8f));
         EndDrawing();
+        if (videoMode) { static int vf=0; static bool vd=false; if (!vd) { std::filesystem::create_directories("shots/pv_frames"); vd=true; } if (frame % 2 == 0) { Image vi=LoadImageFromScreen(); ExportImage(vi, TextFormat("shots/pv_frames/f%05d.jpg", vf++)); UnloadImage(vi); } }
 
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
@@ -1824,7 +1912,14 @@ int main(int argc, char **argv) {
             if (st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
-            if (st == ST_SHOWDOWN && !shotShow && showT > 0.5f) { SaveShot("g1_showdown.png"); shotShow = true; }
+            if (st == ST_SHOWDOWN && showT > 0.5f) {
+                // T2: 各ラウンドの比べをshot取得（最終はshowdown・途中はboss1/2）
+                if (bossRound > 0) {
+                    if (bossRound <= 1 && !shotBoss1) { SaveShot("g1_boss1.png"); shotBoss1 = true; }
+                    else if (bossRound == 2 && !shotBoss2) { SaveShot("g1_boss2.png"); shotBoss2 = true; }
+                    else if (bossRound >= 3 && !shotShow) { SaveShot("g1_showdown.png"); shotShow = true; }
+                } else if (!shotShow) { SaveShot("g1_showdown.png"); shotShow = true; }
+            }
             if (shotDebrief && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
             // FB対応レビュー指摘: デブリーフ到達のため上限延長（往復3P×3話分を吸収）
             if (frame > 9000) break;
