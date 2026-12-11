@@ -771,6 +771,7 @@ int main(int argc, char **argv) {
     int confirmCool = 0;
     float discardT = 0;
     int discardCursor = 0;
+    int discardTurnsLeft = 0; // MJ-2: 1回の麻雀パート内で自摸→捨てを回す残り手数
     int fullT = 0; // 2枚揃ってからの自動進行タイマ (実機用)
     int lastDrain = 0, lastExtra = 0;
     std::string lastMsg;
@@ -799,6 +800,7 @@ int main(int argc, char **argv) {
     bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
     bool shotBoss1 = false, shotBoss2 = false;
     bool shotBossStg = false;
+    bool shotDiscard1 = false, shotDiscard2 = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
@@ -1153,7 +1155,7 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
-            if (stateT >= flyDur) { if (bossLoopActive) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; } else setupDraft(); }
+            if (stateT >= flyDur) { if (bossLoopActive) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; } else setupDraft(); }
         } else if (st == ST_DRAFT) {
             draftT += rawDt;
             if (!confirmed) {
@@ -1366,7 +1368,8 @@ int main(int argc, char **argv) {
             capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。比べはSHOWDOWNでN回
-            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; stateT = 0; st = ST_DISCARD; }
+            // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
+            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; }
         } else if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
             discardT += rawDt;
@@ -1385,23 +1388,28 @@ int main(int argc, char **argv) {
                         int k = discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
                         myTiles.erase(myTiles.begin() + k);
                     }
-                    // T2: 捨て→引き。山から1枚引いて14枚維持
+                    // T2/MJ-2: 捨て→引き。山から1枚引いて14枚維持。残り手数があれば続行
                     if (wall.empty()) buildWall();
                     myTiles.push_back(drawWall());
                     discardCursor = 0;
-                    setupShowdown();
+                    discardT = 0;
+                    if (discardTurnsLeft > 1) { discardTurnsLeft--; }
+                    else { discardTurnsLeft = 0; setupShowdown(); }
                 };
                 // MJ-3: 通常プレイは決定入力でのみ捨てる（待ち時間での自動捨て禁止）
                 if (pad::Decide()) doDiscard();
             } else {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
-                // MJ-3: shotModeのみ自動捨て（撮影完走のため）
+                // MJ-2/MJ-3: shotModeのみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる
                 if (discardT > 0.5f) {
                     if (!myTiles.empty()) myTiles.erase(myTiles.begin());
                     // T2: shot時も捨て→引き
                     if (wall.empty()) buildWall();
                     myTiles.push_back(drawWall());
-                    setupShowdown();
+                    discardCursor = 0;
+                    discardT = 0;
+                    if (discardTurnsLeft > 1) { discardTurnsLeft--; }
+                    else { discardTurnsLeft = 0; setupShowdown(); }
                 }
             }
         } else if (st == ST_SHOWDOWN) {
@@ -2126,6 +2134,8 @@ int main(int argc, char **argv) {
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_BOSS && !shotBossStg && stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
+            if (st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
+            if (st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
             if (st == ST_SHOWDOWN && showT > 0.5f) {
                 // T2: 各ラウンドの比べをshot取得（最終はshowdown・途中はboss1/2）
                 if (bossRound > 0) {
