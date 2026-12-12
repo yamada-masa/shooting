@@ -166,3 +166,76 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 成功条件: build OK / test-forms ALL OK / shot g1_story2 / g1_debrief
   - 失敗時: 帯外に置くと本文と重なる場合は DEBRIEF のみ先行し STORY は保留へ
   - 依存: UI3-2。DL-1/DL-2 と同一バッチに入れない（DL群は裁定待ちのため今回のACTIVEには入れない）
+- [TODO] UI-RETREAT-1: ST_DRAFT/DISCARD 帯の退避（優先度高）
+  - 検索: `TexDarkPanel(0,90` / `DrawChipTile` の候補牌描画周辺
+  - やる: HUD帯(0-60)・ゲージ帯(61-92)にカードを入れない。麻雀画面では共通HUDの手札ミニチュアを描かない。候補牌3行目と下部パネル・陣形行の近接を、行間/開始yの小調整で解消（盤面ロジック不変更）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft / g1_discard1
+  - 失敗時: 1280x720に収まらない場合は盤面縮小をせず保留へ回す
+  - 依存: UI3-2
+- [TODO] UI-RETREAT-2: ST_BOSS帯とゲージ帯の分離
+  - 検索: `TexSolid(0,96` のボス帯描画周辺 / ゲージ文字列 `SPEED`
+  - やる: ボス帯テキスト3行をゲージ帯(61-92)と重ならない位置へ下げる（帯開始yを93以降に）。HPバー・ボス本体位置は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_bossstg
+  - 失敗時: ボス本体と帯が重なる場合は帯のみ下げて本体は不変更とし継続
+  - 依存: UI3-3
+- [TODO] STG9-0: Enemyへ vy 追加（斜め侵入の前提）
+  - 検索: `struct Enemy`
+  - やる: `float vy = 0;` を1フィールド追加し、移動更新に `e.y += e.vy*dt;` を加える。kind2正弦波（上書き）と既存スポーン（vy省略=0）は現行維持。新規状態なし。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action
+  - 失敗時: 既存敵の上下挙動が変わる場合は kind2 の上書き順を確認し直し BLOCKED
+  - 依存: なし
+- [TODO] STG9-1: 前方斜め D3/D9 の出現
+  - 検索: 前方スポーン箇所（`vx` 設定行・kind分岐）
+  - やる: 既存前方枠の内数として、右外・下寄り(D3)/上寄り(D9)から45°で入る敵を追加。`vy = ∓vx*0.707` 相当。出現頻度は前方スポーンに間引いて混ぜるのみ（新規タイマーなし）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action
+  - 失敗時: 弾数280ガードに頻繁に触れる場合は出現間引きを強めて継続
+  - 依存: STG9-0
+- [TODO] DOC-OP-1: ops-autonomy既定値表の背後敵行へ例外注記を追加
+  - 検索: `背後敵`（`docs/ops-autonomy.md`）
+  - やる: 既定値表の背後敵行へ「6秒最低間隔＋満了後抽選E3=10%/E4=20%/E5=30%」の注記を1行追加する
+  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
+  - 失敗時: 背後敵行が検索で見つからなければ編集せず BLOCKED とする
+  - 依存: なし。STG9-2 実施前の前提（STG9-2 の実施前に完了させる。WPN-3D は STG9-2 を起点とするチェーン上にあり、DOC-OP-1 完了後に間接的に前提が満たされる）
+- [TODO] DOC-OP-2: ops-autonomy既定値表の砲座行へ例外注記を追加
+  - 検索: `砲座`（`docs/ops-autonomy.md`）
+  - やる: 既定値表の砲座行へ「紅5は除く（主砲弾速+100の核）」の注記を1行追加する
+  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
+  - 失敗時: 砲座行が検索で見つからなければ編集せず BLOCKED とする
+  - 依存: なし。WPN-1 実施前の前提（WPN-1 の実施前に完了させる）
+- [TODO] AW-1: se_bomb.wavを敵・ボス撃破時に再生する
+  - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
+  - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
+  - 成功条件: build OK / test-forms ALL OK / shot は新規画面なし（音のみのため CLI 確認: grep で PlaySound(seBomb) が追加分2件以上になり、既存の PlaySound(seShow/seDecide/seDraft) は不変）
+  - 失敗時: 撃破箇所が特定できない場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] AW-2: se_laser.wavを必殺レーザー発射開始時に再生する
+  - 検索: `specialT = 0; stateT = 0; st = ST_SPECIAL;` と `PlaySound(seShow)`
+  - やる: ロード済み seLaser / hasSeLaser にガード付き再生を追加する（タイミング案の転記: 「必殺レーザー（beam / gT_Beam）発射開始のタイミングで hasSeLaser ガード付き PlaySound(seLaser) を鳴らす案」）。具体的には resolveBattle の末尾で ST_SPECIAL へ入る直前（既存の `if (hasSeShow) PlaySound(seShow);` の隣）に `if (hasSeLaser) PlaySound(seLaser);` を1行入れる。ここは resolveBattle 内で1箇所のみのため二重再生にならない。新規ファイル・変数は不要
+  - 成功条件: build OK / test-forms ALL OK / shot は既存画面 g1_special.png で目視確認（発射画面のため追加の SaveShot は不要。音そのものは CLI 確認: grep で PlaySound(seLaser) が1件以上）
+  - 失敗時: ST_SPECIAL への入口が複数ある場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] AW-3: bg_void_core.png（3話「虚空コア」背景）を3話の背景として出す
+  - 検索: `texBg = LoadTexture(p)` と `DrawTexture(texBg, 0, 0`
+  - やる: 既存ローダ変数 texBg / hasBg の流儀に合わせ、候補配列 cands の先頭に "raylib_proto/assets/img/bg_void_core.png" 等3候補を追加し、描画行を `if (stageNo == 3 && hasBgVoidCore) DrawTexture(texBgVoidCore, 0, 0, WHITE); else if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});` の形に差し替える。途中画面は texBg のまま。UnloadTexture は既存の hasBg 側に合わせて追加する
+  - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_story.png（3話 STORY は既存 shot。追加 SaveShot が必要な場合は既存の STORY 保存条件へ寄せる）
+  - 失敗時: 3話判定が描画箇所で参照できない場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] AW-4: rival_smile.png（笑顔差分）を3話ライバル表示で出す
+  - 検索: `texRivalAngry = LoadTexture(p)` と `if (stageNo >= 3 && hasRivalAngry)`
+  - やる: 既存ローダ変数 texRivalAngry / hasRivalAngry の流儀に合わせ、候補配列 cVA の隣に rival_smile.png の3候補配列を追加し texRivalSmile / hasRivalSmile をロードする。STORY の rivalFace 選択で、stageNo>=3 のときは笑顔を優先し無ければ hasRivalAngry の既存分岐へ落とす。UnloadTexture を既存の hasRivalAngry 側に合わせて追加する
+  - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_story.png（3話到達時のみ。shot の話数到達条件が無い場合は CLI 確認と明記する）
+  - 失敗時: rivalFace 選択箇所が特定できない場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] AW-5: cg_s1_flagship_sink.png（1話「旗艦撃破」決着CG）をST_SPECIALで出す
+  - 検索: `if (st == ST_SPECIAL) {` と `SaveShot("g1_special.png")`
+  - やる: 既存ローダ変数 texBossBattle / hasBossBattle の流儀に合わせ、候補配列 candsB の隣に cg_s1_flagship_sink.png の3候補配列を追加し texCgSink / hasCgSink をロードする。ST_SPECIAL の描画（gT_Beam 判定の直後・勝敗テキストより手前）で、stageNo==1 かつ hasCgSink のときは全画面 DrawTexture(texCgSink, 0, 0, WHITE) 相当を1回だけ描く。UnloadTexture を既存の hasBossBattle 側に合わせて追加する
+  - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_special.png（既存 shot で確認。追加 SaveShot は不要）
+  - 失敗時: ST_SPECIAL 描画ブロックが特定できない場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] AW-6: rina_serious.png（真剣表情差分）をSTORYのリナ表示で出す
+  - 検索: `texRinaAngry = LoadTexture(p)` と `if (storyPage == 1 && hasRinaAngry)`
+  - やる: 既存ローダ変数 texRinaAngry / hasRinaAngry の流儀に合わせ、候補配列 cRA の隣に rina_serious.png の3候補配列を追加し texRinaSerious / hasRinaSerious をロードする。STORY の rinaFace 選択は既存の storyPage 分岐を維持し、真剣差分があるページでは hasRinaAngry と同列に texRinaSerious を優先する（新規ページは作らない）。UnloadTexture を既存の hasRinaAngry 側に合わせて追加する
+  - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_story.png / g1_story2.png / g1_story3.png のいずれか（差し替え先ページの既存 shot で確認）
+  - 失敗時: rinaFace 選択箇所が特定できない場合は変更せず BLOCKED と報告する
+  - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- 注記: STG9-2 / WPN系（WPN-1〜WPN-3D）は DOC-OP-1/DOC-OP-2 の完了後に別途転記する（今回は転記しない）。
