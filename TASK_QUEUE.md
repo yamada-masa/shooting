@@ -113,3 +113,56 @@
 ## 2026-12-12 JAM-11追記（最終回帰・append-only）
 - [JAM-11完了注記: 2026-12-12] JAM-1〜10完了（各コミットはHANDOFF末尾「2026-12-12 JAM-1〜10 完了報告（JAM-11）」を正）＋JAM-11最終回帰: build EXIT=0・test-forms 14/14 ALL OK・shot EXIT=0（11枚再生成・過不足なし）・grep 5語各0件・design.md §8へジャムv0.1実装節とsuperseded注記3件を追記。既存チェックボックス行は書き換えていない（状態反転はコーディネータ判断）。
 - [ASSET-INV-1: 全アセット台帳と目視評価] 担当:サブエージェント（台帳）→ComfyUI生成→jcode（結線）／確認:文書＋目視／戻し先:本節。目的（ユーザー原文）:「コードから使っている箇所を洗い出して目的や用途、背景などのプロンプト情報を一緒に書いてくれ。パスもセットね。そしてその一覧のテキストと画像パスから画像を目視して目的にあっているか評価させて、適切でなかった場合は再生成するようにしてくれ。音声の場合は目視ではなくきく感じかな」／分析・整理・台帳作成・正しさ検査（実ファイル数81=台帳81行・未登録0件）・目的達成検査（使用箇所・パス・プロンプト・目視評価・不適合は再生成リスト）を満たす。成果物 docs/asset-inventory.md（81件）・docs/asset-regen-list.md（13件）。
+
+## ACTIVE
+jcode-loop はこの節の TODO のみを上から消化する。完了したら DONE へ移し jam-decisions.md へ1行残す
+
+- [TODO] TEST-1: reg-stage1-wall 本番側badStage1検証をtest-formsへ追加
+  - 検索: `check("reg-chiitoitsu-none"` / `badStage1`
+  - やる: `--test-forms` の `check(` 呼出列末尾へ、Stage1モードで200回 `drawWall` を抽選し全牌が数牌かつ数字2〜8であることを検証するcheckを1件追加する。本番側 `drawWall` / `badStage1` の既存実装は変更しない。
+  - 成功条件: build OK / test-forms ALL OK（件数が14→15）/ shot不要（CLIのみ）
+  - 失敗時: 200回中に1・9・指令が混入する、または再抽選が無限ループする場合は差分を戻し BLOCKED
+  - 依存: なし
+- [TODO] TEST-2: reg-ai-seed 同一シード再現の検証をtest-formsへ追加
+  - 検索: `std::mt19937 rng(12345)`
+  - やる: 同一シード（`rng(12345)`）で抽選を2回行い、結果（ボス取得列）が一致することを検証するcheckを1件追加する。
+  - 成功条件: build OK / test-forms ALL OK（件数が15→16）/ shot不要（CLIのみ）
+  - 失敗時: 同一シード2回で取得列が不一致の場合は差分を戻し BLOCKED
+  - 依存: TEST-1
+- [TODO] BOSS4-0: WT既存差分の有無確認
+  - 前提: WT既存差分の確認を先に行い、済んでいれば不足分のみ実施する（既存差分を巻き戻さない）
+  - 検索: `bool showEnt =` / `bullets.clear()` / `endDiscardCycle`
+  - やる: 編集せず現状を分類（未済/済み箇所3点）し、不足分だけ次チケットへ申し送る。背景差替は触らない。
+  - 成功条件: build OK / test-forms ALL OK / shotなし（確認のみ・コード変更なしのためshot画面名なし）
+  - 失敗時: 検索0件なら BLOCKED（現行コードと仕様メモの不一致を報告）
+  - 依存: なし
+- [TODO] BOSS4-1: showEntをホワイトリスト化（麻雀画面へ実体を出さない）
+  - 検索: `bool showEnt =`
+  - やる: ブラックリストなら `bool showEnt = (st == ST_FLY || st == ST_ACTION || st == ST_BOSS);` ＋BOSS-4コメントへ置換。既にその形なら確認のみで無編集。描画ループは消さない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_special
+  - 失敗時: ST_BOSS で艦・弾が消える場合は差分を戻し BLOCKED
+  - 依存: BOSS4-0
+- [TODO] BOSS4-2: 遷移境界で bullets/caps/enemies をclear
+  - 検索: `st = ST_DISCARD;` / `st = ST_SPECIAL;` / `endDiscardCycle`
+  - やる: BOSS→DISCARD・DISCARD→BOSS復帰・resolveBattle→SPECIAL の3境界で `bullets.clear(); caps.clear(); enemies.clear();` を揃える。既にある境界は残し、欠けた分（特に enemies）だけ追加。ボス本体ガード `st == ST_BOSS && bossActive` は不変更。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard2 / g1_draft / g1_bossstg
+  - 失敗時: 復帰後ST_BOSSで弾幕が出なければ該当境界の追加を戻し BLOCKED
+  - 依存: BOSS4-1
+- [TODO] UI3-1: ST_DRAFT 常時ガイド行＋牌横ラベル
+  - 検索: `ST_DRAFT` のヒント行 `FL` 描画周辺 / `全体リロード`
+  - やる: ガイドを画面下部専用レーンへ1行固定:「←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残りN/なし）」。カーソル牌の外側に「決定で選択/解除/確定」ラベル（牌上に被せない）。帯線の下に置かない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft
+  - 失敗時: ラベルが牌に被る配置しかできない場合はガイド行のみ入れラベルは保留へ回し継続
+  - 依存: BOSS4-2
+- [TODO] UI3-2: ST_DISCARD 常時ガイド行＋捨てるラベル
+  - 検索: `ST_DISCARD` の `決定で捨てる` プロンプト行周辺
+  - やる: 既存プロンプトを下部ガイドレーンへ移し「←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）」に置換。カーソル牌の外側へ「決定で捨てる」。見出し4行は帯内に固定間隔で収める。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_discard2
+  - 失敗時: 盤面が帯からはみ出す場合は盤面位置を変更せずガイドのみ移して継続
+  - 依存: UI3-1
+- [TODO] UI3-3: ST_STORY / ST_DEBRIEF 決定行を帯外下部へ
+  - 検索: `決定で次へ`
+  - やる: 両画面の決定行＋ページ番号を帯線の外、下部ガイドレーンへ統一（「A/Z・決定: 次へ」）。本文帯の高さ・顔グラ帯は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_story2 / g1_debrief
+  - 失敗時: 帯外に置くと本文と重なる場合は DEBRIEF のみ先行し STORY は保留へ
+  - 依存: UI3-2。DL-1/DL-2 と同一バッチに入れない（DL群は裁定待ちのため今回のACTIVEには入れない）
