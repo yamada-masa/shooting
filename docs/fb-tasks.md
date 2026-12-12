@@ -47,4 +47,4 @@ T1（物語）→ T2（ボス戦）→ T3（線色全廃）→ T4（3D調査並�
 
 ## superseded / 運用メモ
 - 「T2は未実装」「T3は矩形直描き残存」など旧状態の記述は、上記「状態(2026-12-11)」を優先する（旧記述は削除せず履歴として残す）。
-- 再設計提案の位置づけ: `docs/design-vs-cycle.md`=提案、`docs/design-weapon-growth.md`/`docs/design-boss-battle.md`=未作成（提案予定・着手指示待ち）。
+- 再設計提案の位置づけ: `docs/design-vs-cycle.md`=提案、`docs/design-weapon-growth.md`/`docs/design-boss-battle.md`=未作成（提案予定・着手指示待ち）。**superseded: 2026-12-12 作成済み（c5a8ddf）**（「未作成」記述は無効。実物は作成済み）
