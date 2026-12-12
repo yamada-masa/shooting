@@ -2104,10 +2104,11 @@ int main(int argc, char **argv) {
             const char *endRank = "作戦成功！";
             if (endWin == 1) {
                 bool hasTen = (myForm.score >= 3000);
+                int greenCnt = 0; for (int t : myTiles) if (TileColor(t) == 2) greenCnt++;
                 if (hasTen && hp >= 50) endRank = "伝説の編隊！ (S)";
-                else if (hp >= 70) endRank = "エースの帰還！ (A)";
-                else if (allyHelp) endRank = "満身創痍の英雄！ (B)";
-                else endRank = "影の暗殺者！ (C)";
+                else if (hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
+                else if (greenCnt >= 6) endRank = "影の暗殺者！ (C)";
+                else endRank = "満身創痍の英雄！ (B)";
                 jp::TextC(font, endRank, W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
