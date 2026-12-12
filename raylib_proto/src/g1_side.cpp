@@ -114,14 +114,14 @@ static inline void TexDarkPanel(float x, float y, float w, float h, Color tint) 
         Rectangle src = {0, 8, (float)gT_BandDark.width, (float)(gT_BandDark.height - 16)};
         if (src.height < 1) src.height = (float)gT_BandDark.height;
         DrawTexturePro(gT_BandDark, src, {x, y, w, h}, {0, 0}, 0, tint);
-    } else TexSolid(x, y, w, h, tint);
+    } else if (gT_PanelDark.id != 0 && w > 0 && h > 0) TexDraw(gT_PanelDark, x, y, w, h, tint); else TexSolid(x, y, w, h, tint);
 }
 static inline void TexBluePanel(float x, float y, float w, float h, Color tint) {
     if (gT_BandBlue.id != 0 && w > 0 && h > 0) {
         Rectangle src = {0, 8, (float)gT_BandBlue.width, (float)(gT_BandBlue.height - 16)};
         if (src.height < 1) src.height = (float)gT_BandBlue.height;
         DrawTexturePro(gT_BandBlue, src, {x, y, w, h}, {0, 0}, 0, tint);
-    } else TexSolid(x, y, w, h, tint);
+    } else if (gT_PanelDark.id != 0 && w > 0 && h > 0) TexDraw(gT_PanelDark, x, y, w, h, tint); else TexSolid(x, y, w, h, tint);
 }
 static inline void TexGradV(float x, float y, float w, float h, Color tp, Color bt) {
     if (gT_Beam.id == 0 || w <= 0 || h <= 0) return;
@@ -586,9 +586,9 @@ int main(int argc, char **argv) {
     bool hasBg = false;
     {
         const char *cands[] = {
-            "raylib_proto/assets/img/bg_nebula.png",
-            "assets/img/bg_nebula.png",
-            "img/bg_nebula.png",
+            "raylib_proto/assets/img/bg_space_rich.png",
+            "assets/img/bg_space_rich.png",
+            "img/bg_space_rich.png",
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBg = LoadTexture(p); hasBg = (texBg.id != 0); break; }
     }
@@ -608,9 +608,9 @@ int main(int argc, char **argv) {
     bool hasBoss = false;
     {
         const char *cands[] = {
-            "raylib_proto/assets/img/boss_flagship.png",
-            "assets/img/boss_flagship.png",
-            "img/boss_flagship.png",
+            "raylib_proto/assets/img/boss_flagship_soft.png",
+            "assets/img/boss_flagship_soft.png",
+            "img/boss_flagship_soft.png",
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
@@ -665,8 +665,8 @@ int main(int argc, char **argv) {
             const char *cands[3] = {a, b, c};
             for (auto pp : cands) if (FileExists((char *)pp)) { tx = LoadTexture(pp); if (tx.id != 0) break; }
         };
-        loadOne("raylib_proto/assets/img/band_dark.png", "assets/img/band_dark.png", "img/band_dark.png", gT_BandDark);
-        loadOne("raylib_proto/assets/img/band_blue.png", "assets/img/band_blue.png", "img/band_blue.png", gT_BandBlue);
+        loadOne("raylib_proto/assets/img/band_dark_tex.png", "assets/img/band_dark_tex.png", "img/band_dark_tex.png", gT_BandDark);
+        loadOne("raylib_proto/assets/img/band_blue_tex.png", "assets/img/band_blue_tex.png", "img/band_blue_tex.png", gT_BandBlue);
         loadOne("raylib_proto/assets/img/gauge_bg.png", "assets/img/gauge_bg.png", "img/gauge_bg.png", gT_GaugeBg);
         loadOne("raylib_proto/assets/img/gauge_bar.png", "assets/img/gauge_bar.png", "img/gauge_bar.png", gT_GaugeBar);
         loadOne("raylib_proto/assets/img/hp_back.png", "assets/img/hp_back.png", "img/hp_back.png", gT_HpBack);
@@ -681,7 +681,7 @@ int main(int argc, char **argv) {
         loadOne("raylib_proto/assets/img/select_frame.png", "assets/img/select_frame.png", "img/select_frame.png", gT_Sel);
         loadOne("raylib_proto/assets/img/select_frame_w.png", "assets/img/select_frame_w.png", "img/select_frame_w.png", gT_SelW);
         loadOne("raylib_proto/assets/img/boss_battle.png", "assets/img/boss_battle.png", "img/boss_battle.png", gT_BossBat);
-        loadOne("raylib_proto/assets/img/ground_strip.png", "assets/img/ground_strip.png", "img/ground_strip.png", gT_Ground);
+        loadOne("raylib_proto/assets/img/ground_strip_comfy.png", "assets/img/ground_strip_comfy.png", "img/ground_strip_comfy.png", gT_Ground);
         loadOne("raylib_proto/assets/img/panel_dark.png", "assets/img/panel_dark.png", "img/panel_dark.png", gT_PanelDark);
         const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
         for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }

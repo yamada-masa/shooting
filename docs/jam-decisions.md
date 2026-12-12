@@ -11,6 +11,8 @@
 T02 / 死因文言は「被弾撃墜…作戦中止」に決定 / 3分岐の既定が未指定だった / `補給切れ…作戦中止`
 T06 / XP閾値は既定20のまま。生存加算の端数は xpTickT -= 5.0f で繰り越し / ソフトロック回避 / `xpTickT >= 5.0f`
 T07 / stageNo==3 の hate 加点は hbi<0 ガード付きで offer[-1] を防ぐ / クラッシュ回避 / `t == offer[hbi]`
+WIRE-1..5 / 背景は bg_space_rich.png を全面、地面は ground_strip_comfy.png、帯は band_dark_tex.png と band_blue_tex.png、旗艦は boss_flagship_soft.png に結線し、全面黒オーバーレイは PanelDark 前置済みを確認。TexDarkPanel と TexBluePanel は帯テクスチャ優先のまま、無い時だけ PanelDark をフォールバックする / panel_dark.png は太枠込みのため広い帯へ直接置換すると引き伸ばされて歪み、帯が無い時に黒ベタへ戻る課題を避けるため / `bg_space_rich.png`
+WIRE-6 / vignette はジャム範囲では見送り、コードへ追加しない / 全面テクスチャの視認性を優先し、周辺減光で情報が見えにくくなることを避けるため / `vignette`
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 
