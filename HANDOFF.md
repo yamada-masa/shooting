@@ -355,3 +355,332 @@
   - 状態: 完了（根拠: f134eb4）
 
 ※ID改名（2026-12-12）: 新MJ-5（第1話配牌）→`MJ-P1`（旧MJ-5＝指令英字化と衝突）/ 新BOSS-1（ボス本体）→`BOSS-1b`（旧BOSS-1＝旗艦存在と衝突）。旧IDの完了記録（L227/L234）は無変更。
+
+## ジャム版 v0.1 実装タスク票（JAM-0〜JAM-11）
+
+- [JAM-0: ベースライン記録（編集禁止）]
+  - 目的: コード編集禁止。現状確認のみ。
+  - 作業: コード編集禁止。現状確認のみ。
+    1. ビルドが通ることを確認
+    2. --test-forms を実行し 9/9 OK を記録
+    3. --shot を実行し EXIT=0 と生成png一覧を記録
+    4. 報告: ビルド成否 / test-forms結果 / shot一覧 / 現在のgitコミットハッシュ（git log --oneline -1 のみ許可）
+    これが失敗したら以降のタスクに進まず報告して停止。
+  - DoD: ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-1: test-forms に回帰ケースを追加（挙動変更なし）]
+  - 目的: 後続タスクの安全網。EvalForm本体は変更禁止。check呼び出しの追加のみ。
+  - 作業: 目的: 後続タスクの安全網。EvalForm本体は変更禁止。check呼び出しの追加のみ。
+    追加するcheck（既存check群の末尾、printf(fails==0...) の直前に追加）:
+    check("reg-pinfu-terminals", {0,1,2, 3,4,5, 12,13,14, 15,16,17, 4,4}, "連鎖連結陣", 2);
+    check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
+    check("reg-kokushi-13", {0,8,9,17,18,26,27,28,29,30,31,32,33}, "散開陣形", 0);
+    check("reg-chiitoitsu-none", {0,0,2,2,4,4,9,9,11,11,18,18,27,27}, "散開陣形", 0);
+    CompareForm引き分け確認（check群の後に追加）:
+    {
+      FormResult a = EvalForm({0,4,9});
+      FormResult b = EvalForm({0,4,9});
+      bool ok = (CompareForm(a,b)==0);
+      printf("reg-incomplete-tie: %s\n", ok?"OK":"NG");
+      if(!ok) fails++;
+    }
+  - DoD: --test-forms が 14/14 OK（既存9+新規5）。既存9件の期待値は1つも変えない。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-2: 生存表記・死因・HUDの整理]
+  - 目的: hpを「補給」として明示。LIFEと補給を分離表示。死因を3種で出し分ける。
+  - 作業: 目的: hpを「補給」として明示。LIFEと補給を分離表示。死因を3種で出し分ける。
+    追加変数（int hp = 100, score = 0; の直後）: int gameOverReason = 0; // 1=被弾 2=補給切れ 3=ボス必殺技
+    死因設定:
+    - 検索「STG-6: 1被弾でゲームオーバー」の2箇所（敵接触・敵弾）: hp = 0; の直後に gameOverReason = 1; を追加
+    - 検索「if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }」（DRAFT確認wait内）: 遷移前に gameOverReason = 2; を追加
+    - 共通ワールド更新末尾の「if (hp <= 0) { hp = 0; st = ST_GAMEOVER; stateT = 0; }」: 遷移前に gameOverReason = 2; を追加
+    GAMEOVER描画: 検索「補給切れ…作戦中止」の行を置換:
+    const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : (gameOverReason==3) ? "ボス必殺技…作戦中止" : "補給切れ…作戦中止";
+    jp::TextC(font, goMsg, W/2, 240, 56, RED);
+    次の行「体力が尽きた 決定で再出撃」→「決定で再出撃」に変更。
+    HUD: 検索「int lifeDisp = (hp > 0) ? 1 : 0;」を含むブロックを置換:
+    jp::Text(font, "LIFE 1", 12, 8, 20, WHITE);
+    jp::Text(font, TextFormat("補給 %d", hp), 120, 8, 18, WHITE);
+    TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
+    TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,hp) / 100.0f, 12, WHITE);
+    （lifeDisp変数は削除）
+    文言: DEBRIEF検索「TextFormat("体力 %d", hp)」→「TextFormat("補給 %d", hp)」／ENDING敗北検索「TextFormat("体力 %d で帰還", hp)」→「TextFormat("補給 %d で帰還", hp)」／LoseReason検索「return "体力差";」→「return "同格";」
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。shotのHUDに LIFE 1 と補給バーが両方見える。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-3: Ending分岐を S→A→C→B に修正]
+  - 目的: design.md §4の優先順に合わせる。C条件を定量化。
+  - 作業: 目的: design.md §4の優先順に合わせる。C条件を定量化。
+    置換: 検索「bool hasTen = (myForm.score >= 3000);」から「else endRank = "影の暗殺者！ (C)";」までの4行を以下に置換:
+    bool hasTen = (myForm.score >= 3000);
+    int greenCnt = 0; for (int t : myTiles) if (TileColor(t) == 2) greenCnt++;
+    if (hasTen && hp >= 50) endRank = "伝説の編隊！ (S)";
+    else if (hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
+    else if (greenCnt >= 6) endRank = "影の暗殺者！ (C)";
+    else endRank = "満身創痍の英雄！ (B)";
+    注意: allyHelp は Ending条件から外す（Bはelse）。変数allyHelp自体は削除しない。
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。コード上で優先順が S,A,C,B になっている。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-4: ボス戦を「役完成先着の必殺技決着」に変更（BOSS-2）]
+  - 目的: 3回戦比べを廃止し、役完成先着で即決着。ST_SHOWDOWNの削除はタスク5。
+  - 作業: 目的: 3回戦比べを廃止し、役完成先着で即決着。ST_SHOWDOWNの削除はタスク5。
+    4-1 状態追加: enum State の ST_BOSS, の直後に ST_SPECIAL, を追加。
+    4-2 変数追加（bool bossKo = false; の直後）:
+    int battleResult = 0;   // 1=自役完成 2=ボス役完成 3=STG撃破 5=リナ救済
+    float specialT = 0;
+    bool rescueUsed = false;
+    bool shotFirstCycle = true;
+    4-3 決着関数（setupShowdown定義の直前に追加）:
+    auto resolveBattle = [&](int result) {
+      if (result == 2 && stageNo == 2) { rescueUsed = true; hp -= 30; if (hp < 1) hp = 1; result = 5; }
+      battleResult = result;
+      bool win = (result == 1 || result == 3 || result == 5);
+      if (win) { score += 1000; hp = std::min(100, hp + 10); }
+      else { gameOverReason = 3; }
+      endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
+      myForm = EvalForm(myTiles); bossForm = EvalForm(bossTiles);
+      allyForm = EvalForm(allyTiles);
+      specialT = 0; stateT = 0; st = ST_SPECIAL;
+      flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
+      if (hasSeShow) PlaySound(seShow);
+    };
+    4-4 DISCARD cycle末尾の差し替え: 検索「else { discardTurnsLeft = 0; setupShowdown(); }」は2箇所（通常・shotMode）。両方を endDiscardCycle() に置換。ラムダは doDiscard 定義の直前に追加:
+    auto endDiscardCycle = [&]() {
+      discardTurnsLeft = 0;
+      if (shotMode && shotFirstCycle) {
+        shotFirstCycle = false;
+        myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // 撮影用の完成手フック
+      }
+      if (!bossTiles.empty()) {
+        bossTiles.erase(bossTiles.begin() + (rng() % bossTiles.size()));
+        if (wall.empty()) buildWall();
+        bossTiles.push_back(drawWall());
+      }
+      FormResult pm = EvalForm(myTiles), bm = EvalForm(bossTiles);
+      if (pm.role != 0) resolveBattle(1);
+      else if (bm.role != 0) resolveBattle(2);
+      else { stateT = 0; st = ST_BOSS; }
+    };
+    置換後: 両箇所とも「else { endDiscardCycle(); }」
+    4-5 STG撃破を即勝利に: 検索「bossKo = true; bossActive = false;」のブロックで「ftexts.push_back({bossX - 60, bossY - 60, 1.6f, "ボス撃破！比べ有利！", GOLD});」の行を「resolveBattle(3);」に置換（burst/shake/flash/score行は残す）。
+    4-6 ST_SPECIALハンドラ（ST_BOSSハンドラの直後に追加）:
+    } else if (st == ST_SPECIAL) {
+      specialT += rawDt;
+      if (specialT > 1.5f) { debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF; }
+    }
+    4-7 ST_SPECIAL描画（ST_BOSS描画ブロックの後に追加）:
+    if (st == ST_SPECIAL) {
+      bool win = (battleResult == 1 || battleResult == 3 || battleResult == 5);
+      TexSolid(0, 0, W, H, {0, 0, 0, 120});
+      if (win) {
+        TexGradH((int)px, (int)py - 8, W - (int)px, 16, WHITE, Fade(GOLD, 0.1f));
+        const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
+        jp::TextC(font, t, W/2, 300, 40, GOLD);
+        jp::TextC(font, myForm.name.c_str(), W/2, 360, 30, YELLOW);
+      } else {
+        TexGradH(0, (int)py - 8, (int)px, 16, RED, Fade(RED, 0.1f));
+        jp::TextC(font, "ボス必殺技… 敗北", W/2, 300, 40, RED);
+        jp::TextC(font, bossForm.name.c_str(), W/2, 360, 30, RED);
+      }
+    }
+    4-8 旧経路の無効化: ST_FLY内の「if (stateT >= flyDur) { if (bossLoopActive) { ... st = ST_DISCARD; } else setupDraft(); }」はタスク6で置換するため今は維持。setupShowdown / ST_SHOWDOWNハンドラ / 描画は削除しない（タスク5で削除）。ST_DISCARDからは呼ばれなくなる。startStageとST_ACTION末尾の bossRound/bossWins/bossLosses リセット行は残す。
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。ボス戦が「比べ」ではなく必殺技テキストで決着する。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-5: SHOWDOWN完全撤去＋shot更新（BOSS-3）]
+  - 目的: 旧比べ経路の残骸をゼロにする。shot台帳を新フローに合わせる。
+  - 作業: 目的: 旧比べ経路の残骸をゼロにする。shot台帳を新フローに合わせる。
+    削除対象（grepして全削除）:
+    - enum の ST_SHOWDOWN
+    - setupShowdown ラムダ全体
+    - ST_SHOWDOWN ハンドラ全体（else if (st == ST_SHOWDOWN) { ... }）
+    - ST_SHOWDOWN 描画ブロック全体（if (st == ST_SHOWDOWN) { ... }）
+    - 背景条件「st == ST_SHOWDOWN ||」の全箇所
+    - 変数: kBossRounds, bossRound, bossWins, bossLosses, bossRoundMsg, showT, shotBoss1, shotBoss2
+    - それらを参照する全行（回戦表示・通算勝敗表示・bossRoundMsg表示・startStage/ST_ACTION内のリセット行）
+    - 共通ワールド更新の「else if (st == ST_SHOWDOWN || ...)」→ ST_SHOWDOWNを外し ST_SPECIAL を追加
+    維持: showWin（決着勝敗）, endWin, bossKo（S3フラグ）, bossLoopActive, goGameOver, allyHelp, shotShow（意味を「special撮影済み」に再定義）
+    ボス戦HUD: 検索「ボス戦 第%d/3回戦」を含むブロックを置換:
+    jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 104, 22, GOLD);
+    jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 130, 18, WHITE);
+    DISCARD描画: 検索「ボス戦 第%d/3回戦:捨て1枚→引き1枚→比べ」の行を削除。検索「待ち:%s完成狙い」→「完成まであと1種: %s」に文言変更（14枚前提）。
+    shot更新: 削除 g1_boss1 / g1_boss2 / g1_showdown のSaveShotブロック。追加:
+    if (st == ST_SPECIAL && !shotShow && specialT > 0.5f) { SaveShot("g1_special.png"); shotShow = true; }
+    終了条件「if (shotDebrief && (st == ST_ENDING || st == ST_GAMEOVER) ...)」は維持。
+    ボス役進捗警告（ST_BOSS描画内に追加）:
+    {
+      bool near = false;
+      for (int t = 0; t < 34 && !near; t++) {
+        std::vector<int> b = bossTiles; b.push_back(t);
+        if (EvalForm(b).role != 0) near = true;
+      }
+      if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 160, 20, RED);
+    }
+  - DoD: grep「ST_SHOWDOWN|setupShowdown|kBossRounds|bossWins|bossLosses|bossRoundMsg」= 0件。ビルド+test-forms 14/14+shot EXIT=0。shot一覧に g1_special.png があり勝利テキストが写る。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-6: ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮]
+  - 目的: ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮。
+  - 作業: 目的: ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮。
+    変数追加（int draftIdx = 0; の直後）: int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
+    XP加算:
+    - 撃破: 検索「killCount++;」の直後に「xp += 2;」
+    - カプセル: 検索「hp += 4; if (hp > 100) hp = 100;」の直後に「xp += 1;」
+    - 生存: ST_FLYハンドラ先頭に「xpTickT += rawDt; if (xpTickT >= 5.0f) { xp++; xpTickT -= 5.0f; }」
+    発火置換: ST_FLY末尾の検索「if (stateT >= flyDur) { if (bossLoopActive) ... else setupDraft(); }」を置換:
+    if (draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
+    ACTION短縮: 検索「const float actionDur = 3.6f;」→「const float actionDur = 1.0f;」／検索「actionDurNow = shotMode ? 1.2f : actionDur;」→「actionDurNow = shotMode ? 0.5f : actionDur;」／ST_ACTION突入時の敵5体スポーンブロック（検索「float ay = (float)(300 + rng() % 120);」）は削除しない（撃破XP源として維持）
+    HUDバー: 検索「if (st == ST_FLY || st == ST_BOSS) { float k = 1 - stateT / ...」ブロックを置換:
+    if (st == ST_FLY) {
+      TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, xp / (float)kXpNeed))), 4, WHITE);
+    } else if (st == ST_BOSS) {
+      float k = 1 - stateT / bossDurNow; if (k < 0) k = 0;
+      TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * (1 - k))), 4, WHITE);
+    }
+    startStageリセット: 検索「draftIdx = 0;」（startStage内）の直後に「xp = 0; xpTickT = 0;」
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。FLYのバーがXP割合。放置でも5秒+1でドラフトが発火する（ソフトロックなし）。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-7: ボスCPUの取得をスコアリング化（AI-1）]
+  - 目的: confirmDraft の残り7枚シャッフル配布を、ボス最良2枚取得に変更。
+  - 作業: 目的: confirmDraft の残り7枚シャッフル配布を、ボス最良2枚取得に変更。
+    置換: confirmDraft 内の検索「std::shuffle(rest.begin(), rest.end(), rng);」を以下に置換:
+    int hbi = -1, hbj = -1;
+    BestPair(myTiles, offer, hbi, hbj);
+    int bcnt[34] = {0}; for (int t : bossTiles) bcnt[t]++;
+    int bcol[3] = {0,0,0}; for (int t : bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
+    auto bscore = [&](int t) -> int {
+      int c = TileColor(t), n = TileNum(t), s = 0;
+      if (bcnt[t] >= 1) s += 3;
+      if (c < 3) {
+        if (n >= 2 && bcnt[t-1] > 0) s += 2;
+        if (n <= 8 && bcnt[t+1] > 0) s += 2;
+        if (bcol[c] >= 3) s += 1;
+      }
+      if (stageNo == 2 && c == 3) s += 5;
+      if (stageNo == 3 && hbi >= 0 && (t == offer[hbi] || t == offer[hbj])) s += 4;
+      return s;
+    };
+    std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(offer[a]) > bscore(offer[b]); });
+    注意: BestPair は static 関数なので呼び出し可。配布順（rest[0..1]→boss / [2..3]→third / [4..5]→ally / [6]→流し）は既存のまま。
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。シャッフルがボス取得から消えている。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-8: Stage2スクリプト負け＋リナ救済]
+  - 目的: 指令異常集積→三核完成→救済の既定イベント。天元先完成なら通常勝利。
+  - 作業: 目的: 指令異常集積→三核完成→救済の既定イベント。天元先完成なら通常勝利。
+    8-1 強制完成: endDiscardCycle 内、ボス1枚入れ替えの直後・EvalFormの前に追加:
+    if (stageNo == 2) {
+      int hon = 0; for (int t : bossTiles) if (t >= 27) hon++;
+      if (hon >= 6) bossTiles = {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13};
+    }
+    8-2 救済: タスク4の resolveBattle 内に既にある（result==2 && stageNo==2 → result=5, hp-30, rescueUsed）。変更不要。
+    8-3 Ending上限: タスク3のEnding分岐の後に追加:
+    if (rescueUsed) endRank = "満身創痍の英雄！ (B)";
+    8-4 警告整合: 検索「警告:指令%d枚目 敵旗艦集積中」は既存維持（draftIdx>=3で表示）。
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。Stage2で指令6枚到達→三核→救済テキスト→勝利扱いデブリーフ。hpが30減る。rescueUsed時EndingはB固定。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-9: 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）]
+  - 目的: 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）。
+  - 作業: 目的: 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）。
+    9-1 方向テーブル（ファイル先頭の定数群に追加）:
+    static const float DIRX[9] = {-0.707f, 0, 0.707f, -1, 0, 1, -0.707f, 0, 0.707f};
+    static const float DIRY[9] = { 0.707f, 1, 0.707f,  0, 0, 0, -0.707f,-1,-0.707f};
+    9-2 変数追加: int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0;
+    9-3 砲座: ST_FLY と ST_BOSS の射撃ブロック末尾に追加:
+    {
+      turretT -= rawDt;
+      if (turretT <= 0) {
+        turretT = 0.35f;
+        bool seen[9] = {false};
+        for (int t : myTiles) {
+          if (TileColor(t) != 0) continue;
+          int n = TileNum(t);
+          if (n == 5 || seen[n-1]) continue;
+          seen[n-1] = true;
+          if ((int)bullets.size() < 280)
+            bullets.push_back({px, py, DIRX[n-1]*600, DIRY[n-1]*600});
+        }
+      }
+    }
+    紅5所持時: 検索「760 + extra * 60」の弾速に「+ (所持紅5があれば100)」を加算（myTilesにid4があるか判定）。
+    9-4 シールド:
+    - confirmDraft 末尾: 蒼の種類の数を数え shieldCharges = その数（上限9）
+    - ST_FLY/ST_BOSS更新: shieldRegenT += rawDt; 上限=所持蒼種類数; if (shieldRegenT >= 6 && shieldCharges < 上限) { shieldCharges++; shieldRegenT = 0; }
+    - 被弾2箇所（敵接触・敵弾）: hp=0 の前に分岐:
+      if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); }
+      else { hp = 0; gameOverReason = 1; st = ST_GAMEOVER; stateT = 0; }
+      敵接触側は e.dead = true を維持。敵弾側は b.dead = true を維持。シールド時はGAMEOVERに行かない。
+    9-5 背後敵: ST_FLYのスポーンブロック末尾に追加:
+    if (stageNo >= 2) {
+      if (rearWarnT > 0) {
+        rearWarnT -= rawDt;
+        if (rearWarnT <= 0) {
+          int front = 0, rear = 0;
+          for (auto& e : enemies) { if (e.vx > 0) rear++; else front++; }
+          if (rear < std::max(1, front/2)) {
+            float ey = (float)(150 + rng() % (H - 300));
+            int k = rng() % 3;
+            float hpv = (k==1)?3:(k==2)?2:1;
+            enemies.push_back({-40.0f, ey, 150.0f, hpv, hpv, k});
+          }
+        }
+      } else {
+        rearSpawnT -= rawDt;
+        if (rearSpawnT <= 0) { rearSpawnT = 6.0f; rearWarnT = 0.4f; }
+      }
+    }
+    - 敵更新: 検索「if (e.x < -70) e.dead = true;」の直後に「if (e.x > W + 70) e.dead = true;」
+    - 描画: rearWarnT > 0 のとき左端に「jp::Text(font, "背後敵!", 8, H/2, 22, RED);」
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。シールド所持時に1被弾目で死なない。Stage2で背後敵が左から出る。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-10: 背景の黒ベタ廃止（BG-1〜4・既存アセットのみ）]
+  - 目的: 暗色ベタ・暗色グラデ・下部帯をテクスチャに置換。新規画像生成は禁止。
+  - 作業: 目的: 暗色ベタ・暗色グラデ・下部帯をテクスチャに置換。新規画像生成は禁止。
+    10-1 追加ロード: loadOne群に追加:
+    loadOne("raylib_proto/assets/img/ground_strip.png", "assets/img/ground_strip.png", "img/ground_strip.png", gT_Ground);
+    loadOne("raylib_proto/assets/img/panel_dark.png", "assets/img/panel_dark.png", "img/panel_dark.png", gT_PanelDark);
+    （Texture2D gT_Ground={0}, gT_PanelDark={0}; をグローバルに追加し、終了時にUnload）
+    10-2 全面背景:
+    - 検索「TexGradV(0, 0, W, H, top, bot);」→ 削除
+    - 検索「if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});」→ alpha 255 に変更し、ClearBackground直後に移動
+    - 検索「for (int x = -80; x < W + 80; x += 160)」のTexTri山ループ → 削除
+    - 検索「TexDarkPanel(0, 620, (float)W, 100, WHITE);」→
+      if (gT_Ground.id) TexDraw(gT_Ground, 0, 620, (float)W, 100, WHITE); else TexDarkPanel(0, 620, (float)W, 100, WHITE);
+    10-3 全面黒オーバーレイ置換: 以下の検索文字列を含む行を全て置換:
+    「TexSolid(0, 0, W, H, {0, 0, 0, 150});」「TexSolid(0, 0, W, H, {0, 0, 0, 200});」「TexSolid(0, 0, W, H, {0, 0, 0, 160});」「TexSolid(0, 0, W, H, {0, 0, 20, 130});」
+    → if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else 元の行のまま
+    （GAMEOVERの {20,0,0,200} と ST_SPECIAL の {0,0,0,120} は演出用として維持）
+  - DoD: ビルド+test-forms 14/14+shot EXIT=0。shot全枚で下部帯にground_strip、背景にbg_nebulaが全面、STORY/TITLE/DRAFT/DEBRIEFに黒ベタが残らない。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手
+
+- [JAM-11: 最終回帰＋設計書反映（このタスクのみdocs編集可）]
+  - 目的: 最終回帰＋設計書反映（このタスクのみdocs編集可）。
+  - 作業: 目的: 最終回帰＋設計書反映（このタスクのみdocs編集可）。
+    1. --test-forms 14/14 OK
+    2. --shot EXIT=0。png一覧が以下であることを確認: g1_title / g1_story / g1_story2 / g1_story3 / g1_draft / g1_action / g1_bossstg / g1_discard1 / g1_discard2 / g1_special / g1_debrief
+    3. grep確認: ST_SHOWDOWN|setupShowdown|kBossRounds|bossWins|bossLosses = 0件
+    4. docs反映（追記のみ・既存削除禁止）:
+    - design.md §8末尾に「2026-12-12 ジャムv0.1実装: XPゲージ20/6回・役完成先着必殺技・SHOWDOWN撤去・補給/LIFE分離・Ending S,A,C,B・CPUスコアリング・Stage2救済・紅砲座/蒼シールド/背後敵・BG全面テクスチャ」を1節追記
+    - 旧記述（3回戦比べ・HP被弾-6/-2・Ending S,A,B,C）に superseded 注記を1行ずつ
+    - HANDOFF.md末尾にタスク1〜10の完了報告（各DoD根拠つき）
+    5. 報告: 全DoD一覧 + 未達項目 + ユーザーが実機で確認すべき7項目（被弾死/シールド防御/XP発火/ボス先着決着/Stage2救済/背後敵/Ending分岐）
+  - DoD: 1〜5の全項目達成（test-forms 14/14 OK・shot EXIT=0＋png一覧一致・grep 0件・docs追記・最終報告7項目）。
+  - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
+  - 状態: 未着手

@@ -76,6 +76,18 @@
 - [BOSS-2: 新規・サブエージェント設計→jcode実装] 役完成＝必殺技でボス一撃決着。ボス役先完成で敗北、STG決着は例外的に許容。現行SHOWDOWNは撤去し、勝敗表示は必殺技演出＋デブリーフへ集約。docs/design-boss-battle.md 新規（勝敗3系統・状態遷移・演出・ボス役進捗・SHOWDOWN撤去）。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋4点充足・勝敗3系統矛盾ゼロ・SHOWDOWN撤去方針（残存参照ゼロ）明記 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾BOSS-2節。状態: 設計完了（根拠: c5a8ddf）。
 - [BOSS-3: 新規・サブエージェント→jcode] SHOWDOWN撤去。参照全数列挙（enum L27・setupShowdown L971-1026・呼び出しL1400/L1413・ハンドラL1416-1451・描画L1957-2051・背景L1563/L1579・shot L2121・関連フラグ）。撤去手順と勝敗表示の代替を docs/design-boss-battle.md に。担当:サブエージェント→jcode ／ DoD: 撤去方針文書化＋参照ゼロ方針明記＋勝敗表示の定義 ／ 確認手段: 文書＋Grep ／ 戻し先: HANDOFF末尾BOSS-3節。状態: 設計完了（根拠: c5a8ddf）。
 - [DOC-2: 新規・サブエージェント（スキル編集）] 実装完了時の設計書反映を運用化。skills/task-template/SKILL.md に第6段「設計書反映」を追記（design.md追記・superseded注記・関連docs波及・HANDOFF報告に反映行）。DOC-1は一回限り、DOC-2は毎回。担当:サブエージェント（スキル編集） ／ DoD: 4ステップ定義＋報告フォーマット反映行＋DOC-1と非重複 ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-2節。状態: 完了（根拠: f134eb4）。
+- [JAM-0: 未着手] ベースライン記録（コード編集禁止・ビルド/test-forms 9/9/shot EXIT=0・png一覧とgitハッシュを記録）。担当:jcode ／ DoD:ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-0節
+- [JAM-1: 未着手] test-formsに回帰ケース5件を追加（EvalForm本体は不変・check呼び出しのみ）。担当:jcode ／ DoD:test-forms 14/14 OK（既存9+新規5）で既存9件の期待値不変 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-1節
+- [JAM-2: 未着手] 生存表記・死因・HUD整理（LIFEと補給を分離・死因3種出し分け）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0でHUDにLIFE 1と補給バーが両方見える ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-2節
+- [JAM-3: 未着手] Ending分岐をS→A→C→Bに修正（§4優先順・C条件を定量化）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・コード上の優先順がS,A,C,B ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-3節
+- [JAM-4: 未着手] ボス戦を役完成先着の必殺技決着に変更（BOSS-2）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・ボス戦が比べでなく必殺技テキストで決着 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-4節
+- [JAM-5: 未着手] SHOWDOWN完全撤去＋shot更新（BOSS-3）。担当:jcode ／ DoD:grep「ST_SHOWDOWN|setupShowdown|kBossRounds|bossWins|bossLosses|bossRoundMsg」0件・shot一覧にg1_special.png ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-5節
+- [JAM-6: 未着手] ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・FLYバーがXP割合・放置でも5秒+1でドラフト発火 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-6節
+- [JAM-7: 未着手] ボスCPUの取得をスコアリング化（AI-1）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・シャッフルがボス取得から消えている ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-7節
+- [JAM-8: 未着手] Stage2スクリプト負け＋リナ救済（強制完成・救済・Ending上限B）。担当:jcode ／ DoD:Stage2で指令6枚到達→三核→救済テキスト→勝利扱いデブリーフ・hp-30・rescueUsed時Ending B固定 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-8節
+- [JAM-9: 未着手] 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）。担当:jcode ／ DoD:シールド所持時は1被弾目で死なず・Stage2で背後敵が左から出る ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-9節
+- [JAM-10: 未着手] 背景の黒ベタ廃止（BG-1〜4・既存アセットのみ）。担当:jcode ／ DoD:shot全枚で下部帯にground_strip・背景にbg_nebula全面・STORY/TITLE/DRAFT/DEBRIEFに黒ベタ残らず ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-10節
+- [JAM-11: 未着手] 最終回帰＋設計書反映（このタスクのみdocs編集可）。担当:jcode ／ DoD:test-forms 14/14・shot EXIT=0＋png一覧一致・grep 0件・design.md/HANDOFF追記・報告7項目 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-11節
 
 ※ID改名（2026-12-12）: 新MJ-5（第1話配牌）→`MJ-P1`（Done節L24のMJ-5＝指令英字化と衝突）/ 新BOSS-1（ボス本体）→`BOSS-1b`（Done節L31のBOSS-1＝旗艦存在と衝突）。Done節の旧IDは無変更。
 
