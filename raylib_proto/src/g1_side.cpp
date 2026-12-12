@@ -24,7 +24,7 @@ struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
 // AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
-enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
+enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIAL, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
 // BOSS-1設計: 道中STG(ST_FLY/ST_ACTION)とボス専用STG(ST_BOSS)を分離。
 // 道中=雑魚のみ/旗艦は予告小影。ボス=雑魚なし/戦闘本体のみ。
 // 循環: ST_BOSS(専用STG)→ST_DISCARD(1枚捨て)→1枚引き→ST_SHOWDOWN(比べ)をN=3回。
@@ -757,6 +757,10 @@ int main(int argc, char **argv) {
     bool bossLoopActive = false;
     std::string bossRoundMsg;
     bool bossKo = false; // BOSS-1:当回戦STGでボス撃破→比べ有利。ST_BOSS突入毎に初期化
+    int battleResult = 0;   // 1=自役完成 2=ボス役完成 3=STG撃破 5=リナ救済
+    float specialT = 0;
+    bool rescueUsed = false;
+    bool shotFirstCycle = true;
     // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
     float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
     bool bossActive = false;
@@ -986,6 +990,20 @@ int main(int argc, char **argv) {
         burst(px, py, WHITE, 30, 320);
         flash = 0.8f;
         confirmed = true; confirmT = 0;
+    };
+
+    auto resolveBattle = [&](int result) {
+      if (result == 2 && stageNo == 2) { rescueUsed = true; hp -= 30; if (hp < 1) hp = 1; result = 5; }
+      battleResult = result;
+      bool win = (result == 1 || result == 3 || result == 5);
+      if (win) { score += 1000; hp = std::min(100, hp + 10); }
+      else { gameOverReason = 3; }
+      endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
+      myForm = EvalForm(myTiles); bossForm = EvalForm(bossTiles);
+      allyForm = EvalForm(allyTiles);
+      specialT = 0; stateT = 0; st = ST_SPECIAL;
+      flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
+      if (hasSeShow) PlaySound(seShow);
     };
 
     auto setupShowdown = [&]() {
@@ -1369,7 +1387,7 @@ int main(int argc, char **argv) {
                             bossKo = true; bossActive = false;
                             burst(bossX, bossY, WHITE, 60, 450);
                             shake = 14; flash = 1.0f; score += 300;
-                            ftexts.push_back({bossX - 60, bossY - 60, 1.6f, "ボス撃破！比べ有利！", GOLD});
+                            resolveBattle(3);
                             break;
                         }
                     }
@@ -1384,6 +1402,22 @@ int main(int argc, char **argv) {
             if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; }
         } else if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
+            auto endDiscardCycle = [&]() {
+              discardTurnsLeft = 0;
+              if (shotMode && shotFirstCycle) {
+                shotFirstCycle = false;
+                myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // shot hook
+              }
+              if (!bossTiles.empty()) {
+                bossTiles.erase(bossTiles.begin() + (rng() % bossTiles.size()));
+                if (wall.empty()) buildWall();
+                bossTiles.push_back(drawWall());
+              }
+              FormResult pm = EvalForm(myTiles), bm = EvalForm(bossTiles);
+              if (pm.role != 0) resolveBattle(1);
+              else if (bm.role != 0) resolveBattle(2);
+              else { stateT = 0; st = ST_BOSS; }
+            };
             discardT += rawDt;
             if (!shotMode) {
                 pad::Move m = pad::Get();
@@ -1406,7 +1440,7 @@ int main(int argc, char **argv) {
                     discardCursor = 0;
                     discardT = 0;
                     if (discardTurnsLeft > 1) { discardTurnsLeft--; }
-                    else { discardTurnsLeft = 0; setupShowdown(); }
+                    else { endDiscardCycle(); }
                 };
                 // MJ-3: 通常プレイは決定入力でのみ捨てる（待ち時間での自動捨て禁止）
                 if (pad::Decide()) doDiscard();
@@ -1421,9 +1455,12 @@ int main(int argc, char **argv) {
                     discardCursor = 0;
                     discardT = 0;
                     if (discardTurnsLeft > 1) { discardTurnsLeft--; }
-                    else { discardTurnsLeft = 0; setupShowdown(); }
+                    else { endDiscardCycle(); }
                 }
             }
+        } else if (st == ST_SPECIAL) {
+          specialT += rawDt;
+          if (specialT > 1.5f) { debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF; }
         } else if (st == ST_SHOWDOWN) {
             showT += rawDt;
             px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
@@ -1706,6 +1743,20 @@ int main(int argc, char **argv) {
             if (bossKo) jp::TextC(font, TextFormat("第%d/3回戦 撃破！比べ有利 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
             else jp::TextC(font, TextFormat("ボス戦 第%d/3回戦 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
             jp::TextC(font, "戦闘ボスを叩け！時間切れで捨て→引き→比べ", W / 2, 130, 18, WHITE);
+        }
+        if (st == ST_SPECIAL) {
+          bool win = (battleResult == 1 || battleResult == 3 || battleResult == 5);
+          TexSolid(0, 0, W, H, {0, 0, 0, 120});
+          if (win) {
+            TexGradH((int)px, (int)py - 8, W - (int)px, 16, WHITE, Fade(GOLD, 0.1f));
+            const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
+            jp::TextC(font, t, W/2, 300, 40, GOLD);
+            jp::TextC(font, myForm.name.c_str(), W/2, 360, 30, YELLOW);
+          } else {
+            TexGradH(0, (int)py - 8, (int)px, 16, RED, Fade(RED, 0.1f));
+            jp::TextC(font, "ボス必殺技… 敗北", W/2, 300, 40, RED);
+            jp::TextC(font, bossForm.name.c_str(), W/2, 360, 30, RED);
+          }
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
         {
@@ -2127,7 +2178,7 @@ int main(int argc, char **argv) {
         }
         if (st == ST_GAMEOVER) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
-            const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : "補給切れ…作戦中止";
+            const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : (gameOverReason==3) ? "ボス必殺技…作戦中止" : "補給切れ…作戦中止";
             jp::TextC(font, goMsg, W / 2, 240, 56, RED);
             jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(draftIdx + 1, 6), score), W / 2, 330, 26, WHITE);
             jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
