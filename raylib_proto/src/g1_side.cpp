@@ -748,6 +748,7 @@ int main(int argc, char **argv) {
     int hp = 100, score = 0;
     int gameOverReason = 0; // 1=hit 2=supply
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
+    int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
     const int kDrafts = 6;
     bool bossLoopActive = false;
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
@@ -796,8 +797,8 @@ int main(int argc, char **argv) {
     float freezeT = 0; // 時間凍結の残り
     int barrierStock = 0; // 障壁の備蓄
     float actionT = 0;
-    const float actionDur = 3.6f;
-    float actionDurNow = 3.6f;
+    const float actionDur = 1.0f;
+    float actionDurNow = 1.0f;
     int actionFx = 0;
     float flyDur = 14.0f;
     float bossDurNow = 8.0f; // BOSS-1専用STG時間(実機8s/shot1s)。道中flyDurとは別管理
@@ -904,6 +905,7 @@ int main(int argc, char **argv) {
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
         draftIdx = 0;
+        xp = 0; xpTickT = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
@@ -1057,6 +1059,7 @@ int main(int argc, char **argv) {
                 else startStage();
             }
         } else if (st == ST_FLY) {
+            xpTickT += rawDt; if (xpTickT >= 5.0f) { xp++; xpTickT -= 5.0f; }
             // STG-5: DRAFT復帰後の自動移動(線形補間 retPx/retPy)を廃止。入力のみで移動、無入力なら位置維持。
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode) {
@@ -1120,7 +1123,7 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
-            if (stateT >= flyDur) { if (bossLoopActive) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; } else setupDraft(); }
+            if (draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
         } else if (st == ST_DRAFT) {
             draftT += rawDt;
             if (!confirmed) {
@@ -1186,7 +1189,7 @@ int main(int argc, char **argv) {
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
-                        actionDurNow = shotMode ? 1.2f : actionDur;
+                        actionDurNow = shotMode ? 0.5f : actionDur;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
                         bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
@@ -1441,7 +1444,7 @@ int main(int argc, char **argv) {
                         b.dead = true; e.hp -= 1;
                         if (e.hp <= 0) {
                             e.dead = true; score += e.kind == 1 ? 150 : 100;
-                            killCount++; // D: 全体リロード1種に絞り。他4種は凍結
+                            killCount++; xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
                             if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
                             if (rng() % 3 == 0) caps.push_back({e.x, e.y});
@@ -1461,7 +1464,7 @@ int main(int argc, char **argv) {
                 float dx = c.x - px, dy = c.y - py;
                 if (!c.dead && dx * dx + dy * dy < 38 * 38) {
                     c.dead = true; score += 50;
-                    hp += 4; if (hp > 100) hp = 100; // 補給で体力回復 (「補給に注意」の実体)
+                    hp += 4; if (hp > 100) hp = 100; xp += 1; // 補給で体力回復 (「補給に注意」の実体)
                     burst(c.x, c.y, GOLD, 10, 220);
                     ftexts.push_back({c.x, c.y - 16, 0.9f, "補給+4", GOLD});
                 }
@@ -1723,9 +1726,10 @@ int main(int argc, char **argv) {
             }
         }
         } // P0 HUD gate end
-        if (st == ST_FLY || st == ST_BOSS) {
-            float k = 1 - stateT / (st == ST_BOSS ? bossDurNow : flyDur);
-            if (k < 0) k = 0;
+        if (st == ST_FLY) {
+            TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, xp / (float)kXpNeed))), 4, WHITE);
+        } else if (st == ST_BOSS) {
+            float k = 1 - stateT / bossDurNow; if (k < 0) k = 0;
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * (1 - k))), 4, WHITE);
         }
 
@@ -1999,7 +2003,7 @@ int main(int argc, char **argv) {
             if (st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
             if (st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
             if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
-            if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.5f) { SaveShot("g1_action.png"); shotAction = true; }
+            if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.2f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_BOSS && !shotBossStg && stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
             if (st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
             if (st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
