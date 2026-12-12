@@ -15,6 +15,8 @@
 #include <vector>
 
 static const int W = 1280, H = 720;
+static const float DIRX[9] = {-0.707f, 0, 0.707f, -1, 0, 1, -0.707f, 0, 0.707f};
+static const float DIRY[9] = { 0.707f, 1, 0.707f,  0, 0, 0, -0.707f,-1,-0.707f};
 
 struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; };
 struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; };
@@ -749,6 +751,7 @@ int main(int argc, char **argv) {
     int gameOverReason = 0; // 1=hit 2=supply
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
+    int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0;
     const int kDrafts = 6;
     bool bossLoopActive = false;
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
@@ -906,6 +909,7 @@ int main(int argc, char **argv) {
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
         draftIdx = 0;
         xp = 0; xpTickT = 0;
+        shieldCharges = 0; shieldRegenT = 0; turretT = 0; rearSpawnT = 6.0f; rearWarnT = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
@@ -997,6 +1001,7 @@ int main(int argc, char **argv) {
         else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
         else lastMsg = "布陣片を2枚確保！";
         score += 100;
+        { bool seenB[9] = {false}; int blueKinds = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
         burst(px, py, WHITE, 30, 320);
         flash = 0.8f;
         confirmed = true; confirmT = 0;
@@ -1094,7 +1099,7 @@ int main(int argc, char **argv) {
                 shootT = 0.12f;
                 // 紅=火力: 弾数と弾速が上がる 碧=磁力で回収寄せは別処理
                 int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60, 0});
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(myTiles.begin(), myTiles.end(), 4) != myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({px + 10, py - 14, 700, -40});
                 if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
                 if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
@@ -1107,6 +1112,23 @@ int main(int argc, char **argv) {
                     ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
                 }
             }
+            {
+              turretT -= rawDt;
+              if (turretT <= 0) {
+                turretT = 0.35f;
+                bool seen[9] = {false};
+                for (int t : myTiles) {
+                  if (TileColor(t) != 0) continue;
+                  int n = TileNum(t);
+                  if (n == 5 || seen[n-1]) continue;
+                  seen[n-1] = true;
+                  if ((int)bullets.size() < 280)
+                    bullets.push_back({px, py, DIRX[n-1]*600, DIRY[n-1]*600});
+                }
+              }
+            }
+            shieldRegenT += rawDt;
+            { bool seenS[9] = {false}; int capB = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
             spawnT -= dt;
             // BOSS-1:道中FLYは雑魚のみ。ボス本体は出さない(予告小影は描画側・旗艦tex)。専用STG=ST_BOSSに分離
             if (spawnT <= 0) {
@@ -1131,6 +1153,24 @@ int main(int argc, char **argv) {
                     enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
                     enemies.push_back({(float)W + 120, ey + 40, -190, 1, 1, 0});
                 }
+            }
+            if (stageNo >= 2) {
+              if (rearWarnT > 0) {
+                rearWarnT -= rawDt;
+                if (rearWarnT <= 0) {
+                  int front = 0, rear = 0;
+                  for (auto& e : enemies) { if (e.vx > 0) rear++; else front++; }
+                  if (rear < std::max(1, front/2)) {
+                    float ey = (float)(150 + rng() % (H - 300));
+                    int k = rng() % 3;
+                    float hpv = (k==1)?3:(k==2)?2:1;
+                    enemies.push_back({-40.0f, ey, 150.0f, hpv, hpv, k});
+                  }
+                }
+              } else {
+                rearSpawnT -= rawDt;
+                if (rearSpawnT <= 0) { rearSpawnT = 6.0f; rearWarnT = 0.4f; }
+              }
             }
             if (shieldT > 0) shieldT -= rawDt;
             if (dodgeT > 0) dodgeT -= rawDt;
@@ -1299,7 +1339,7 @@ int main(int argc, char **argv) {
             if (shootT <= 0 && (int)bullets.size() < 280) {
                 shootT = 0.12f;
                 int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60, 0});
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(myTiles.begin(), myTiles.end(), 4) != myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({px + 10, py - 14, 700, -40});
                 if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
                 if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
@@ -1313,6 +1353,23 @@ int main(int argc, char **argv) {
                     ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
                 }
             }
+            {
+              turretT -= rawDt;
+              if (turretT <= 0) {
+                turretT = 0.35f;
+                bool seen[9] = {false};
+                for (int t : myTiles) {
+                  if (TileColor(t) != 0) continue;
+                  int n = TileNum(t);
+                  if (n == 5 || seen[n-1]) continue;
+                  seen[n-1] = true;
+                  if ((int)bullets.size() < 280)
+                    bullets.push_back({px, py, DIRX[n-1]*600, DIRY[n-1]*600});
+                }
+              }
+            }
+            shieldRegenT += rawDt;
+            { bool seenS[9] = {false}; int capB = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
             // ボス接近→停滞。KO後は弾幕なし(撃破→比べ有利へ)
             if (bossActive) {
                 if (bossX > 950) bossX -= 220 * rawDt;
@@ -1451,6 +1508,7 @@ int main(int argc, char **argv) {
                 if (e.kind == 2) e.y = 330 + sinf(e.t * 2.4f) * 180;
                 if (e.kind == 0) e.y += sinf(e.t * 3.0f) * 30 * dt;
                 if (e.x < -70) e.dead = true;
+                if (e.x > W + 70) e.dead = true;
                 // AE: 敵弾存在保証。kind0/1、FLY/ACTION。式は既存流用、新規絵なし
                 if ((e.kind == 0 || e.kind == 1) && frame % 70 == 0 && (int)bullets.size() < 280 && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                     float dx = px - e.x, dy = py - e.y;
@@ -1499,11 +1557,11 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 30 * 30) {
                         e.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        hp = 0; gameOverReason = 1;
+                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { hp = 0; gameOverReason = 1;
                         flash = 0.9f; shake = 10;
                         burst(px, py, RED, 16, 300);
                         ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
-                        st = ST_GAMEOVER; stateT = 0;
+                        st = ST_GAMEOVER; stateT = 0; }
                     }
                 }
                 for (auto &b : bullets) {
@@ -1512,11 +1570,11 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 24 * 24) {
                         b.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        hp = 0; gameOverReason = 1;
+                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { hp = 0; gameOverReason = 1;
                         flash = 0.5f;
                         burst(px, py, RED, 8, 220);
                         ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
-                        st = ST_GAMEOVER; stateT = 0;
+                        st = ST_GAMEOVER; stateT = 0; }
                     }
                 }
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
@@ -1748,6 +1806,7 @@ int main(int argc, char **argv) {
         } // P0 HUD gate end
         if (st == ST_FLY) {
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, xp / (float)kXpNeed))), 4, WHITE);
+            if (rearWarnT > 0) jp::Text(font, "背後敵!", 8, H/2, 22, RED);
         } else if (st == ST_BOSS) {
             float k = 1 - stateT / bossDurNow; if (k < 0) k = 0;
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * (1 - k))), 4, WHITE);
