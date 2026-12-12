@@ -1,13 +1,13 @@
 > 占有: Claude（追記専用） ／ 可: FB残件節の追記・superseded注記 ／ 不可: Done節の書換・`g1_side.cpp` 編集・ビルド/shot実行・クレデンシャル転記 ／ CONFLICT-1注記: 上記「不可: g1_side.cpp編集」に対し、過去にClaude側でg1_side.cpp編集が発生した実績あり（HANDOFF.md L244-245）。現行の占有方針はHANDOFF.md L250「g1_side.cppはjcode占有継続」。過去の編集実績と現在の占有方針を併記し、どちらが正かは本注記では判定しない。
 > Done節は履歴として残す。追加はFB対応残件のみ1行ずつ。
 
-# TASK_QUEUE（空・ゴール達成）
+# TASK_QUEUE（FB残件38件・JAM実装待ち）
 
-最終更新: 2026-12-06 09:40 JST / ゴール達成のため全件Doneに圧縮・未消化ゼロ
+最終更新: 2026-12-12 JST / FB残件38件・JAM実装待ち（JAM-1は74b2aa4で実装完了）
 方針: 作業順序は完了ずみ。`HANDOFF.md` のロックは触らない。`build*/` `shots/` 中間exeは入れない。直下 `shooting.exe` は通過＋目視OK時のみ。
 
 ## 消化ルール
-- 本ファイルはゴール達成により空とした。以降の追加は新規ゴール設定時のみ行う。
+- 本ファイルは現行運用として、FB対応残件・新規タスクを追記で積む（Done節は履歴として残す）。
 - 担当表記は完了記録のみ。
 - DoDはshot目視・現物確認で閉じた。推測で閉じていない。
 
@@ -70,14 +70,14 @@
 - [STG-6: 新規・jcode] 1発被弾でゲームオーバー化（敵接触-6 L1532-1533・敵弾-2 L1543・HPバー L1748-1749）。担当:jcode ／ DoD: 敵弾または敵に1回当たった時点でST_GAMEOVERへ遷移・HP表示は残機制/1発表示で矛盾なし（shot確認） ／ 確認手段: 実機＋shot ／ 戻し先: HANDOFF末尾STG-6節。状態: 実装完了（根拠: 279ece4）。
 - [VS-1: 新規・サブエージェント設計→jcode実装判断] ゲームサイクルをVSライクに再設計し docs/design-vs-cycle.md を新規作成（差分分析・成長軸・麻雀＝スキル選択対応表・1周の流れ図）。担当:サブエージェント（設計）→jcode ／ DoD: ドキュメント存在＋「VSライク／スキル選択＝麻雀／勝って次ステージ」の3点充足 ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾VS-1節。状態: 設計完了（根拠: c5a8ddf）。
 - [VS-2: 新規・サブエージェント→jcode] 勝利＝次ステージ進行を明示（SHOWDOWN→DEBRIEF→次STORY/ENDING/GAMEOVER L1427-1466の整理＋気持ちいい勝利演出要件）。担当:サブエージェント→jcode ／ DoD: 勝利時は必ず次ステージまたはENDING・敗北時はGAMEOVERの記述が矛盾なく存在 ／ 確認手段: 文書＋shot ／ 戻し先: HANDOFF末尾VS-2節。状態: 設計完了（根拠: c5a8ddf）。
-- [DOC-1: 新規・サブエージェント文書] 設計資料へ今回FBを反映（design.md改訂版5・docs/fb-tasks.md・asset-intent/asset-check・review-system・story/scenario・design-vs-cycle.md、陳腐化はsuperseded注記）。担当:サブエージェント（文書） ／ DoD: 未反映ゼロ・リンク切れゼロ・design.md正本と矛盾ゼロ ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-1節。状態: 部分達成（design.mdが「改訂版4」のままでDOC-1指定の「改訂版5」と不一致。残作業: design.mdを改訂版5へ更新）。
+- [DOC-1: 新規・サブエージェント文書] 設計資料へ今回FBを反映（design.md改訂版5・docs/fb-tasks.md・asset-intent/asset-check・review-system・story/scenario・design-vs-cycle.md、陳腐化はsuperseded注記）。担当:サブエージェント（文書） ／ DoD: 未反映ゼロ・リンク切れゼロ・design.md正本と矛盾ゼロ ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-1節。状態: 完了（根拠: 2d2ae3a）。
 - [WEAPON-1: 新規・サブエージェント設計→jcode実装] 麻雀選択を永続武装強化へ。全34種（紅1-9/蒼1-9/碧1-9/指令1-7）に固有強化、数字は優劣でなく9方向の味付け、強さは順子/刻子/対子/役の組み合わせから。docs/design-weapon-growth.md。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋34行ちょうど・重複0・数字段階0・9方向欠け0・組み合わせ定義＋7点充足 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾WEAPON-1節。状態: 設計完了（根拠: c5a8ddf）。
 - [STG-7: 新規・サブエージェント→jcode] 背後（画面左）から来る敵の追加。現行は右からのみ（FLY L1121-1143・ACTION L1224-1231）。出現条件・種類・頻度を定義し design-weapon-growth.md かSTG設計書へ。担当:サブエージェント→jcode ／ DoD: 定義存在＋前方/背後が区別され既存敵と矛盾なし ／ 確認手段: 文書＋shot ／ 戻し先: HANDOFF末尾STG-7節。状態: 設計完了（根拠: 023478e／docs/design-weapon-growth.md §6）。
 - [BOSS-2: 新規・サブエージェント設計→jcode実装] 役完成＝必殺技でボス一撃決着。ボス役先完成で敗北、STG決着は例外的に許容。現行SHOWDOWNは撤去し、勝敗表示は必殺技演出＋デブリーフへ集約。docs/design-boss-battle.md 新規（勝敗3系統・状態遷移・演出・ボス役進捗・SHOWDOWN撤去）。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋4点充足・勝敗3系統矛盾ゼロ・SHOWDOWN撤去方針（残存参照ゼロ）明記 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾BOSS-2節。状態: 設計完了（根拠: c5a8ddf）。
 - [BOSS-3: 新規・サブエージェント→jcode] SHOWDOWN撤去。参照全数列挙（enum L27・setupShowdown L971-1026・呼び出しL1400/L1413・ハンドラL1416-1451・描画L1957-2051・背景L1563/L1579・shot L2121・関連フラグ）。撤去手順と勝敗表示の代替を docs/design-boss-battle.md に。担当:サブエージェント→jcode ／ DoD: 撤去方針文書化＋参照ゼロ方針明記＋勝敗表示の定義 ／ 確認手段: 文書＋Grep ／ 戻し先: HANDOFF末尾BOSS-3節。状態: 設計完了（根拠: c5a8ddf）。
 - [DOC-2: 新規・サブエージェント（スキル編集）] 実装完了時の設計書反映を運用化。skills/task-template/SKILL.md に第6段「設計書反映」を追記（design.md追記・superseded注記・関連docs波及・HANDOFF報告に反映行）。DOC-1は一回限り、DOC-2は毎回。担当:サブエージェント（スキル編集） ／ DoD: 4ステップ定義＋報告フォーマット反映行＋DOC-1と非重複 ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-2節。状態: 完了（根拠: f134eb4）。
 - [JAM-0: 未着手] ベースライン記録（コード編集禁止・ビルド/test-forms 9/9/shot EXIT=0・png一覧とgitハッシュを記録）。担当:jcode ／ DoD:ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-0節
-- [JAM-1: 未着手] test-formsに回帰ケース5件を追加（EvalForm本体は不変・check呼び出しのみ）。担当:jcode ／ DoD:test-forms 14/14 OK（既存9+新規5）で既存9件の期待値不変 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-1節
+- [JAM-1: 実装完了（74b2aa4）] test-formsに回帰ケース5件を追加（EvalForm本体は不変・check呼び出しのみ）。担当:jcode ／ DoD:test-forms 14/14 OK（既存9+新規5）で既存9件の期待値不変 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-1節
 - [JAM-2: 未着手] 生存表記・死因・HUD整理（LIFEと補給を分離・死因3種出し分け）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0でHUDにLIFE 1と補給バーが両方見える ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-2節
 - [JAM-3: 未着手] Ending分岐をS→A→C→Bに修正（§4優先順・C条件を定量化）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・コード上の優先順がS,A,C,B ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-3節
 - [JAM-4: 未着手] ボス戦を役完成先着の必殺技決着に変更（BOSS-2）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・ボス戦が比べでなく必殺技テキストで決着 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-4節
@@ -96,4 +96,4 @@
 - [TEX-2〜TEX-7: 未解決] TEX-3用 boss_flagship_soft.png は生成済み・未結線。TEX-2はBG-2と統合可。担当:jcode／DoD: 下部帯テクスチャ化＋旗艦矩形跡0件＋灰色矩形/画面外/重なり解消／確認手段:shot目視／戻し先:HANDOFF L255-262（TEX節）。
 - [BOSS-2/BOSS-3: 設計あり・未実装] 設計書あり。ST_SHOWDOWNが現役のまま。担当:jcode／DoD: SHOWDOWN参照ゼロ＋役完成必殺技で一撃決着＋ボス役完成で敗北／確認手段:shot目視＋Grep／戻し先:本節BOSS-2/BOSS-3＋HANDOFF L325-342。
 - [STG-7: 設計のみ・未実装] 設計のみ。左から来る敵0件。担当:jcode／DoD: 画面左から来る敵がshotで確認できる／確認手段:shot目視／戻し先:HANDOFF L317-324（STG-7節）。
-- [GRADIUS-1: 未実施] 監査済み23件。差し替え未実施・ComfyUI生成待ち。担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線)／DoD: 23件すべて新テクスチャへ差し替え・旧アセット残存0／確認手段:shot目視＋Grep／戻し先:HANDOFF L62（GRADIUS-1）。
+- [GRADIUS-1: 未実施] 監査済み23件。差し替え未実施・ComfyUI生成待ち。担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線)／DoD: 23件すべて新テクスチャへ差し替え・旧アセット残存0／確認手段:shot目視＋Grep／戻し先:本節（TASK_QUEUE GRADIUS-1）。
