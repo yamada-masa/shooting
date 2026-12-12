@@ -368,7 +368,7 @@
     これが失敗したら以降のタスクに進まず報告して停止。
   - DoD: ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（ベースライン記録・JAM-11回帰で14/14確認）
 
 - [JAM-1: test-forms に回帰ケースを追加（挙動変更なし）]
   - 目的: 後続タスクの安全網。EvalForm本体は変更禁止。check呼び出しの追加のみ。
@@ -411,7 +411,7 @@
     文言: DEBRIEF検索「TextFormat("体力 %d", hp)」→「TextFormat("補給 %d", hp)」／ENDING敗北検索「TextFormat("体力 %d で帰還", hp)」→「TextFormat("補給 %d で帰還", hp)」／LoseReason検索「return "体力差";」→「return "同格";」
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。shotのHUDに LIFE 1 と補給バーが両方見える。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（280f26c）
 
 - [JAM-3: Ending分岐を S→A→C→B に修正]
   - 目的: design.md §4の優先順に合わせる。C条件を定量化。
@@ -426,7 +426,7 @@
     注意: allyHelp は Ending条件から外す（Bはelse）。変数allyHelp自体は削除しない。
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。コード上で優先順が S,A,C,B になっている。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（d7c96d1）
 
 - [JAM-4: ボス戦を「役完成先着の必殺技決着」に変更（BOSS-2）]
   - 目的: 3回戦比べを廃止し、役完成先着で即決着。ST_SHOWDOWNの削除はタスク5。
@@ -493,7 +493,7 @@
     4-8 旧経路の無効化: ST_FLY内の「if (stateT >= flyDur) { if (bossLoopActive) { ... st = ST_DISCARD; } else setupDraft(); }」はタスク6で置換するため今は維持。setupShowdown / ST_SHOWDOWNハンドラ / 描画は削除しない（タスク5で削除）。ST_DISCARDからは呼ばれなくなる。startStageとST_ACTION末尾の bossRound/bossWins/bossLosses リセット行は残す。
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。ボス戦が「比べ」ではなく必殺技テキストで決着する。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（a579ad3）
 
 - [JAM-5: SHOWDOWN完全撤去＋shot更新（BOSS-3）]
   - 目的: 旧比べ経路の残骸をゼロにする。shot台帳を新フローに合わせる。
@@ -526,7 +526,7 @@
     }
   - DoD: grep「ST_SHOWDOWN|setupShowdown|kBossRounds|bossWins|bossLosses|bossRoundMsg」= 0件。ビルド+test-forms 14/14+shot EXIT=0。shot一覧に g1_special.png があり勝利テキストが写る。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（b5215ee）
 
 - [JAM-6: ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮]
   - 目的: ドラフト発火を布陣片ゲージ化（VS-1）＋ACTION短縮。
@@ -549,7 +549,7 @@
     startStageリセット: 検索「draftIdx = 0;」（startStage内）の直後に「xp = 0; xpTickT = 0;」
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。FLYのバーがXP割合。放置でも5秒+1でドラフトが発火する（ソフトロックなし）。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（7508be0）
 
 - [JAM-7: ボスCPUの取得をスコアリング化（AI-1）]
   - 目的: confirmDraft の残り7枚シャッフル配布を、ボス最良2枚取得に変更。
@@ -575,7 +575,7 @@
     注意: BestPair は static 関数なので呼び出し可。配布順（rest[0..1]→boss / [2..3]→third / [4..5]→ally / [6]→流し）は既存のまま。
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。シャッフルがボス取得から消えている。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（45b1301）
 
 - [JAM-8: Stage2スクリプト負け＋リナ救済]
   - 目的: 指令異常集積→三核完成→救済の既定イベント。天元先完成なら通常勝利。
@@ -591,7 +591,7 @@
     8-4 警告整合: 検索「警告:指令%d枚目 敵旗艦集積中」は既存維持（draftIdx>=3で表示）。
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。Stage2で指令6枚到達→三核→救済テキスト→勝利扱いデブリーフ。hpが30減る。rescueUsed時EndingはB固定。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（cad77eb）
 
 - [JAM-9: 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）]
   - 目的: 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）。
@@ -647,7 +647,7 @@
     - 描画: rearWarnT > 0 のとき左端に「jp::Text(font, "背後敵!", 8, H/2, 22, RED);」
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。シールド所持時に1被弾目で死なない。Stage2で背後敵が左から出る。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（571efd3）
 
 - [JAM-10: 背景の黒ベタ廃止（BG-1〜4・既存アセットのみ）]
   - 目的: 暗色ベタ・暗色グラデ・下部帯をテクスチャに置換。新規画像生成は禁止。
@@ -668,7 +668,7 @@
     （GAMEOVERの {20,0,0,200} と ST_SPECIAL の {0,0,0,120} は演出用として維持）
   - DoD: ビルド+test-forms 14/14+shot EXIT=0。shot全枚で下部帯にground_strip、背景にbg_nebulaが全面、STORY/TITLE/DRAFT/DEBRIEFに黒ベタが残らない。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（db71512）
 
 - [JAM-11: 最終回帰＋設計書反映（このタスクのみdocs編集可）]
   - 目的: 最終回帰＋設計書反映（このタスクのみdocs編集可）。
@@ -683,6 +683,28 @@
     5. 報告: 全DoD一覧 + 未達項目 + ユーザーが実機で確認すべき7項目（被弾死/シールド防御/XP発火/ボス先着決着/Stage2救済/背後敵/Ending分岐）
   - DoD: 1〜5の全項目達成（test-forms 14/14 OK・shot EXIT=0＋png一覧一致・grep 0件・docs追記・最終報告7項目）。
   - 担当: jcode ／ 確認手段: ビルド+test-forms 14/14+shot EXIT=0 ／ 戻し先: 本節
-  - 状態: 未着手
+  - 状態: 完了（最終回帰14/14・shot11枚・grep0件・design.md/HANDOFF反映。実機7項目は残件）
 
 - [GRADIUS-1: 待ち（ComfyUI生成待ち）] docs/asset-gradius-review.md の差し替え23件を新テクスチャへ ／ 担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線) ／ DoD:23件差し替え・旧アセット残存0 ／ 確認手段:shot目視＋Grep ／ 戻し先:本節 ／ 状態:待ち（ComfyUI生成待ち）
+
+## 2026-12-12 アセット結線依頼（Claude→jcode）
+- [WIRE-1: BG-1背景全面敷き] 検索: `TexGradV(0, 0, W, H, top, bot);` → 削除し、検索 `if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});` を alpha 255 に変更して ClearBackground 直後に移動。bg_space_rich.png（ロードパス追加）を使うこと。DoD: shot全枚で背景に bg_space_rich が全面に乗り、暗色グラデが透けない／担当:jcode／確認: shot目視＋Grep／状態: 未着手
+- [WIRE-2: BG-2下部帯] 検索: `TexDarkPanel(0, 620, (float)W, 100, WHITE);` → ground_strip（ground_strip_comfy.png を推奨。実物を見て決めること）で描画。DoD: 下部帯が地面テクスチャになる／担当:jcode／確認: shot目視／状態: 未着手
+- [WIRE-3: BG-3全面黒オーバーレイとパネル] 検索: `TexSolid(0, 0, W, H, {0, 0, 0, 150});` 等の全面行（150/200/160/{0,0,20,130}）→ panel_dark.png で置換する。GAMEOVER用 {20,0,0,200} と ST_SPECIAL用 {0,0,0,120} は演出用として維持。暗色パネル（jcode側の TexDarkPanel/TexBluePanel 実装）も panel_dark 系へ寄せる。DoD: STORY/TITLE/DRAFT/DEBRIEFに黒ベタが残らない／担当:jcode／確認: shot目視／状態: 未着手
+- [WIRE-4: TEX-3旗艦フェザー] boss_flagship_soft.png をロードし、旗艦描画箇所（g1_action/g1_boss1/g1_boss2/g1_showdown の旗艦）で使う。DoD: 矩形切り取り直線が見えない／担当:jcode／確認: shot目視／状態: 未着手
+- [WIRE-5: band系差し替え] band_dark.png→band_dark_tex.png、band_blue.png→band_blue_tex.png へパスを置き換える。DoD: 旧band画像が残らない／担当:jcode／確認: Grep＋shot／状態: 未着手
+- [WIRE-6: vignette] 任意。周辺減光を最前面に薄く重ねるかはjcode判断。不要な場合はジャム限定で見送り可。DoD: 勝手に追加しないこと（判断をjam-decisionsへ1行）
+
+## 2026-12-12 JAM-1〜10 完了報告（JAM-11）
+- JAM-11最終回帰（本節追記時点）: `cmake --build raylib_proto/build_fresh2 --target game_side` EXIT=0（ninja no work to do）。`raylib_proto/build_fresh2/game_side.exe --test-forms` は14件 ALL OK EXIT=0。`--shot` は EXIT=0 で11枚（g1_title / g1_story / g1_story2 / g1_story3 / g1_draft / g1_action / g1_bossstg / g1_discard1 / g1_discard2 / g1_special / g1_debrief）が 2026-12-13 00:02〜00:03 に再生成され、過不足・陳腐化なし。grep `ST_SHOWDOWN` / `setupShowdown` / `kBossRounds` / `bossWins` / `bossLosses` は `raylib_proto/src/g1_side.cpp` で各0件。`g1_side.cpp` は本タスクで無編集（diff空）。コミット/プッシュはなし（コーディネータが状態反転を判断）。
+- JAM-1（ベースライン・テスト）: `74b2aa4` test-forms回帰5件を追加しEvalForm本体は不変。DoD根拠: 以後の各JAMで test-forms 14/14（既存9＋新規5）・shot EXIT=0 を維持。JAM-11回帰でも14/14 ALL OK。
+- JAM-2（生存表記・死因・HUD整理）: `280f26c`。`gameOverReason` / `LoseReason` を導入し、HUDでLIFEと補給を分離（`LIFE 1`固定＋補給値表示）。DoD根拠: ビルド+test-forms 14/14+shot EXIT=0、死因文言（被弾撃墜／ボス必殺技／補給切れ）をコードで確認（`g1_side.cpp` L753・L2065）。
+- JAM-3（Ending分岐）: `d7c96d1` EndingをS→A→C→B優先順に修正。DoD根拠: コード上の判定順がS,A,C,B（L2040-2045、救済時B固定L2046）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-4（ボス戦必殺技決着）: `a579ad3` `resolveBattle` / `ST_SPECIAL` を導入し役完成先着で決着。DoD根拠: ボス戦が比べでなく必殺技テキストで決着する経路をコードで確認（L1012-1024）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-5（SHOWDOWN撤去）: `b5215ee` SHOWDOWN完全撤去＋shot更新。DoD根拠: grep対象5語が `g1_side.cpp` で0件（JAM-11再確認）、shot一覧に `g1_special.png` あり、旧 `g1_showdown.png` / `g1_boss1.png` / `g1_boss2.png` は削除済み（同コミットstat）。
+- JAM-6（XPゲージ化）: `7508be0` 布陣片ゲージ（`kXpNeed=20`・`kDrafts=6`）＋ACTION短縮、shot条件 `actionT>0.2`（L2083）。DoD根拠: FLYバーがXP割合で表示され（L1805）、`xp>=kXpNeed`でドラフト発火（L1184）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-7（CPUスコアリング）: `45b1301`（+17/-1）ボス配牌を `bscore` 降順ソートに変更しシャッフルを撤去。DoD根拠: `git show` で `std::shuffle` 削除と `std::sort`＋`bscore`（ペア+3・隣接順子+2・同色3枚以上+1・Stage2字牌+5・Stage3妨害+4）を確認。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-8（Stage2救済）: `cad77eb`（`g1_side.cpp` +5行）Stage2で指令6枚到達→三核強制完成、救済で勝利扱い＋補給-30、救済時Ending B固定。DoD根拠: 同コミットメッセージに検証記録（build EXIT=0・test-forms 14/14・shot EXIT=0・11枚再生成）、コードはL1013および強制完成ブロックで確認。
+- JAM-9（武装ライト＋背後敵）: `571efd3`（+65/-6）紅砲座（9方向自動発射）＋蒼シールド（被弾時1消費で生存、6秒で1回復）＋Stage2以降の背後敵（左から右行・「背後敵!」警告）。DoD根拠: コードで砲座L1118-1130・シールドL1006/L1133/L1562・背後敵L1159-1175を確認。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-10（BG全面テクスチャ）: `db71512`（+13/-14）背景全面・下部地面帯・パネルテクスチャ置換。DoD根拠: `DrawTexture(texBg,...,alpha255)`（L1606）・地面描画（L1620）・パネル置換箇所をコードで確認。ビルド+test-forms 14/14+shot EXIT=0、shot全11枚再生成。
+- 未達・残件（正直な一覧）: 手動プレイ通し確認（CY-2実機パス）は未確認のまま（`design.md` §7・TASK_QUEUEに残件明記）。本タスクの自動回帰（build/test-forms/shot/grep）は全通過したが、実機での被弾死／シールド防御／XP発火／ボス先着決着／Stage2救済／背後敵／Ending分岐の体感確認はユーザーの実機確認7項目として報告に残す。WIRE-1〜6（別セッション追記分）は本報告の対象外で未着手のまま。

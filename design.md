@@ -173,6 +173,7 @@
 ### 3-6 生き残り（被弾・補給・ゲームオーバー）
 
 * **被弾1回でゲームオーバー。** HP制（HP100・被弾-6/-2）は廃止。
+* superseded: 2026-12-12 旧「HP被弾-6/-2」ダメージ制は1被弾死亡＋蒼シールド（STG-4/6＋JAM-9）に置換済み。現行は被弾1回でGAMEOVER、蒼シールド保持時のみ1消費で生存する。
 * **補給ゲージが0になった時点でもゲームオーバー。** 補給は上限100・下限0。ラン開始100、ドラフト確定-3/-4、同一ドラフト紅2枚-4、蒼2枚+8、カプセル+4、ボス勝利+10、Stage2救済で次ステージ開始-30（`docs/spec-jam-v0.1.md` §5.2）。増減量の正はspecとする。
 * ゲームオーバー時はそのステージ最初からやり直し。デッキは7割で完成しても生き残らないと次に進めない圧力にする。
 * superseded: 2026-12-12 旧「船体HP100開始。各ステージの自動進行で10〜15削れる。編成比べ負けで差×8＋10削れる。裏ボス負けで追加20削れる。スクリプト負けは一律半減（端数切り捨て）」「補給Pt3開始。紅の強い連携を使うと1減る。0になると火力半減。翡翠のチップを取るか裏ボスなしクリアで+2回復」「回復は蒼チップ・蒼一色・防御陣形などで取る。強い染めを狙いたくてもHP30切りで蒼を取らざるを得ない外れ選択が生まれる」「HP0でゲームオーバー（撃墜）。救済なし」はHP制のため廃止。現行は被弾1回GAMEOVER＋補給0 GAMEOVER。
@@ -220,6 +221,7 @@
 * **Ending C（影の暗殺者）：** 救済を受けておらず、最終デッキ14枚のうち**碧6枚以上**で静かに破壊。
 * **GameOver（撃墜）：** 被弾1回または補給0。陣形表示なし。コンティニュー可。
 * **優先順位は S → A → C → B**（上から判定）。どれも勝利扱い。GameOverだけ敗北。
+* superseded: 2026-12-12 旧「Ending S,A,B,C」優先案は Ending S,A,C,B（JAM-3）に置換済み。本行の現行優先順 S→A→C→B が正（コード判定も同順）。
 * **Stage2救済通過時はEnding上限B**（S/A/Cの条件を満たしてもBに固定）。
 * superseded: 2026-12-12 旧「最終結末は…残りHPで分岐」「Ending S…通算HP50以上」「Ending A…HP十分」「GameOver…HP0」はHP制廃止に伴い廃止。現行の条件・数値は `docs/spec-jam-v0.1.md` §5.4 を正とする。
 
@@ -302,6 +304,7 @@
 * **最上位正本:** `docs/spec-jam-v0.1.md` §0 の決定表（DEC-01〜DEC-13）が本企画書より優先する。相違する場合はspecを採用する。
 * **実装済み（コード側・根拠: HANDOFF 2026-12-11 jcode完了確認 / commit `2f9745c` push済み）**:
   * **BOSS-1（ボス戦ループ）**: `ST_BOSS→ST_DISCARD(捨て1/引き1)→ST_SHOWDOWN(比べ)×3回`（`kBossRounds=3`）で通算勝敗決着。判定は既存EvalFormを維持（進行のみ変更）。
+* superseded: 2026-12-12 旧「3回戦比べ（kBossRounds=3・通算勝敗）」は役完成先着必殺技（JAM-4/5）に置換済み。現行は `resolveBattle` → `ST_SPECIAL` で決着し、SHOWDOWN系はコードから撤去済み。
   * **TEX-1/ASSET-1（テクスチャパス/アセット結線）**: `g1_side.cpp` 内の `DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient` 系を0件化。`boss_battle.png` を Load/Draw/Unload 結線。build / test-forms ALL OK (9/9) / `--shot` EXIT=0。
   * **STG分離（2026-12-11時点の実装記録）**: `ST_FLY` / `ST_ACTION` / `ST_BOSS` / `ST_DRAFT` / `ST_DISCARD` / `ST_SHOWDOWN` が分離した状態機械として実装済み（`g1_side.cpp` enum State）。
   * superseded: 2026-12-12 上記「ST_ACTIONが分離実装」は履歴。`ST_ACTION` と `ST_SHOWDOWN` は廃止し、ドラフト確定後1秒演出／ボス役完成による `ST_DEBRIEF` 集約へ置換する（`docs/spec-jam-v0.1.md` §1）。
@@ -329,6 +332,19 @@
 | 13 | 前面お試し・図鑑フル画面はカット | §3-3、§5、§6 |
 
 * **superseded（履歴は残すが現行判断の根拠にしない）**: §2/§4/§6/§7の一部状態名・フロー記述には旧称/旧案が残る。現行の実装遷移は HANDOFF 実装報告と `g1_side.cpp` を正とし、勝敗分岐の目標案は `docs/design-vs-cycle.md` を参照。TEX-1でプリミティブ撤去済みでも、VIS-1の見た目NG（TEX-2〜4）は未解決として扱う。
+
+### 2026-12-12 ジャムv0.1実装: XPゲージ20/6回・役完成先着必殺技・SHOWDOWN撤去・補給/LIFE分離・Ending S,A,C,B・CPUスコアリング・Stage2救済・紅砲座/蒼シールド/背後敵・BG全面テクスチャ
+
+* JAM-11最終回帰（2026-12-12）で確認した実装事実。根拠は `raylib_proto/src/g1_side.cpp` と各JAMコミット。
+* XPゲージ: `kXpNeed=20`（L755）で布陣片が貯まるとドラフト発火し、`kDrafts=6`（L757）上限。敵撃破で`xp+=2`・カプセル回収で`xp+=1`（L1527・L1547）、FLY画面上端にXP割合バー表示（L1805）。
+* 役完成先着必殺技: `resolveBattle`（L1012-1024）が役完成（result=1）／ボス役完成（result=2）／STG撃破（result=3）を`ST_SPECIAL`へ集約し、EvalForm不変で決着する。
+* SHOWDOWN撤去: `ST_SHOWDOWN` / `setupShowdown` / `kBossRounds` / `bossWins` / `bossLosses` は`g1_side.cpp`で各0件（JAM-11 grep確認）。shotに`g1_special.png`がある。
+* 補給/LIFE分離: HUDは`LIFE 1`固定表示（L1786）と補給値（内部変数`hp`・上限100表示・バーL1787-1789）を分離。`gameOverReason`（L753: 1=hit / 2=supply、3=boss必殺技を`resolveBattle`で設定）で死因表示を出し分け、GAMEOVER文言は被弾撃墜／ボス必殺技／補給切れ（L2065）。
+* Ending S,A,C,B: 判定順はS（`score>=3000`かつ補給50以上）→A（補給70以上または`score>=1000`）→C（碧6枚以上）→B（その他）（L2040-2045）。救済時はB固定（L2046）。
+* CPUスコアリング: ボス取得はシャッフルでなく`bscore`降順ソート（JAM-7 `45b1301`。ペア+3・隣接順子+2ずつ・同色3枚以上+1・Stage2字牌+5・Stage3プレイヤー最良ペア妨害+4）。
+* Stage2救済: Stage2で指令牌6枚到達時にボス手を三核完成形へ強制置換（JAM-8 `cad77eb`）。`resolveBattle`でresult=2・Stage2なら救済フラグ・補給-30（下限1で維持）・result=5の勝利扱い（L1013）。EndingはB上限。
+* 紅砲座／蒼シールド／背後敵: 紅砲座は手持ちの紅種別ごとに9方向へ自動発射（0.35秒間隔、L1118-1130。紅5を除く種別のみ）。蒼シールドは蒼種別数＝残量上限・6秒で1回復（L1006・L1133）、被弾時に1消費して「シールド防御」表示で生存（L1562・L1575）。なければ1被弾でGAMEOVER。背後敵はStage2以降で6秒周期・予兆0.4秒後に画面左から右行で出現（L1159-1175）、FLY中に「背後敵!」警告（L1806）。
+* BG全面テクスチャ: 背景は`DrawTexture(texBg,0,0,alpha255)`をClearBackground直後に全面描画（L1606、JAM-10 `db71512`）。下部帯は地面テクスチャ描画（L1620・なければ暗色パネルへフォールバック）。全面黒オーバーレイ箇所はパネルテクスチャへ置換。GAMEOVER用オーバーレイと`ST_SPECIAL`演出用は維持。
 
 ## 9. 参照ドキュメント
 
