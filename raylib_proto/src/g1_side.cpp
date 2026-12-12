@@ -85,7 +85,7 @@ static bool gHasTile[4] = {false, false, false, false};
 static Texture2D gT_BandDark = {0}, gT_BandBlue = {0}, gT_GaugeBg = {0}, gT_GaugeBar = {0};
 static Texture2D gT_HpBack = {0}, gT_HpBar = {0}, gT_Star = {0}, gT_Glow = {0};
 static Texture2D gT_BSelf = {0}, gT_BFoe = {0}, gT_Cap = {0}, gT_BossBack = {0};
-static Texture2D gT_Beam = {0}, gT_Sel = {0}, gT_SelW = {0}, gT_BossBat = {0};
+static Texture2D gT_Beam = {0}, gT_Sel = {0}, gT_SelW = {0}, gT_BossBat = {0}, gT_Ground = {0}, gT_PanelDark = {0};
 static inline void TexDraw(Texture2D tt, float x, float y, float w, float h, Color tint) {
     if (tt.id == 0 || w <= 0 || h <= 0) return;
     DrawTexturePro(tt, {0, 0, (float)tt.width, (float)tt.height}, {x, y, w, h}, {0, 0}, 0, tint);
@@ -681,6 +681,8 @@ int main(int argc, char **argv) {
         loadOne("raylib_proto/assets/img/select_frame.png", "assets/img/select_frame.png", "img/select_frame.png", gT_Sel);
         loadOne("raylib_proto/assets/img/select_frame_w.png", "assets/img/select_frame_w.png", "img/select_frame_w.png", gT_SelW);
         loadOne("raylib_proto/assets/img/boss_battle.png", "assets/img/boss_battle.png", "img/boss_battle.png", gT_BossBat);
+        loadOne("raylib_proto/assets/img/ground_strip.png", "assets/img/ground_strip.png", "img/ground_strip.png", gT_Ground);
+        loadOne("raylib_proto/assets/img/panel_dark.png", "assets/img/panel_dark.png", "img/panel_dark.png", gT_PanelDark);
         const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
         for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }
         const char *cE0[] = {"raylib_proto/assets/img/enemy_0.png", "assets/img/enemy_0.png", "img/enemy_0.png"};
@@ -1601,6 +1603,7 @@ int main(int argc, char **argv) {
         if (shake > 0) { shx = (float)((rng() % 100) / 100.0 - 0.5) * shake; shy = (float)((rng() % 100) / 100.0 - 0.5) * shake; }
         BeginDrawing();
         ClearBackground({4, 7, 20, 255});
+        if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
         Color top = {14, 22, 52, 255}, bot = {5, 9, 26, 255};
         // STG監査反映: Stage進行で色替え（draftIdx分岐は維持・判定不変）
         if (stageNo == 2) top = {28, 30, 58, 255};
@@ -1609,18 +1612,12 @@ int main(int argc, char **argv) {
         if (draftIdx >= 3) top = {40, 20, 34, 255};
         if (st == ST_ENDING) top = {52, 18, 30, 255};
         if (st == ST_BOSS) top = {64, 14, 22, 255}; // BOSS-1専用STGは赤系
-        TexGradV(0, 0, W, H, top, bot);
-        if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});
         TexGlow(1050, 150, 120, {50, 70, 130, 255});
         for (auto &s : stars) {
             Color c = s.layer == 0 ? Color{70, 90, 140, 255} : (s.layer == 1 ? Color{140, 170, 220, 255} : WHITE);
             TexStar((float)((int)(s.x + shx)), (float)((int)s.y), (float)((int)s.s), c);
         }
-        for (int x = -80; x < W + 80; x += 160) {
-            float wx = x - fmodf(scroll * 0.4f, 160);
-            TexTri(wx + shx, 620, wx + 80 + shx, 500, wx + 160 + shx, 620, {18, 28, 58, 255});
-        }
-        TexDarkPanel(0, 620, (float)W, 100, WHITE);
+        if (gT_Ground.id) TexDraw(gT_Ground, 0, 620, (float)W, 100, WHITE); else TexDarkPanel(0, 620, (float)W, 100, WHITE);
         TexDraw(gT_GaugeBar, 0, 620, (float)W, 3, WHITE);
 
         // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
@@ -1814,7 +1811,7 @@ int main(int argc, char **argv) {
 
         if (st == ST_STORY) {
             // FB対応: ブリーフィング往復3ページ（0:目的 1:駆け引き 2:操作）。顔グラ付き・判定不変
-            TexSolid(0, 0, W, H, {0, 0, 0, 150});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
             TexBluePanel(0, 160, (float)W, 300, WHITE);
             TexSolid(0, 160, W, 3, SKYBLUE);
             TexSolid(0, 457, W, 3, SKYBLUE);
@@ -1855,7 +1852,7 @@ int main(int argc, char **argv) {
                 // CY-1(4): パッド対応。pad::Special()（Y/C）に一本化
                 if (pad::Special()) { catalogFront = !catalogFront; saveCatalog(); }
             }
-            TexSolid(0, 0, W, H, {0, 0, 0, 200});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 200});
             TexBluePanel(0, 180, (float)W, 260, WHITE);
             TexSolid(0, 180, W, 3, SKYBLUE);
             TexSolid(0, 437, W, 3, SKYBLUE);
@@ -1889,7 +1886,7 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_DRAFT) {
-            TexSolid(0, 0, W, H, {0, 0, 20, 130});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 20, 130});
             TexDarkPanel(0, 90, (float)W, 560, WHITE);
             TexSolid(0, 90, W, 3, GOLD);
             TexSolid(0, 647, W, 3, GOLD);
@@ -1978,7 +1975,7 @@ int main(int argc, char **argv) {
 
         if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。左右で選択・決定で捨てる
-            TexSolid(0, 0, W, H, {0, 0, 0, 160});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 160});
             jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 90, 28, GOLD);
             FormResult cur = EvalForm(myTiles);
             jp::TextC(font, cur.name.c_str(), W / 2, 125, 22, LIGHTGRAY);
@@ -2015,7 +2012,7 @@ int main(int argc, char **argv) {
 
         if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。2ページ往復・判定不変
-            TexSolid(0, 0, W, H, {0, 0, 0, 150});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
             TexBluePanel(0, 180, (float)W, 260, WHITE);
             TexSolid(0, 180, W, 3, GOLD);
             TexSolid(0, 437, W, 3, GOLD);
@@ -2036,7 +2033,7 @@ int main(int argc, char **argv) {
         }
 
         if (st == ST_ENDING) {
-            TexSolid(0, 0, W, H, {0, 0, 0, 150});
+            if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
             // ST-4: Ending S/A/B/C＋GameOverの分岐をStage通算で確定。文言1行案（数字なし）
             const char *endRank = "作戦成功！";
             if (endWin == 1) {
@@ -2124,6 +2121,8 @@ int main(int argc, char **argv) {
     if (gT_Sel.id) UnloadTexture(gT_Sel);
     if (gT_SelW.id) UnloadTexture(gT_SelW);
     if (gT_BossBat.id) UnloadTexture(gT_BossBat);
+    if (gT_Ground.id) UnloadTexture(gT_Ground);
+    if (gT_PanelDark.id) UnloadTexture(gT_PanelDark);
     if (hasSelf) UnloadTexture(texSelf);
     if (hasEn0) UnloadTexture(texEn0);
     if (hasEn1) UnloadTexture(texEn1);
