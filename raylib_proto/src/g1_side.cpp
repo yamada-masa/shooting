@@ -1,5 +1,5 @@
 // g1: 横スクロール x 強奪ドラフト試作 (gradius-like + hidden draft)
-// TITLE→AUTO_FLY→DRAFT_9TO2→ACTION_PLAY x6→SHOWDOWN→ENDING/GAMEOVER
+// TITLE→AUTO_FLY→DRAFT_9TO2→ACTION_PLAY x6→SPECIAL→DEBRIEF→ENDING/GAMEOVER
 // 1280x720, jp:: + pad::, --shot で4枚保存, bullets<300 particles<600
 // 表示は戦術チップと陣形名のみ (麻雀用語は画面に出さない)
 #include "raylib.h"
@@ -24,12 +24,11 @@ struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
 // AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
-enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIAL, ST_DISCARD, ST_SHOWDOWN, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
+enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIAL, ST_DISCARD, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
 // BOSS-1設計: 道中STG(ST_FLY/ST_ACTION)とボス専用STG(ST_BOSS)を分離。
 // 道中=雑魚のみ/旗艦は予告小影。ボス=雑魚なし/戦闘本体のみ。
-// 循環: ST_BOSS(専用STG)→ST_DISCARD(1枚捨て)→1枚引き→ST_SHOWDOWN(比べ)をN=3回。
-// N=3固定/勝敗蓄積/決着は通算勝敗。EvalForm不変。HPは100+被弾-6/-2体系と整合
-// (周回小増減+4/-4、決着+10/-30)。
+// 循環: ST_BOSS(専用STG)→ST_DISCARD(捨て→引き→陣形判定)を繰り返し、先に完成した側の必殺技で決着。
+// EvalForm不変。決着はresolveBattle経由(ST_SPECIAL)。
 struct GameState { int hp = 100; int score = 0; int draftIdx = 0; std::vector<int> wall; std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles; };
 
 // ---- 隠し論理: 34種 (表記はチップのみ) ----
@@ -613,7 +612,7 @@ int main(int argc, char **argv) {
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
-    // ASSET-1: 戦闘ボス本体 (boss_battle.png・赤重装甲512x256)。戦闘描画用・予告/SHOWDOWN旗艦はtexBossのまま
+    // ASSET-1: 戦闘ボス本体 (boss_battle.png・赤重装甲512x256)。戦闘描画用・予告/旗艦はtexBossのまま
     Texture2D texBossBattle = {0};
     bool hasBossBattle = false;
     {
@@ -624,7 +623,7 @@ int main(int argc, char **argv) {
         };
         for (auto p : candsB) if (FileExists((char *)p)) { texBossBattle = LoadTexture(p); hasBossBattle = (texBossBattle.id != 0); break; }
     }
-    // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／SHOWDOWNデブリーフィング用）。無ければ文字のみ既存のまま
+    // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／DEBRIEFデブリーフィング用）。無ければ文字のみ既存のまま
     Texture2D texRina = {0}, texRival = {0}, texRinaSmile = {0}, texRinaAngry = {0}, texRinaSad = {0}, texRivalAngry = {0};
     bool hasRina = false, hasRival = false, hasRinaSmile = false, hasRinaAngry = false, hasRinaSad = false, hasRivalAngry = false;
     {
@@ -750,13 +749,8 @@ int main(int argc, char **argv) {
     int gameOverReason = 0; // 1=hit 2=supply
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     const int kDrafts = 6;
-    const int kBossRounds = 3;
-    int bossRound = 0;
-    int bossWins = 0;
-    int bossLosses = 0;
     bool bossLoopActive = false;
-    std::string bossRoundMsg;
-    bool bossKo = false; // BOSS-1:当回戦STGでボス撃破→比べ有利。ST_BOSS突入毎に初期化
+    bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
     int battleResult = 0;   // 1=自役完成 2=ボス役完成 3=STG撃破 5=リナ救済
     float specialT = 0;
     bool rescueUsed = false;
@@ -767,7 +761,7 @@ int main(int argc, char **argv) {
     int storyPage = 0; // ブリーフィング往復ページ
     float debriefT = 0;
     int debriefPage = 0;
-    // ST-1: Stage進行の器。1..3で全3話を回す。STORY導入→6ドラフト→SHOWDOWN→次STORY→…→Ending
+    // ST-1: Stage進行の器。1..3で全3話を回す。STORY導入→6ドラフト→ボス戦→次STORY→…→Ending
     int stageNo = 1; // 1..3
     float storyT = 0;
     // ST-5: ランダムSTG用シード。Stage指定なし・育成なしで回せるフリー対戦用
@@ -809,12 +803,10 @@ int main(int argc, char **argv) {
     float bossDurNow = 8.0f; // BOSS-1専用STG時間(実機8s/shot1s)。道中flyDurとは別管理
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
     bool showWin = false, allyHelp = false;
-    float showT = 0;
     bool goGameOver = false;
     int moveCool = 0;
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
-    bool shotBoss1 = false, shotBoss2 = false;
     bool shotBossStg = false;
     bool shotDiscard1 = false, shotDiscard2 = false;
     int endWin = 0; // 1勝 0負
@@ -907,7 +899,7 @@ int main(int argc, char **argv) {
         }
         atkBoost = 0; shieldT = 0; dodgeT = 0;
         // T2: ボス循環の初期化。Stage開始時は非循環
-        bossLoopActive = false; bossRound = 0; bossWins = 0; bossLosses = 0; bossRoundMsg = ""; bossKo = false;
+        bossLoopActive = false; bossKo = false;
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
@@ -1004,63 +996,6 @@ int main(int argc, char **argv) {
       specialT = 0; stateT = 0; st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
       if (hasSeShow) PlaySound(seShow);
-    };
-
-    auto setupShowdown = [&]() {
-        myForm = EvalForm(myTiles);
-        bossForm = EvalForm(bossTiles);
-        allyForm = EvalForm(allyTiles);
-        // design §3-5厳格化: 第三勢力が勝者より強い時のみ裏ボス。味方タッグは半分・上限+10
-        int cmpMB = CompareForm(myForm, bossForm);
-        FormResult winnerForm = (cmpMB >= 0) ? myForm : bossForm;
-        FormResult thirdForm = EvalForm(thirdTiles);
-        int cmpWT = CompareForm(winnerForm, thirdForm);
-        allyHelp = (cmpWT < 0);
-        int myBonus = 0;
-        if (allyHelp) {
-            int half = allyForm.score / 2;
-            if (half > 10) half = 10;
-            myBonus = half;
-        }
-        int myS = myForm.score + myBonus;
-        bool roundWin = ((bossKo && bossLoopActive) || (myS >= bossForm.score)); // BOSS-1:STG撃破も当回戦の勝ちに。比べ自体はEvalForm不変
-        // T2: ボス循環ラウンド制。比べはEvalFormのまま、勝敗だけ蓄積
-        if (bossLoopActive) {
-            bossRound++;
-            if (roundWin) bossWins++; else bossLosses++;
-            if (bossRound < kBossRounds) {
-                // 次ラウンド用にボスも1枚入れ替え
-                if (!bossTiles.empty()) {
-                    bossTiles.erase(bossTiles.begin() + (rng() % bossTiles.size()));
-                    if (wall.empty()) buildWall();
-                    bossTiles.push_back(drawWall());
-                }
-                showWin = roundWin;
-                endWin = showWin ? 1 : 0;
-                // BOSS-1周回小増減:勝ち+4/負け-4(補給+4と同刻み)。HP100+被弾-6/-2体系と整合
-                if (roundWin) { hp = std::min(100, hp + 4); }
-                else { hp -= 4; if (hp < 0) hp = 0; }
-                goGameOver = (hp <= 0);
-            } else {
-                // 最終ラウンド: 表示・決着は通算勝敗
-                showWin = (bossWins > bossLosses);
-                endWin = showWin ? 1 : 0;
-                if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
-                else { score += 1000; hp = std::min(100, hp + 10); }
-                goGameOver = (hp <= 0);
-            }
-        } else {
-            showWin = roundWin;
-            endWin = showWin ? 1 : 0;
-            if (!showWin) { hp -= 30; if (hp < 0) hp = 0; }
-            else { score += 1000; hp = std::min(100, hp + 10); }
-            goGameOver = (hp <= 0);
-        }
-        showT = 0; stateT = 0;
-        st = ST_SHOWDOWN;
-        flash = 1.0f; shake = 12;
-        burst(640, 360, GOLD, 60, 420);
-        if (hasSeShow) PlaySound(seShow);
     };
 
     while (!WindowShouldClose()) {
@@ -1312,9 +1247,8 @@ int main(int argc, char **argv) {
                 draftIdx++;
                 // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
                 if (draftIdx >= kDrafts) {
-                    // BOSS-1循環開始:ST_BOSS→DISCARD(捨て→引き)→SHOWDOWN(比べ)をN=3回。N固定/勝敗蓄積/決着は通算勝敗
-                    bossLoopActive = true; bossRound = 0; bossWins = 0; bossLosses = 0; bossKo = false;
-                    bossRoundMsg = "ボス戦開幕！ 第1/3回戦STG";
+                    // BOSS-1循環開始:ST_BOSS→DISCARD(捨て→引き)を繰り返し、陣形完成で必殺技決着
+                    bossLoopActive = true; bossKo = false;
                     bossActive = true; bossX = 1400; bossY = 300;
                     bossHP = bossMaxHP;
                     enemies.clear();
@@ -1330,7 +1264,7 @@ int main(int argc, char **argv) {
             }
         } else if (st == ST_BOSS) {
             // BOSS-1専用STG:雑魚なし/戦闘ボス本体(boss_battle)のみ。N=3循環のSTG部分
-            // 時間切れ→DISCARD(1枚捨て→1枚引き)→SHOWDOWN(比べ)。自機HPは100+被弾-6/-2体系と整合
+            // 時間切れ→DISCARD(1枚捨て→1枚引き)を繰り返す。自機HPは100+被弾-6/-2体系と整合
             if (!shotMode) {
                 pad::Move mmb = pad::Get();
                 px += mmb.x * 460 * rawDt;
@@ -1338,7 +1272,7 @@ int main(int argc, char **argv) {
                 if (px < 60) px = 60; if (px > W - 120) px = W - 120;
                 if (py < 80) py = 80; if (py > H - 60) py = H - 60;
             } else {
-                float atb = timeAcc * 1.4f + bossRound * 1.7f;
+                float atb = timeAcc * 1.4f;
                 px = 240 + sinf(atb * 0.7f) * 70;
                 py = 360 + sinf(atb) * 190;
             }
@@ -1376,7 +1310,7 @@ int main(int argc, char **argv) {
                     for (int k = -2; k <= 2; k++)
                         bullets.push_back({bossX - 80, bossY, -300, (float)k * 70, false, true});
                 }
-                // 自弾→ボス命中。KOでbossKo(当回戦の比べを有利に)。N回循環は維持
+                // 自弾→ボス命中。KOでbossKo(撃破フラグに)。N回循環は維持
                 for (auto &b : bullets) {
                     if (b.dead || b.foe) continue;
                     float dx = b.x - bossX, dy = b.y - bossY;
@@ -1397,7 +1331,7 @@ int main(int argc, char **argv) {
             if (dodgeT > 0) dodgeT -= rawDt;
             capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
-            // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。比べはSHOWDOWNでN回
+            // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
             if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; }
         } else if (st == ST_DISCARD) {
@@ -1461,41 +1395,6 @@ int main(int argc, char **argv) {
         } else if (st == ST_SPECIAL) {
           specialT += rawDt;
           if (specialT > 1.5f) { debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF; }
-        } else if (st == ST_SHOWDOWN) {
-            showT += rawDt;
-            px = 300 + sinf(timeAcc) * 10; py = 360 + sinf(timeAcc * 1.3f) * 20;
-            if (frame % 8 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
-            // CY-1(2): ボス戦ナレ死対策。終盤1秒で暗転フェード＋振動を重ねて次話へ送る（shot時は短縮）
-            float showWait = shotMode ? 1.0f : 5.0f;
-            if (showT > showWait - 1.0f) {
-                shake = std::max(shake, 6.0f);
-            }
-            if (showT > showWait) {
-                // T2: 循環中は次ラウンドSTGへ。最終ラウンド後はデブリーフ→次STORY or Ending/GAMEOVER
-                auto advanceStage = [&]() {
-                    if (bossLoopActive && bossRound < kBossRounds) {
-                        char rb[96];
-                        snprintf(rb, sizeof(rb), "ボス戦 第%d回戦STG！", bossRound + 1);
-                        bossRoundMsg = rb;
-                        // BOSS-1:次回戦は専用STGへ。雑魚なし/戦闘ボス本体のみ。N=3固定
-                        bossActive = true; bossX = 1400; bossY = 300;
-                        bossHP = bossMaxHP; bossKo = false;
-                        enemies.clear();
-                        bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
-                        stateT = 0; bossDurNow = shotMode ? 1.0f : 8.0f;
-                        st = ST_BOSS;
-                    } else {
-                        bossLoopActive = false;
-                        // 敗北でもデブリーフを経由（出直しメッセージ）してからGAMEOVERへ
-                        debriefT = 0; debriefPage = 0; stateT = 0; st = ST_DEBRIEF;
-                    }
-                };
-                if (!shotMode) {
-                    if (pad::Decide()) advanceStage();
-                } else {
-                    advanceStage();
-                }
-            }
         } else if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。顔グラ付き2ページ→次話orEnding
             debriefT += rawDt;
@@ -1568,7 +1467,7 @@ int main(int argc, char **argv) {
                 }
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
-            // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SHOWDOWNは安全
+            // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SPECIALは安全
             if (!shotMode && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
@@ -1611,7 +1510,7 @@ int main(int argc, char **argv) {
             ftexts.erase(std::remove_if(ftexts.begin(), ftexts.end(), [](auto &f) { return f.life <= 0; }), ftexts.end());
             if ((int)parts.size() < 580 && frame % 3 == 0 && st != ST_DRAFT)
                 parts.push_back({px - 28, py + (float)((rng() % 9) - 4), -180, (float)((rng() % 40) - 20), 0.3f, 0.3f, {255, 150, 60, 255}, 3});
-        } else if (st == ST_SHOWDOWN || st == ST_ENDING || st == ST_STORY || st == ST_DISCARD || st == ST_DEBRIEF) {
+        } else if (st == ST_SPECIAL || st == ST_ENDING || st == ST_STORY || st == ST_DISCARD || st == ST_DEBRIEF) {
             for (auto &p : parts) { p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.life -= rawDt; }
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
         }
@@ -1627,7 +1526,7 @@ int main(int argc, char **argv) {
         if (stageNo == 3) top = {48, 22, 40, 255};
         if (draftIdx == 1 || draftIdx == 2) top = {30, 24, 50, 255};
         if (draftIdx >= 3) top = {40, 20, 34, 255};
-        if (st == ST_SHOWDOWN || st == ST_ENDING) top = {52, 18, 30, 255};
+        if (st == ST_ENDING) top = {52, 18, 30, 255};
         if (st == ST_BOSS) top = {64, 14, 22, 255}; // BOSS-1専用STGは赤系
         TexGradV(0, 0, W, H, top, bot);
         if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 160});
@@ -1731,18 +1630,20 @@ int main(int argc, char **argv) {
             TexDraw(gT_HpBar, (float)((int)(drawBX - 100 + shx)), (float)((int)(bossY - bhB / 2 - 18)), (float)((int)(200 * bossHP / bossMaxHP)), 8, RED);
         }
         // STG-4: FLY/ACTIONの旗艦予告・接近警告は削除。ボス本体はST_BOSSのみ表示。
-        // T2: ボス循環中のSTGで回戦表示（予告なし）
-        if ((st == ST_FLY || st == ST_ACTION) && !bossActive && bossLoopActive && !bossRoundMsg.empty()) {
-            jp::TextC(font, bossRoundMsg.c_str(), W / 2, 120, 20, GOLD);
-        }
-        // BOSS-1:専用STG帯。回戦/通算を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
+        // BOSS-1:専用STG帯。決着方針と警告を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
         // UI-1: LASERゲージ(y=66-92, x=740-930帯)と重なるため帯/文字を下へ退避
         if (st == ST_BOSS) {
             TexSolid(0, 96, W, 56, {40, 6, 10, 190});
-            int dispRound = std::min(bossRound + 1, kBossRounds);
-            if (bossKo) jp::TextC(font, TextFormat("第%d/3回戦 撃破！比べ有利 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
-            else jp::TextC(font, TextFormat("ボス戦 第%d/3回戦 通算%d勝%d敗", dispRound, bossWins, bossLosses), W / 2, 104, 22, GOLD);
-            jp::TextC(font, "戦闘ボスを叩け！時間切れで捨て→引き→比べ", W / 2, 130, 18, WHITE);
+            jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 104, 22, GOLD);
+            jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 130, 18, WHITE);
+            {
+              bool near = false;
+              for (int t = 0; t < 34 && !near; t++) {
+                std::vector<int> b = bossTiles; b.push_back(t);
+                if (EvalForm(b).role != 0) near = true;
+              }
+              if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 160, 20, RED);
+            }
         }
         if (st == ST_SPECIAL) {
           bool win = (battleResult == 1 || battleResult == 3 || battleResult == 5);
@@ -2000,7 +1901,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, cur.name.c_str(), W / 2, 125, 22, LIGHTGRAY);
             // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
             {
-                const char *waitMsg = (cur.role != 0) ? TextFormat("待ち:%s完成狙い", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
+                const char *waitMsg = (cur.role != 0) ? TextFormat("完成まであと1種: %s", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
                 jp::TextC(font, waitMsg, W / 2, 150, 18, GOLD);
             }
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
@@ -2025,107 +1926,9 @@ int main(int argc, char **argv) {
                     if (i == discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                 }
             }
-            if (bossLoopActive) jp::TextC(font, TextFormat("ボス戦 第%d/3回戦:捨て1枚→引き1枚→比べ 通算%d勝%d敗", std::min(bossRound + 1, kBossRounds), bossWins, bossLosses), W / 2, 530, 20, GOLD);
             jp::TextC(font, "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
         }
 
-        if (st == ST_SHOWDOWN) {
-            // 3D風ボス演出: 旗艦出現→自機突撃→とどめ (2Dで旗艦とビームを派手に)
-            float bk = showT;
-            float bossX = 980 - std::min(bk * 120.0f, 220.0f);
-            float selfX = 300 + std::min(std::max(bk - 0.6f, 0.0f) * 420.0f, 420.0f);
-            TexSolid(0, 0, W, H, {0, 0, 0, 140});
-            // 背景の爆発残光
-            for (auto &p : parts) {
-                float a = p.life / p.maxLife;
-                TexDot((int)p.x, (int)p.y, (int)(p.size * a + 1), Fade(p.c, a));
-            }
-            // 敵旗艦 (右から出現): 前面パネルより前に出す
-            if (hasBoss) {
-                float bw = 420;
-                float bh = bw * texBoss.height / (float)texBoss.width;
-                DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {(int)bossX - 180, 20, bw, bh}, {0, 0}, 0, WHITE);
-            } else {
-                if (gT_BossBat.id != 0) { TexDraw(gT_BossBat, (float)((int)bossX - 90), 300, 220, 90, WHITE); } else { TexGradH((float)((int)bossX - 90), 300, 220, 90, {90, 20, 30, 255}, {30, 8, 12, 255}); }
-                TexSolid((float)((int)bossX - 90), 330, 220, 30, {160, 40, 50, 255});
-            }
-            TexDot((float)((int)bossX + 40), 345, 22, {255, 90, 90, 255});
-            TexDot((float)((int)bossX + 40), 345, 12, WHITE);
-            for (int i = 0; i < 3; i++) TexSolid((float)((int)bossX - 60 + i * 50), 400, 16, 40, {80, 30, 40, 255});
-            jp::TextC(font, "敵旗艦", (int)bossX, 280, 22, RED);
-            // 自機突撃
-            TexGlow((int)selfX, 345, 40, Fade(SKYBLUE, 0.6f));
-            TexSolid((int)selfX - 26, 336, 36, 18, WHITE);
-            TexSolid((int)selfX + 4, 333, 12, 24, {140, 190, 255, 255});
-            if (bk > 0.6f) TexSolid((int)selfX + 10, 342, (int)(bossX - selfX - 20), 6, showWin ? GOLD : GRAY);
-            if (bk > 1.2f && showWin) {
-                // とどめビーム
-                TexGradH((int)selfX, 338, W - (int)selfX, 14, WHITE, Fade(GOLD, 0.1f));
-                TexDot((int)bossX + 40, 345, 30 + (int)(8 * sinf(timeAcc * 20)), Fade(WHITE, 0.8f));
-            }
-            TexDarkPanel(0, 110, (float)W, 490, WHITE);
-            TexSolid(0, 110, W, 3, RED);
-            TexSolid(0, 597, W, 3, RED);
-            jp::TextC(font, "決戦布陣比べ", W / 2, 122, 40, RED);
-            // T2: ラウンド表示（通算勝敗つき）
-            // UI-1: タイトル(40px@122 => ~122-162)と重ならないよう回戦行を下げる
-            if (bossRound > 0) jp::TextC(font, TextFormat("第%d/%d回戦 通算%d勝%d敗", std::min(bossRound, kBossRounds), kBossRounds, bossWins, bossLosses), W / 2, 170, 20, GOLD);
-            // 自軍
-            TexDarkPanel(140, 190, 460, 220, WHITE);
-            TexFrame(140, 190, 460, 220, showWin ? GOLD : GRAY);
-            jp::TextC(font, myForm.name.c_str(), 370, 200, 30, GOLD);
-            {
-                std::vector<int> s = SortedTiles(myTiles);
-                float hx = 160;
-                for (size_t i = 0; i < s.size() && i < 12; i++) {
-                    DrawChipTile(font, s[i], hx, 248, 32, 52, false);
-                    hx += 35;
-                }
-                hx = 160;
-                for (size_t i = 12; i < s.size() && hx < 580; i++) {
-                    DrawChipTile(font, s[i], hx, 306, 32, 52, false);
-                    hx += 35;
-                }
-            }
-            // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-            // 敵軍
-            TexDarkPanel(680, 190, 460, 220, WHITE);
-            TexFrame(680, 190, 460, 220, showWin ? GRAY : RED);
-            jp::TextC(font, bossForm.name.c_str(), 910, 200, 30, {255, 120, 120, 255});
-            {
-                std::vector<int> s = SortedTiles(bossTiles);
-                float hx = 700;
-                for (size_t i = 0; i < s.size() && i < 12; i++) {
-                    DrawChipTile(font, s[i], hx, 250, 32, 52, false);
-                    hx += 35;
-                }
-                hx = 700;
-                for (size_t i = 12; i < s.size() && hx < 1120; i++) {
-                    DrawChipTile(font, s[i], hx, 308, 32, 52, false);
-                    hx += 35;
-                }
-            }
-            // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-            // V: �助ボス時のみ貢献1行。通常時は流し扱いで隠す方針維持。毎回友軍合流で負け味を薄めない
-            if (allyHelp) {
-                TexDarkPanel(340, 425, 600, 60, WHITE);
-                TexFrame(340, 425, 600, 60, SKYBLUE);
-                jp::TextC(font, "友軍合流！リナの指令引き率UP", W / 2, 438, 26, SKYBLUE);
-            }
-            const char *r = showWin ? "勝利！敵布陣を打ち破った" : (goGameOver ? "敗北…体力が尽きた" : "敗北…損傷したが帰還する");
-            // UI-1: 勝敗(30px)/敗因(18px)/内訳(16px)/決定で進む(18px) の縦重なりを解消
-            jp::TextC(font, r, W / 2, 494, 30, showWin ? GOLD : RED);
-            if (myForm.name == bossForm.name) jp::TextC(font, TextFormat("内訳 面子%d-%d 対子%d-%d", myForm.mentsu, bossForm.mentsu, myForm.pairs, bossForm.pairs), W / 2, 552, 16, LIGHTGRAY);
-            // T: 敗因1語。散開vs散開でも理由が読める。数字は出さない
-            if (showWin) jp::TextC(font, "要因:布陣勝ち", W / 2, 530, 18, GOLD);
-            else jp::TextC(font, TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 530, 18, LIGHTGRAY);
-            // ST-2: ボス決着演出。勝敗に応じた3段階をSHOWDOWN 5秒の中に重ねる（ナレ死防止）
-            if (showWin) {
-                const char *fin = (myForm.score >= 2000) ? "極太ビームで蒸発！" : (myForm.score >= 600) ? "貫通爆発で撃破！" : "連射で装甲破壊！";
-                jp::TextC(font, fin, W / 2, 470, 22, GOLD);
-            }
-            if (showT > 1.0f) jp::TextC(font, "決定で進む", W / 2, 574, 18, GRAY);
-        }
 
         if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。2ページ往復・判定不変
@@ -2200,14 +2003,7 @@ int main(int argc, char **argv) {
             if (st == ST_BOSS && !shotBossStg && stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
             if (st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
             if (st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
-            if (st == ST_SHOWDOWN && showT > 0.5f) {
-                // T2: 各ラウンドの比べをshot取得（最終はshowdown・途中はboss1/2）
-                if (bossRound > 0) {
-                    if (bossRound <= 1 && !shotBoss1) { SaveShot("g1_boss1.png"); shotBoss1 = true; }
-                    else if (bossRound == 2 && !shotBoss2) { SaveShot("g1_boss2.png"); shotBoss2 = true; }
-                    else if (bossRound >= 3 && !shotShow) { SaveShot("g1_showdown.png"); shotShow = true; }
-                } else if (!shotShow) { SaveShot("g1_showdown.png"); shotShow = true; }
-            }
+            if (st == ST_SPECIAL && !shotShow && specialT > 0.5f) { SaveShot("g1_special.png"); shotShow = true; }
             if (shotDebrief && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
             // FB対応レビュー指摘: デブリーフ到達のため上限延長（往復3P×3話分を吸収）
             if (frame > 9000) break;
