@@ -59,7 +59,7 @@
 - [TEX-1/BOSS-1b/ASSET-1コード側: 完了・確認ずみ] 担当: jcode ／ DoD: DrawRectangle/DrawCircle/DrawTriangle/DrawLine/DrawRectangleLines/DrawCircleGradient/DrawRectangleGradient系0件・boss_battle.png Load/Draw/Unload結線・ST_BOSS→ST_DISCARD→ST_SHOWDOWN×3回(kBossRounds=3)・build/test-forms ALL OK(9/9)/--shot EXIT=0・commit 2f9745c push済み（根拠: HANDOFF.md L250-251） ／ 確認手段: HANDOFF.md L250-251突合＋Grep該当ゼロ ／ 戻し先: HANDOFF末尾jcode完了確認節。
 - [R4再判定: 待ち] 担当: 依頼者（松山再レビュー） ／ DoD: P0P1P2適用後の再レビューでOK→FB対応完了判定 ／ 確認手段: 再レビュー結果の文書反映 ／ 戻し先: 本節L58（[R4松山審査: 再レビュー待ち]）。
 - [HANDOFF旧実装計画の行番号ズレ: 申送り] 担当: jcode側（HANDOFF更新権限） ／ DoD: 旧実装計画の行番号を現行ファイルに合わせ補正または注記 ／ 確認手段: HANDOFF内の行番号参照突合 ／ 戻し先: HANDOFF末尾（残リスクとして記録ずみ）。
-- [GRADIUS-1: 監査完了・差し替え待ち] 担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線) ／ DoD: docs/asset-gradius-review.md の差し替え対象がすべて新テクスチャに置換され、shotで旧アセットが残存しない ／ 確認手段: shot目視＋Grep参照 ／ 戻し先: 本節
+- [GRADIUS-1: 完了（a53ebbd 結線・build/test-forms/shot検証済み）] 担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線) ／ DoD: docs/asset-gradius-review.md の差し替え対象がすべて新テクスチャに置換され、shotで旧アセットが残存しない ／ 確認手段: shot目視＋Grep参照 ／ 戻し先: 本節
 - [MJ-2: 新規・jcode] 自摸→捨て→役作りの反復ループを実装（現行はST_DISCARDのdoDiscard L1390-1401が1回のみ）。担当:jcode ／ DoD: 1回の麻雀パートで「引く→捨てる」が複数回発生し都度手牌が変化することをshot確認 ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-2節。状態: 実装完了（根拠: f4ad8cd）。
 - [MJ-3: 新規・jcode] 麻雀の自動進行タイマー撤廃（DISCARD discardT>8.0f L1405・DRAFT fullT>180 L1206-1207・BOSS stateT>=bossDurNow L1377ほか）。担当:jcode ／ DoD: 放置で自動捨て・自動確定しない（shotは明示操作で進める） ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-3節。状態: 実装完了（根拠: 16e6dc9）。
 - [MJ-4: 新規・jcode] 捨て候補ごとの1行ナビを追加（EvalFormで捨て後の13枚を評価、L1931-1955へ接続）。担当:jcode ／ DoD: カーソルの牌を捨てた場合の次形が1行読める ／ 確認手段: shot目視 ／ 戻し先: HANDOFF末尾MJ-4節。状態: 実装完了（根拠: 4ad10c1）。
@@ -76,7 +76,7 @@
 - [BOSS-2: 新規・サブエージェント設計→jcode実装] 役完成＝必殺技でボス一撃決着。ボス役先完成で敗北、STG決着は例外的に許容。現行SHOWDOWNは撤去し、勝敗表示は必殺技演出＋デブリーフへ集約。docs/design-boss-battle.md 新規（勝敗3系統・状態遷移・演出・ボス役進捗・SHOWDOWN撤去）。担当:サブエージェント（設計）→jcode ／ DoD: 設計書存在＋4点充足・勝敗3系統矛盾ゼロ・SHOWDOWN撤去方針（残存参照ゼロ）明記 ／ 確認手段: 文書突合＋shot ／ 戻し先: HANDOFF末尾BOSS-2節。状態: 設計完了（根拠: c5a8ddf）。
 - [BOSS-3: 新規・サブエージェント→jcode] SHOWDOWN撤去。参照全数列挙（enum L27・setupShowdown L971-1026・呼び出しL1400/L1413・ハンドラL1416-1451・描画L1957-2051・背景L1563/L1579・shot L2121・関連フラグ）。撤去手順と勝敗表示の代替を docs/design-boss-battle.md に。担当:サブエージェント→jcode ／ DoD: 撤去方針文書化＋参照ゼロ方針明記＋勝敗表示の定義 ／ 確認手段: 文書＋Grep ／ 戻し先: HANDOFF末尾BOSS-3節。状態: 設計完了（根拠: c5a8ddf）。
 - [DOC-2: 新規・サブエージェント（スキル編集）] 実装完了時の設計書反映を運用化。skills/task-template/SKILL.md に第6段「設計書反映」を追記（design.md追記・superseded注記・関連docs波及・HANDOFF報告に反映行）。DOC-1は一回限り、DOC-2は毎回。担当:サブエージェント（スキル編集） ／ DoD: 4ステップ定義＋報告フォーマット反映行＋DOC-1と非重複 ／ 確認手段: 文書突合 ／ 戻し先: HANDOFF末尾DOC-2節。状態: 完了（根拠: f134eb4）。
-- [JAM-0: 未着手] ベースライン記録（コード編集禁止・ビルド/test-forms 9/9/shot EXIT=0・png一覧とgitハッシュを記録）。担当:jcode ／ DoD:ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-0節
+- [JAM-0: 完了（HANDOFF:371・JAM-11回帰 05fec24）] ベースライン記録（コード編集禁止・ビルド/test-forms 9/9/shot EXIT=0・png一覧とgitハッシュを記録）。担当:jcode ／ DoD:ビルド成功・test-forms 9/9・shot EXIT=0・png一覧とハッシュが記録されている ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-0節
 - [JAM-1: 実装完了（74b2aa4）] test-formsに回帰ケース5件を追加（EvalForm本体は不変・check呼び出しのみ）。担当:jcode ／ DoD:test-forms 14/14 OK（既存9+新規5）で既存9件の期待値不変 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-1節
 - [JAM-2: 完了（280f26c）] 生存表記・死因・HUD整理（LIFEと補給を分離・死因3種出し分け）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0でHUDにLIFE 1と補給バーが両方見える ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-2節
 - [JAM-3: 完了（d7c96d1）] Ending分岐をS→A→C→Bに修正（§4優先順・C条件を定量化）。担当:jcode ／ DoD:ビルド+test-forms 14/14+shot EXIT=0・コード上の優先順がS,A,C,B ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-3節
@@ -88,21 +88,28 @@
 - [JAM-9: 完了（571efd3）] 武装ライト（紅砲座・蒼シールド）＋背後敵（STG-7）。担当:jcode ／ DoD:シールド所持時は1被弾目で死なず・Stage2で背後敵が左から出る ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-9節
 - [JAM-10: 完了（db71512）] 背景の黒ベタ廃止（BG-1〜4・既存アセットのみ）。担当:jcode ／ DoD:shot全枚で下部帯にground_strip・背景にbg_nebula全面・STORY/TITLE/DRAFT/DEBRIEFに黒ベタ残らず ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-10節
 - [JAM-11: 完了（最終回帰14/14・shot11枚・grep0件）] 最終回帰＋設計書反映（このタスクのみdocs編集可）。担当:jcode ／ DoD:test-forms 14/14・shot EXIT=0＋png一覧一致・grep 0件・design.md/HANDOFF追記・報告7項目 ／ 確認手段:ビルド+test-forms+shot ／ 戻し先:HANDOFF末尾JAM-11節
+- [UI-2: 完了(C3込み)] 麻雀パートの文字重なり解消（docs/ui-layout.md §1 O-01〜O-15列挙＋§4レーン案のうち下記を実装）。担当:jcode ／ DoD:麻雀画面で文字が重ならず読める ／ 最終レーン: ST_DRAFT status y518/skill・drain y618/dots+hint y634・panel y512・cards y546／ST_BOSS帯 y96 h84 texts 104/130/156／ST_DISCARD header 96/124/150/170・prompt y560／ST_DEBRIEF footer y410・STORY y414／ST_ACTION title y128 sz34 ／ 部分達成(UI-3全操作ガイド行・牌横ラベルは未実装) ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾UI-2節
+- [BOSS-4: 完了（dd024f5 showEntガードにDRAFT/DISCARD/SPECIAL除外追加・shotで混入0確認）] ボス麻雀パートへの敵艦混入撤去。担当:jcode ／ DoD:麻雀画面に敵艦スプライトが描画されない ／ 確認手段:shot目視＋Grep ／ 戻し先:HANDOFF末尾BOSS-4節
+- [BG-5: 完了（UI-2レーン同梱・TexFrameガード）] DISCARDカーソル牌（先頭スロット discardCursor=0）の文字化け/ブロック崩れ解消。原因: TexFrame（L146-151）が select_frame_v2（512x384装飾フルフレーム）を TexDraw 全面テクスチャで 82x114 カーソル矩形へ引き伸ばし（HEADの170x140細枠では発生せず GRADIUS結線での回帰）。修正（hibiscus・UI-2レーン Plan B）: TexFrameにサイズゲート w>=200&&h>=120 を追加し小矩形は3px線フォールバックへ。担当:jcode ／ DoD:g1_discard1/2 で先頭カーソル牌が化けず・選択枠が3px枠で読める ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾BG-5節
+- [DRAMA-2: 未着手] ボス撃破後のチャットカットシーン実装（DRAMA-1ローダ）。担当:jcode ／ DoD:撃破後にチャットUIでセリフ＋立ち絵が表示される ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾DRAMA-2節
+- [UI-3: 未着手] 麻雀パートの操作表示（確定方法の明示）。担当:jcode ／ DoD:麻雀画面で確定方法が読める ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾UI-3節
+- [STG-8: 完了] 敵の出現方向の仕様検討（前方固定でなくてよい）。方向マトリクス（前方FLY 4wave 1.6s vx-120〜-190／背後STG-7 Stage2+ x=-40 vx+150 6s周期+0.4s警告・front/2ガード／ACTION入場・継続／BOSS追加なし）を docs/design-vs-cycle.md §3.6 に定義。プレイヤー側は主砲前方固定維持・紅数字砲座8方向（背後左含む）・指令ボム全方位。牌色×方向の新規接続はなし（紅砲座が数字→方向を接続済み）。裁定（§3.6を現行正として確定・敵方向メモは拡張案）: 背後上限max2緩和／STG-7のSTG-8吸収は提案側に残す。敵水平反転（vx>0負幅描画）はUI-2レーン実装済み。担当:サブエージェント→jcode ／ DoD:方向の定義が文書化される ／ 確認手段:文書＋shot ／ 戻し先:HANDOFF末尾STG-8節
 
 ※ID改名（2026-12-12）: 新MJ-5（第1話配牌）→`MJ-P1`（Done節L24のMJ-5＝指令英字化と衝突）/ 新BOSS-1（ボス本体）→`BOSS-1b`（Done節L31のBOSS-1＝旗艦存在と衝突）。Done節の旧IDは無変更。
 
 ## 今も未解決の実装（2026-12-12）
-- [BG-1〜BG-4: 未解決] ClearBackground黒・下部TexDarkPanel・全面黒TexSolidが残存（アセット3種は配置済み）。担当:jcode／DoD: 黒系全面塗り0件・shot全11枚で背景/下部にテクスチャ／確認手段:shot目視＋Grep／戻し先:HANDOFF L263-268（BG節）。
-- [TEX-2〜TEX-7: 未解決] TEX-3用 boss_flagship_soft.png は生成済み・未結線。TEX-2はBG-2と統合可。担当:jcode／DoD: 下部帯テクスチャ化＋旗艦矩形跡0件＋灰色矩形/画面外/重なり解消／確認手段:shot目視／戻し先:HANDOFF L255-262（TEX節）。
-- [BOSS-2/BOSS-3: 設計あり・未実装] 設計書あり。ST_SHOWDOWNが現役のまま。担当:jcode／DoD: SHOWDOWN参照ゼロ＋役完成必殺技で一撃決着＋ボス役完成で敗北／確認手段:shot目視＋Grep／戻し先:本節BOSS-2/BOSS-3＋HANDOFF L325-342。
-- [STG-7: 設計のみ・未実装] 設計のみ。左から来る敵0件。担当:jcode／DoD: 画面左から来る敵がshotで確認できる／確認手段:shot目視／戻し先:HANDOFF L317-324（STG-7節）。
-- [GRADIUS-1: 未実施] 監査済み23件。差し替え未実施・ComfyUI生成待ち。担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線)／DoD: 23件すべて新テクスチャへ差し替え・旧アセット残存0／確認手段:shot目視＋Grep／戻し先:本節（TASK_QUEUE GRADIUS-1）。
-- [WIRE-1: 未着手] BG-1背景全面敷き（bg_space_rich.png alpha255・暗色グラデ削除）。担当:jcode ／ DoD:shot全枚でbg_space_rich全面・暗色グラデ透けなし ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
-- [WIRE-2: 未着手] BG-2下部帯をground_strip_comfy.png（推奨・実物確認の上決定）で描画。担当:jcode ／ DoD:下部帯が地面テクスチャになる ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
-- [WIRE-3: 未着手] BG-3全面黒オーバーレイをpanel_dark.pngへ置換（GAMEOVER/ST_SPECIAL演出用は維持）。担当:jcode ／ DoD:STORY/TITLE/DRAFT/DEBRIEFに黒ベタなし ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
-- [WIRE-4: 未着手] TEX-3旗艦フェザー（boss_flagship_soft.pngを旗艦描画箇所で使用）。担当:jcode ／ DoD:矩形切り取り直線が見えない ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
-- [WIRE-5: 未着手] band系差し替え（band_dark_tex.png／band_blue_tex.pngへパス置換）。担当:jcode ／ DoD:旧band画像が残らない ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
-- [WIRE-6: 未着手] vignette任意結線（jcode判断・見送り可・判断はjam-decisionsへ1行）。担当:jcode ／ DoD:勝手に追加しないこと ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [BG-1〜BG-4: 完了（db71512 JAM-10 + 17575fe WIRE-1..3）] TexGradV呼び出し0・黒ベタ6件→panel_dark置換・KEEP 2行（ST_SPECIAL {0,0,0,120} / ST_GAMEOVER {20,0,0,200}）は演出用に維持・フォールバック順 panel_dark→TexDarkPanel/TexBluePanel→TexSolid。担当:jcode／DoD: 黒系全面塗り0件・shot全11枚で背景/下部にテクスチャ／確認手段:shot目視＋Grep／戻し先:HANDOFF L263-268（BG節）。
+- [TEX-2〜TEX-7: 完了（17575fe flagship_soft結線 / 36d1fa5 TEX-4 DARKGRAY=0・TEX-5 drawBXクランプ・TEX-7 showEntガード・TEX-6座標解消）] 担当:jcode／DoD: 下部帯テクスチャ化＋旗艦矩形跡0件＋灰色矩形/画面外/重なり解消／確認手段:shot目視／戻し先:HANDOFF L255-262（TEX節）。
+- [BOSS-2/BOSS-3: 完了（a579ad3 resolveBattle/ST_SPECIAL / b5215ee SHOWDOWN系grep 0件）] 担当:jcode／DoD: SHOWDOWN参照ゼロ＋役完成必殺技で一撃決着＋ボス役完成で敗北／確認手段:shot目視＋Grep／戻し先:本節BOSS-2/BOSS-3＋HANDOFF L325-342。
+- [STG-7: 完了（571efd3 JAM-9 rearSpawnT/「背後敵!」実装済み）] 担当:jcode／DoD: 画面左から来る敵がshotで確認できる／確認手段:shot目視／戻し先:HANDOFF L317-324（STG-7節）。
+- [GRADIUS-1: 完了（a53ebbd 結線・build/test-forms/shot検証済み）] 監査済み23件。担当:サブエージェント(監査)→ComfyUI生成(直列)→jcode(結線)／DoD: 23件すべて新テクスチャへ差し替え・旧アセット残存0／確認手段:shot目視＋Grep／戻し先:本節（TASK_QUEUE GRADIUS-1）。
+- [WIRE-1: 完了（17575fe）] bg candidates→bg_space_rich（GRADIUS結線後はbg_v2へ差替予定）・TexGradV 0件。 BG-1背景全面敷き（bg_space_rich.png alpha255・暗色グラデ削除）。担当:jcode ／ DoD:shot全枚でbg_space_rich全面・暗色グラデ透けなし ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [WIRE-2: 完了（17575fe・ground_strip_comfy loadOne+draw）] BG-2下部帯をground_strip_comfy.png（推奨・実物確認の上決定）で描画。担当:jcode ／ DoD:下部帯が地面テクスチャになる ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [WIRE-3: 完了（17575fe・PanelDark 6件+フォールバック）] BG-3全面黒オーバーレイをpanel_dark.pngへ置換（GAMEOVER/ST_SPECIAL演出用は維持）。担当:jcode ／ DoD:STORY/TITLE/DRAFT/DEBRIEFに黒ベタなし ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [WIRE-4: 完了（17575fe・boss_flagship_soft）] TEX-3旗艦フェザー（boss_flagship_soft.pngを旗艦描画箇所で使用）。担当:jcode ／ DoD:矩形切り取り直線が見えない ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [WIRE-5: 完了（17575fe・band_tex loads）] band系差し替え（band_dark_tex.png／band_blue_tex.pngへパス置換）。担当:jcode ／ DoD:旧band画像が残らない ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
+- [WIRE-6: 完了（見送り決定・jam-decisions.md:15に記録・コード追加なし）] vignette任意結線（jcode判断・見送り可・判断はjam-decisionsへ1行）。担当:jcode ／ DoD:勝手に追加しないこと ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾WIRE節
 
 ## 2026-12-12 JAM-11追記（最終回帰・append-only）
 - [JAM-11完了注記: 2026-12-12] JAM-1〜10完了（各コミットはHANDOFF末尾「2026-12-12 JAM-1〜10 完了報告（JAM-11）」を正）＋JAM-11最終回帰: build EXIT=0・test-forms 14/14 ALL OK・shot EXIT=0（11枚再生成・過不足なし）・grep 5語各0件・design.md §8へジャムv0.1実装節とsuperseded注記3件を追記。既存チェックボックス行は書き換えていない（状態反転はコーディネータ判断）。
+- [ASSET-INV-1: 全アセット台帳と目視評価] 担当:サブエージェント（台帳）→ComfyUI生成→jcode（結線）／確認:文書＋目視／戻し先:本節。目的（ユーザー原文）:「コードから使っている箇所を洗い出して目的や用途、背景などのプロンプト情報を一緒に書いてくれ。パスもセットね。そしてその一覧のテキストと画像パスから画像を目視して目的にあっているか評価させて、適切でなかった場合は再生成するようにしてくれ。音声の場合は目視ではなくきく感じかな」／分析・整理・台帳作成・正しさ検査（実ファイル数81=台帳81行・未登録0件）・目的達成検査（使用箇所・パス・プロンプト・目視評価・不適合は再生成リスト）を満たす。成果物 docs/asset-inventory.md（81件）・docs/asset-regen-list.md（13件）。
