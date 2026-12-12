@@ -1366,6 +1366,10 @@ int main(int argc, char **argv) {
                 if (wall.empty()) buildWall();
                 bossTiles.push_back(drawWall());
               }
+              if (stageNo == 2) {
+                int hon = 0; for (int t : bossTiles) if (t >= 27) hon++;
+                if (hon >= 6) bossTiles = {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13};
+              }
               FormResult pm = EvalForm(myTiles), bm = EvalForm(bossTiles);
               if (pm.role != 0) resolveBattle(1);
               else if (bm.role != 0) resolveBattle(2);
@@ -1983,6 +1987,7 @@ int main(int argc, char **argv) {
                 else if (hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
                 else if (greenCnt >= 6) endRank = "影の暗殺者！ (C)";
                 else endRank = "満身創痍の英雄！ (B)";
+                if (rescueUsed) endRank = "満身創痍の英雄！ (B)";
                 jp::TextC(font, endRank, W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
