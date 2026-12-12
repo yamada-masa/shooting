@@ -1632,7 +1632,9 @@ int main(int argc, char **argv) {
             jp::Text(font, gauge[i], 146 + i * 200, 70, 16, lit ? WHITE : GRAY);
         }
 
-        for (auto &c : caps) {
+        // TEX-7: 非プレイ画面（DEBRIEF/ENDING/TITLE/STORY/GAMEOVER）では実体描画を止める（HUDゲートと同条件）。背景・UIは不変
+        bool showEnt = !(st == ST_DEBRIEF || st == ST_ENDING || st == ST_TITLE || st == ST_STORY || st == ST_GAMEOVER);
+        if (showEnt) for (auto &c : caps) {
             float p = 0.6f + 0.4f * sinf(timeAcc * 6 + c.x * 0.05f);
             if (hasTileG) {
                 float cw = 36, ch = cw * texTileG.height / (float)texTileG.width;
@@ -1643,7 +1645,7 @@ int main(int argc, char **argv) {
                 jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
             }
         }
-        for (auto &e : enemies) {
+        if (showEnt) for (auto &e : enemies) {
             Color glow = e.kind == 0 ? RED : (e.kind == 1 ? ORANGE : VIOLET);
             TexGlow((int)(e.x + shx), (int)e.y, 30, Fade(glow, 0.5f));
             Texture2D et = {0}; bool het = false;
@@ -1671,14 +1673,13 @@ int main(int argc, char **argv) {
                 TexDot((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
                 TexDot((int)(e.x + shx + 8), (int)e.y, 5, WHITE);
                 TexDot((int)(e.x + shx + 8), (int)e.y, 2, BLACK);
-                TexSolid((int)(e.x + shx + sz - 12), (int)(e.y - 6), 12, 12, DARKGRAY);
             }
             if (e.maxHp > 1) {
                 TexDraw(gT_HpBack, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), 40, 5, WHITE);
                 TexDraw(gT_HpBar, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), (float)((int)(40 * e.hp / e.maxHp)), 5, RED);
             }
         }
-        for (auto &b : bullets) {
+        if (showEnt) for (auto &b : bullets) {
             // アセット全チェックA: 敵弾=紫タイル芯（死に解消）・自弾=黄タイル芯（赤は視認性のため不使用→tile_redはチップ温存）
             if (b.foe) {
                 if (hasTileP) DrawTexturePro(texTileP, {0, 0, (float)texTileP.width, (float)texTileP.height}, {(int)(b.x - 8), (int)(b.y - 11), 16, 22}, {0, 0}, 0, WHITE);
@@ -1699,7 +1700,7 @@ int main(int argc, char **argv) {
             float bhB = 80;
             if (hasBossBattle) bhB = bwB * texBossBattle.height / (float)texBossBattle.width;
             else if (hasBoss) bhB = bwB * texBoss.height / (float)texBoss.width;
-            float drawBX = bossX;
+            float drawBX = bossX; if (drawBX > W - bwB / 2) drawBX = W - bwB / 2; // TEX-5: 描画時のみ右端クランプ（bossX更新・950クランプ不変）
             TexDraw(gT_BossBack, (float)((int)(drawBX - bwB / 2 + shx) - 10), (float)((int)(bossY - bhB / 2) - 10), (float)((int)bwB + 20), (float)((int)bhB + 28), WHITE);
             if (hasBossBattle) DrawTexturePro(texBossBattle, {0, 0, (float)texBossBattle.width, (float)texBossBattle.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
             else if (hasBoss) DrawTexturePro(texBoss, {0, 0, (float)texBoss.width, (float)texBoss.height}, {drawBX - bwB / 2 + shx, bossY - bhB / 2, bwB, bhB}, {0, 0}, 0, WHITE);
@@ -1738,7 +1739,7 @@ int main(int argc, char **argv) {
           }
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
-        {
+        if (showEnt) {
             bool sprited = false;
             if (hasSelf) {
                 float sw = 120, sh = sw * texSelf.height / (float)texSelf.width;
