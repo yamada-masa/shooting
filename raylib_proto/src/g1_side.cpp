@@ -1639,14 +1639,8 @@ int main(int argc, char **argv) {
         bool showEnt = (st == ST_FLY || st == ST_ACTION || st == ST_BOSS);
         if (showEnt) for (auto &c : caps) {
             float p = 0.6f + 0.4f * sinf(timeAcc * 6 + c.x * 0.05f);
-            if (hasTileG) {
-                float cw = 36, ch = cw * texTileG.height / (float)texTileG.width;
-                DrawTexturePro(texTileG, {0, 0, (float)texTileG.width, (float)texTileG.height}, {(int)(c.x + shx - cw / 2), (int)(c.y - ch / 2), cw, ch}, {0, 0}, 0, Fade(WHITE, p));
-                jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, WHITE);
-            } else {
-                TexDraw(gT_Cap, (float)((int)(c.x + shx) - 18), (float)((int)c.y - 18), 36, 36, Fade(WHITE, p));
-                jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
-            }
+            TexDraw(gT_Cap, (float)((int)(c.x + shx) - 18), (float)((int)c.y - 18), 36, 36, Fade(WHITE, p));
+            jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
         }
         if (showEnt) for (auto &e : enemies) {
             Color glow = e.kind == 0 ? RED : (e.kind == 1 ? ORANGE : VIOLET);
@@ -1683,16 +1677,14 @@ int main(int argc, char **argv) {
             }
         }
         if (showEnt) for (auto &b : bullets) {
-            // アセット全チェックA: 敵弾=紫タイル芯（死に解消）・自弾=黄タイル芯（赤は視認性のため不使用→tile_redはチップ温存）
+            // Bullet routing: tile textures are chips/UI only; self/foe bullets and capsule pickups use dedicated v2 textures (bullet_self_v2/bullet_foe_v2/cap_ring_v2).
             if (b.foe) {
-                if (hasTileP) DrawTexturePro(texTileP, {0, 0, (float)texTileP.width, (float)texTileP.height}, {(int)(b.x - 8), (int)(b.y - 11), 16, 22}, {0, 0}, 0, WHITE);
-                else TexDraw(gT_BFoe, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
+                TexDraw(gT_BFoe, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
             }
             else {
                 // T3: 自弾コアをチップ化（矩形直描き削減）。グローは残す
                 TexGlow((int)(b.x + shx), (int)b.y, 14, Fade(YELLOW, 0.8f));
-                if (hasTileR) DrawTexturePro(texTileR, {0, 0, (float)texTileR.width, (float)texTileR.height}, {(float)((int)(b.x + shx) - 5), (float)((int)b.y - 7), 10, 14}, {0, 0}, 0, WHITE);
-                else TexDraw(gT_BSelf, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
+                TexDraw(gT_BSelf, (float)((int)(b.x + shx) - 8), (float)((int)b.y - 11), 16, 22, WHITE);
             }
         }
         // FB対応: ボス本体描画（FLY/ACTION共通・旗艦が戦場にいる）。分離カットシーンではなく実戦
