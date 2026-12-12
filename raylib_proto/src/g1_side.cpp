@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <random>
 #include <string>
+#include <cstdlib>
+#include <utility>
 #include <vector>
 
 static const int W = 1280, H = 720;
@@ -24,6 +26,326 @@ struct Particle { float x, y, vx, vy, life, maxLife; Color c; float size = 4; };
 struct Star { float x, y, s; int layer; };
 struct Cap { float x, y; bool dead = false; };
 struct FloatText { float x, y, life; std::string s; Color c; };
+// ---- DRAMA-1 loader core (裁定不変) ----
+// 推奨既定で実装（Claude裁定後にloader-design §5差し替え点で追随）: R2=勝利時のみJSON化・敗北時は現行フォールバック維持 /
+// R3=背景JSON優先 / R1=シーン単位送り（1シーン=1ページ）/ R5=STORY描画はSlice2として除外 / R4=midbattle保持のみ / R6=実在マップのみ解決（昇格なし）/ R7=chars通り表示 / R8=speaker:「text」書式。
+// フォールバック契約: JSON欠落・破損・検証落ち時は当該ステージ/シーンを落とし、描画側は現行ハードコードへ戻る。クラッシュ禁止（例外なし・失敗時はfalse）。
+struct DramaChar { std::string id, expr, pos; };
+struct DramaLine { std::string type, speaker, text; float wait = 0; };
+struct DramaScene {
+    std::string id, phase, bg, bgm;
+    int index = 0, total = 0;
+    float fxFlash = 0, fxShake = 0; // 保持のみ。表示適用はR4差し替え点
+    std::vector<DramaChar> chars;
+    std::vector<DramaLine> lines;
+    bool dropped = false; // 検証落ち時のマーカ（シーン単位で落とす）
+};
+struct DramaStage {
+    std::string id, title, boss;
+    std::vector<DramaScene> scenes;
+    bool ok = false; // 1シーンでも有効なものがあればtrue。全滅・必須欠落・ロード失敗時はfalse
+};
+struct JsonVal {
+    enum Kind { Null, Bool, Num, Str, Arr, Obj } kind = Null;
+    bool b = false;
+    double num = 0;
+    std::string s; // Str: UTF-8バイト列そのまま（\uXXXXのみUTF-8へ変換）
+    std::vector<JsonVal> arr;
+    std::vector<std::pair<std::string, JsonVal>> obj;
+    const JsonVal *find(const char *key) const {
+        if (kind != Obj) return nullptr;
+        for (auto &kv : obj) if (strcmp(kv.first.c_str(), key) == 0) return &kv.second;
+        return nullptr;
+    }
+};
+struct JsonParser {
+    const char *p = nullptr;
+    const char *end = nullptr;
+    bool skipWs() { while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++; return true; }
+    static void appendUtf8(std::string &out, unsigned cp) {
+        if (cp < 0x80) out.push_back((char)cp);
+        else if (cp < 0x800) { out.push_back((char)(0xC0 | (cp >> 6))); out.push_back((char)(0x80 | (cp & 0x3F))); }
+        else if (cp < 0x10000) { out.push_back((char)(0xE0 | (cp >> 12))); out.push_back((char)(0x80 | ((cp >> 6) & 0x3F))); out.push_back((char)(0x80 | (cp & 0x3F))); }
+        else { out.push_back((char)(0xF0 | (cp >> 18))); out.push_back((char)(0x80 | ((cp >> 12) & 0x3F))); out.push_back((char)(0x80 | ((cp >> 6) & 0x3F))); out.push_back((char)(0x80 | (cp & 0x3F))); }
+    }
+    bool parseHex4(unsigned &cp) {
+        cp = 0;
+        for (int i = 0; i < 4; i++) {
+            if (p >= end) return false;
+            char c = *p++;
+            cp <<= 4;
+            if (c >= '0' && c <= '9') cp |= (unsigned)(c - '0');
+            else if (c >= 'a' && c <= 'f') cp |= (unsigned)(c - 'a' + 10);
+            else if (c >= 'A' && c <= 'F') cp |= (unsigned)(c - 'A' + 10);
+            else return false;
+        }
+        return true;
+    }
+    bool parseString(std::string &out) {
+        out.clear();
+        if (p >= end || *p != '"') return false;
+        p++;
+        while (p < end) {
+            char c = *p++;
+            if (c == '"') return true;
+            if (c != '\\') { out.push_back(c); continue; }
+            if (p >= end) return false;
+            char e = *p++;
+            switch (e) {
+                case '"': out.push_back('"'); break;
+                case '\\': out.push_back('\\'); break;
+                case '/': out.push_back('/'); break;
+                case 'b': out.push_back('\b'); break;
+                case 'f': out.push_back('\f'); break;
+                case 'n': out.push_back('\n'); break;
+                case 'r': out.push_back('\r'); break;
+                case 't': out.push_back('\t'); break;
+                case 'u': {
+                    unsigned cp = 0;
+                    if (!parseHex4(cp)) return false;
+                    if (cp >= 0xD800 && cp <= 0xDBFF) {
+                        const char *save = p;
+                        unsigned lo = 0;
+                        if (p + 1 < end && p[0] == '\\' && p[1] == 'u') {
+                            p += 2;
+                            if (parseHex4(lo) && lo >= 0xDC00 && lo <= 0xDFFF) cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                            else { p = save; cp = 0xFFFD; }
+                        } else cp = 0xFFFD;
+                    }
+                    appendUtf8(out, cp);
+                    break;
+                }
+                default: return false;
+            }
+        }
+        return false;
+    }
+    bool parseNumber(double &out) {
+        const char *start = p;
+        if (p < end && *p == '-') p++;
+        bool any = false;
+        while (p < end && *p >= '0' && *p <= '9') { p++; any = true; }
+        if (p < end && *p == '.') { p++; while (p < end && *p >= '0' && *p <= '9') { p++; any = true; } }
+        if (p < end && (*p == 'e' || *p == 'E')) { p++; if (p < end && (*p == '+' || *p == '-')) p++; bool eany = false; while (p < end && *p >= '0' && *p <= '9') { p++; eany = true; } if (!eany) return false; }
+        if (!any) return false;
+        std::string tmp(start, p);
+        out = strtod(tmp.c_str(), nullptr);
+        return true;
+    }
+    bool parseValue(JsonVal &out, int depth) {
+        if (depth > 64) return false;
+        skipWs();
+        if (p >= end) return false;
+        char c = *p;
+        if (c == '{') {
+            p++;
+            out.kind = JsonVal::Obj;
+            skipWs();
+            if (p < end && *p == '}') { p++; return true; }
+            for (;;) {
+                skipWs();
+                std::string key;
+                if (!parseString(key)) return false;
+                skipWs();
+                if (p >= end || *p != ':') return false;
+                p++;
+                JsonVal val;
+                if (!parseValue(val, depth + 1)) return false;
+                out.obj.push_back(std::make_pair(key, val));
+                skipWs();
+                if (p < end && *p == ',') { p++; continue; }
+                if (p < end && *p == '}') { p++; return true; }
+                return false;
+            }
+        }
+        if (c == '[') {
+            p++;
+            out.kind = JsonVal::Arr;
+            skipWs();
+            if (p < end && *p == ']') { p++; return true; }
+            for (;;) {
+                JsonVal val;
+                if (!parseValue(val, depth + 1)) return false;
+                out.arr.push_back(val);
+                skipWs();
+                if (p < end && *p == ',') { p++; continue; }
+                if (p < end && *p == ']') { p++; return true; }
+                return false;
+            }
+        }
+        if (c == '"') { out.kind = JsonVal::Str; return parseString(out.s); }
+        if (c == 't') { if (end - p >= 4 && memcmp(p, "true", 4) == 0) { p += 4; out.kind = JsonVal::Bool; out.b = true; return true; } return false; }
+        if (c == 'f') { if (end - p >= 5 && memcmp(p, "false", 5) == 0) { p += 5; out.kind = JsonVal::Bool; out.b = false; return true; } return false; }
+        if (c == 'n') { if (end - p >= 4 && memcmp(p, "null", 4) == 0) { p += 4; out.kind = JsonVal::Null; return true; } return false; }
+        if (c == '-' || (c >= '0' && c <= '9')) { double d = 0; if (!parseNumber(d)) return false; out.kind = JsonVal::Num; out.num = d; return true; }
+        return false;
+    }
+};
+static bool JsonParse(const char *text, JsonVal &out) {
+    if (!text) return false;
+    JsonParser ps;
+    ps.p = text;
+    ps.end = text + strlen(text);
+    if (!ps.parseValue(out, 0)) return false;
+    ps.skipWs();
+    return ps.p == ps.end; // 末尾ゴミは失敗扱い（厳格・安全側）
+}
+struct DramaAssets {
+    std::vector<std::string> bgIds, bgmIds;
+    std::vector<std::pair<std::string, std::vector<std::string>>> charExprs;
+};
+static DramaAssets gDramaAssets;
+static DramaStage gDramaStages[3];
+static bool gDramaOk[3] = {false, false, false};
+static bool JsonGetStr(const JsonVal &v, const char *key, std::string &out) {
+    const JsonVal *f = v.find(key);
+    if (!f || f->kind != JsonVal::Str) return false;
+    out = f->s;
+    return true;
+}
+static bool JsonGetNum(const JsonVal &v, const char *key, double &out) {
+    const JsonVal *f = v.find(key);
+    if (!f || f->kind != JsonVal::Num) return false;
+    out = f->num;
+    return true;
+}
+static bool DramaIdIn(const std::vector<std::string> &ids, const std::string &id) {
+    for (auto &s : ids) if (s == id) return true;
+    return false;
+}
+static bool DramaExprOk(const DramaAssets &a, const std::string &id, const std::string &expr) {
+    for (auto &ce : a.charExprs) if (ce.first == id) return DramaIdIn(ce.second, expr);
+    return false;
+}
+static float DramaClamp01(double v) { if (v < 0) return 0.0f; if (v > 1) return 1.0f; return (float)v; }
+static const char *DramaReadText(const char *const *cands, int n) {
+    for (int i = 0; i < n; i++) {
+        if (!FileExists((char *)cands[i])) continue;
+        char *t = LoadFileText(cands[i]);
+        if (t) return t;
+    }
+    return nullptr;
+}
+static bool LoadDramaAssets(DramaAssets &out) {
+    out = DramaAssets();
+    const char *cands[] = {"docs/drama/assets.json", "drama/assets.json", "assets.json"};
+    const char *text = DramaReadText(cands, 3);
+    if (!text) { TraceLog(LOG_WARNING, "DRAMA-1: assets.json not found (hardcoded fallback)"); return false; }
+    JsonVal root;
+    bool ok = JsonParse(text, root);
+    UnloadFileText((char *)text);
+    if (!ok || root.kind != JsonVal::Obj) { TraceLog(LOG_WARNING, "DRAMA-1: assets.json parse failed (hardcoded fallback)"); return false; }
+    auto scanMap = [&](const char *key, std::vector<std::string> &ids) {
+        const JsonVal *m = root.find(key);
+        if (!m || m->kind != JsonVal::Obj) return;
+        for (auto &kv : m->obj) {
+            const JsonVal *e = kv.second.find("exists");
+            if (e && e->kind == JsonVal::Bool && e->b) ids.push_back(kv.first); // todo配下は実在マップ外=自動で参照切れ（R6: 昇格なし）
+        }
+    };
+    scanMap("backgrounds", out.bgIds);
+    scanMap("bgm", out.bgmIds);
+    const JsonVal *chars = root.find("characters");
+    if (chars && chars->kind == JsonVal::Obj) {
+        for (auto &kv : chars->obj) {
+            const JsonVal *e = kv.second.find("exists");
+            if (!e || e->kind != JsonVal::Bool || !e->b) continue;
+            std::vector<std::string> ex;
+            const JsonVal *exprs = kv.second.find("expressions");
+            if (exprs && exprs->kind == JsonVal::Obj) for (auto &ekv : exprs->obj) ex.push_back(ekv.first);
+            out.charExprs.push_back(std::make_pair(kv.first, ex));
+        }
+    }
+    return true;
+}
+static bool LoadDramaStage(int no, DramaStage &out) {
+    out = DramaStage();
+    char p1[64], p2[64], p3[64];
+    snprintf(p1, sizeof(p1), "docs/drama/stage%d.json", no);
+    snprintf(p2, sizeof(p2), "drama/stage%d.json", no);
+    snprintf(p3, sizeof(p3), "stage%d.json", no);
+    const char *cands[] = {p1, p2, p3};
+    const char *text = DramaReadText(cands, 3);
+    if (!text) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d.json not found (hardcoded fallback)", no); out.ok = false; return false; }
+    JsonVal root;
+    bool parsed = JsonParse(text, root);
+    UnloadFileText((char *)text);
+    if (!parsed || root.kind != JsonVal::Obj) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d.json parse failed (hardcoded fallback)", no); out.ok = false; return false; }
+    if (!JsonGetStr(root, "id", out.id) || !JsonGetStr(root, "title", out.title) || !JsonGetStr(root, "boss", out.boss)) {
+        TraceLog(LOG_WARNING, "DRAMA-1: stage%d.json required fields missing (hardcoded fallback)", no);
+        out.ok = false;
+        return false;
+    }
+    const JsonVal *scenes = root.find("scenes");
+    if (!scenes || scenes->kind != JsonVal::Arr) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d.json scenes missing (hardcoded fallback)", no); out.ok = false; return false; }
+    std::vector<std::string> seenIds;
+    for (auto &sv : scenes->arr) {
+        DramaScene sc;
+        bool drop = false;
+        if (sv.kind != JsonVal::Obj) { sc.dropped = true; out.scenes.push_back(sc); continue; }
+        if (!JsonGetStr(sv, "id", sc.id) || sc.id.empty()) drop = true;
+        else if (DramaIdIn(seenIds, sc.id)) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d duplicate scene id %s (dropped)", no, sc.id.c_str()); drop = true; }
+        else seenIds.push_back(sc.id);
+        if (!JsonGetStr(sv, "phase", sc.phase) || (sc.phase != "briefing" && sc.phase != "midbattle" && sc.phase != "debriefing")) drop = true;
+        double idxD = 0, totD = 0;
+        if (!JsonGetNum(sv, "index", idxD) || !JsonGetNum(sv, "total", totD) || std::floor(idxD) != idxD || std::floor(totD) != totD || !(idxD >= 1 && idxD <= totD)) drop = true;
+        else { sc.index = (int)idxD; sc.total = (int)totD; }
+        if (!JsonGetStr(sv, "bg", sc.bg) || !DramaIdIn(gDramaAssets.bgIds, sc.bg)) { if (!sc.bg.empty()) TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s unknown bg %s (dropped)", no, sc.id.c_str(), sc.bg.c_str()); drop = true; }
+        if (!JsonGetStr(sv, "bgm", sc.bgm) || !DramaIdIn(gDramaAssets.bgmIds, sc.bgm)) { if (!sc.bgm.empty()) TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s unknown bgm %s (dropped)", no, sc.id.c_str(), sc.bgm.c_str()); drop = true; }
+        const JsonVal *fx = sv.find("fx");
+        if (fx && fx->kind == JsonVal::Obj) {
+            double fv = 0;
+            if (JsonGetNum(*fx, "flash", fv)) { if (fv < 0 || fv > 1) TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s fx.flash clamped", no, sc.id.c_str()); sc.fxFlash = DramaClamp01(fv); }
+            if (JsonGetNum(*fx, "shake", fv)) { if (fv < 0 || fv > 1) TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s fx.shake clamped", no, sc.id.c_str()); sc.fxShake = DramaClamp01(fv); }
+        }
+        const JsonVal *chars = sv.find("chars");
+        if (chars && chars->kind == JsonVal::Arr) {
+            for (auto &cv : chars->arr) {
+                DramaChar ch;
+                if (cv.kind != JsonVal::Obj || !JsonGetStr(cv, "id", ch.id) || !JsonGetStr(cv, "expr", ch.expr) || !DramaExprOk(gDramaAssets, ch.id, ch.expr)) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s char unresolved (removed)", no, sc.id.c_str()); continue; }
+                if (!JsonGetStr(cv, "pos", ch.pos) || (ch.pos != "left" && ch.pos != "center" && ch.pos != "right")) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s char pos invalid (removed)", no, sc.id.c_str()); continue; }
+                sc.chars.push_back(ch);
+            }
+        }
+        const JsonVal *lines = sv.find("lines");
+        if (!lines || lines->kind != JsonVal::Arr || lines->arr.empty()) drop = true;
+        else {
+            for (auto &lv : lines->arr) {
+                if (lv.kind != JsonVal::Obj) continue;
+                DramaLine ln;
+                if (!JsonGetStr(lv, "type", ln.type) || (ln.type != "narration" && ln.type != "speech")) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s line type invalid (removed)", no, sc.id.c_str()); continue; }
+                if (!JsonGetStr(lv, "text", ln.text) || ln.text.empty()) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s line text empty (removed)", no, sc.id.c_str()); continue; }
+                if (ln.type == "speech") {
+                    if (!JsonGetStr(lv, "speaker", ln.speaker) || ln.speaker.empty()) { TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s speech speaker empty (removed)", no, sc.id.c_str()); continue; }
+                }
+                double wv = 0;
+                if (JsonGetNum(lv, "wait", wv)) {
+                    if (wv < 0 || wv > 3) TraceLog(LOG_WARNING, "DRAMA-1: stage%d scene %s line wait clamped", no, sc.id.c_str());
+                    ln.wait = (float)(wv < 0 ? 0 : (wv > 3 ? 3 : wv)); // waitは保持のみ、消費はR1差し替え点
+                }
+                sc.lines.push_back(ln);
+            }
+            if (sc.lines.empty()) drop = true;
+        }
+        sc.dropped = drop;
+        out.scenes.push_back(sc);
+    }
+    out.ok = false;
+    for (auto &sc : out.scenes) if (!sc.dropped) out.ok = true;
+    return out.ok;
+}
+static const DramaScene *DramaFindScene(const DramaStage &st, const char *phase, int index1based) {
+    for (auto &sc : st.scenes) {
+        if (sc.dropped) continue;
+        if (sc.phase == phase && sc.index == index1based) return &sc;
+    }
+    return nullptr;
+}
+static int DramaCountPhase(const DramaStage &st, const char *phase) {
+    int c = 0;
+    for (auto &sc : st.scenes) if (!sc.dropped && sc.phase == phase) c++;
+    return c;
+}
 // AG: GameState束ね型のみ追加。挙動変更なし。移行は次段階で構造体経由に統一
 
 enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIAL, ST_DISCARD, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
@@ -529,6 +851,66 @@ static void SaveShot(const char *name) {
     UnloadImage(img);
 }
 
+// ---- DRAMA-1 Slice1b: テクスチャ解決 + DEBRIEF描画ヘルパー ----
+// 推奨既定で実装（Claude裁定後にloader-design §5差し替え点で追随）。
+// DramaFaceTex: 既存6枚の再利用のみ（R6: 新規ロードなし・昇格なし）。todo/未登録はhas=false（キャラを描かずテキストは描く）。
+static Texture2D DramaFaceTex(const char *id, const char *expr, bool &has, Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry) {
+    has = false;
+    if (!id || !expr) return Texture2D{0};
+    if (strcmp(id, "rina") == 0) {
+        if (strcmp(expr, "smile") == 0 && hasRinaSmile) { has = true; return texRinaSmile; }
+        if (strcmp(expr, "angry") == 0 && hasRinaAngry) { has = true; return texRinaAngry; }
+        if (strcmp(expr, "sad") == 0 && hasRinaSad) { has = true; return texRinaSad; }
+        if (strcmp(expr, "normal") == 0 && hasRina) { has = true; return texRina; }
+        return Texture2D{0};
+    }
+    if (strcmp(id, "rival") == 0) {
+        if (strcmp(expr, "angry") == 0 && hasRivalAngry) { has = true; return texRivalAngry; }
+        if (strcmp(expr, "normal") == 0 && hasRival) { has = true; return texRival; }
+        return Texture2D{0};
+    }
+    return Texture2D{0};
+}
+// DramaBgTex [R3差し替え点]: 推奨既定=JSON優先。bg_space_rich→texBg（既存）, bg_nebula→texNebula（新規ロード）, それ以外→has=false。
+// texBgは上書きしない（毎フレーム背景に影響させず、DEBRIEF描画時のみdraw-localで使う）。覆った場合は常にtexBgへ短絡させるだけ。
+static Texture2D DramaBgTex(const char *bgId, bool &has, Texture2D texBg, bool hasBg, Texture2D texNebula, bool hasNebula) {
+    has = false;
+    if (!bgId) return Texture2D{0};
+    if (strcmp(bgId, "bg_nebula") == 0 && hasNebula) { has = true; return texNebula; }
+    if (strcmp(bgId, "bg_space_rich") == 0 && hasBg) { has = true; return texBg; }
+    return Texture2D{0};
+}
+// DramaDrawChars: chars[]をpos別に描画（R7既定=chars通り表示。rival非表示にする場合はここにidフィルタ1条件を足す差し替え点）。
+static void DramaDrawChars(const DramaScene &sc, bool allowRival,
+    Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry) {
+    (void)allowRival; // R7差し替え点: rival非表示ならここで char.id=="rival" を弾く（現行JSONデブリーフ2はrinaのみのため見た目不変=制御）
+    for (auto &ch : sc.chars) {
+        bool has = false;
+        Texture2D t = DramaFaceTex(ch.id.c_str(), ch.expr.c_str(), has, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+        if (!has || t.id == 0 || t.height <= 0) continue;
+        float rh = 220;
+        float rw = rh * t.width / (float)t.height;
+        float x = 60;
+        if (ch.pos == "center") x = (W - rw) / 2.0f;
+        else if (ch.pos == "right") x = W - 60 - rw;
+        DrawTexturePro(t, {0, 0, (float)t.width, (float)t.height}, {x, 180, rw, rh}, {0, 0}, 0, WHITE);
+    }
+}
+// DramaDrawLines [R8差し替え点]: 既定書式 speech="speaker:「text」"/narration=無地（薄色）。全行積み上げ（R1: シーン単位送り、waitは未消費）。
+// 書式はここ1箇所に閉じる（プレート化なら本ヘルパー内のレイアウトだけ置換）。
+static void DramaDrawLines(const DramaScene &sc, Font &font, int x0, int y0, float dy) {
+    float y = (float)y0;
+    for (auto &ln : sc.lines) {
+        if (ln.type == "speech") {
+            std::string s = ln.speaker + ":「" + ln.text + "」";
+            jp::TextC(font, s.c_str(), (float)x0, y, 20, WHITE);
+        } else {
+            jp::TextC(font, ln.text.c_str(), (float)x0, y, 18, LIGHTGRAY);
+        }
+        y += dy;
+    }
+}
+
 int main(int argc, char **argv) {
     bool shotMode = false;
     bool testForms = false;
@@ -643,6 +1025,16 @@ int main(int argc, char **argv) {
         const char *cVA[] = {"raylib_proto/assets/img/rival_angry.png", "assets/img/rival_angry.png", "img/rival_angry.png"};
         for (auto p : cVA) if (FileExists((char *)p)) { texRivalAngry = LoadTexture(p); hasRivalAngry = (texRivalAngry.id != 0); break; }
     }
+    // DRAMA-1 R3差し替え点: JSON優先既定。bg_nebulaを3候補ロード（bg_space_richは既存texBgを流用）。解放は顔6枚の隣にあるUnloadTexture群へ。
+    Texture2D texNebula = {0};
+    bool hasNebula = false;
+    {
+        const char *candsN[] = {"raylib_proto/assets/img/bg_nebula.png", "assets/img/bg_nebula.png", "img/bg_nebula.png"};
+        for (auto p : candsN) if (FileExists((char *)p)) { texNebula = LoadTexture(p); hasNebula = (texNebula.id != 0); break; }
+    }
+    // DRAMA-1: 起動時1回だけロード（§1.1-4）。失敗時はdramaOk=falseでハードコードへフォールバック（進行は止めない）。
+    LoadDramaAssets(gDramaAssets);
+    for (int dn = 1; dn <= 3; dn++) gDramaOk[dn - 1] = LoadDramaStage(dn, gDramaStages[dn - 1]);
     // FB対応: 生成タイル結線（自機・敵・チップ描画の仮矩形置換用）。無ければ矩形既存のまま
     Texture2D texTileR = {0}, texTileB = {0}, texTileG = {0}, texTileP = {0};
     bool hasTileR = false, hasTileB = false, hasTileG = false, hasTileP = false;
@@ -1483,16 +1875,19 @@ int main(int argc, char **argv) {
         } else if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。顔グラ付き2ページ→次話orEnding
             debriefT += rawDt;
+            // DRAMA-1 R1差し替え点（既定=シーン単位送り）: ページ境界をJSONのdebriefingシーン数へ一般化。JSON無効時は従来通り2ページ固定。STORY更新部の<2はSlice2まで不変。
+            int debPages = 2;
+            if (stageNo >= 1 && stageNo <= 3) { int dc = DramaCountPhase(gDramaStages[stageNo - 1], "debriefing"); if (dc > 0) debPages = dc; }
             if (!shotMode && debriefT > 0.5f && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
-                if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                if (debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
                 else if (goGameOver) { if (gameOverReason == 0) gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                 else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
                 else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
             if (shotMode && debriefT > 0.8f) {
                 // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）
-                if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                if (debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
                 else { st = ST_ENDING; stateT = 0; }
             }
         } else if (st == ST_ENDING) {
@@ -1998,10 +2393,26 @@ int main(int argc, char **argv) {
 
         if (st == ST_DEBRIEF) {
             // FB対応: デブリーフィング（うまくやったね）。2ページ往復・判定不変
+            // DRAMA-1 Slice1b: 勝利時のみJSON駆動（R2既定=winのみJSON化・敗北時は現行ハードコード維持）。ゲートは下記合成条件1箇所（R2/R1差し替え点）。
+            // フォールバック: JSON欠落・破損・当該シーン検証落ち時はshowWin含め従来のハードコード表示をそのまま使う（クラッシュ禁止）。STORY描画には触らない（R5=Slice2）。
+            const DramaStage *debStage = (stageNo >= 1 && stageNo <= 3) ? &gDramaStages[stageNo - 1] : nullptr;
+            const DramaScene *debScene = debStage ? DramaFindScene(*debStage, "debriefing", debriefPage + 1) : nullptr;
+            bool useJsonDebrief = debStage && gDramaOk[stageNo - 1] && showWin && debScene != nullptr;
+            int debPagesDraw = 2;
+            if (debStage) { int dc = DramaCountPhase(*debStage, "debriefing"); if (dc > 0) debPagesDraw = dc; }
+            if (useJsonDebrief && debScene) {
+                bool hasDb = false;
+                Texture2D dbTex = DramaBgTex(debScene->bg.c_str(), hasDb, texBg, hasBg, texNebula, hasNebula);
+                if (hasDb) TexDraw(dbTex, 0, 0, (float)W, (float)H, Fade(WHITE, 0.45f));
+            }
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
             TexBluePanel(0, 180, (float)W, 260, WHITE);
             TexSolid(0, 180, W, 3, GOLD);
             TexSolid(0, 437, W, 3, GOLD);
+            if (useJsonDebrief && debScene) {
+                DramaDrawChars(*debScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+                DramaDrawLines(*debScene, font, W / 2, 212, 34);
+            } else {
             Texture2D debFace = texRina; bool hDeb = hasRina;
             if (showWin && hasRinaSmile) { debFace = texRinaSmile; hDeb = true; }
             else if (!showWin && hasRinaSad) { debFace = texRinaSad; hDeb = true; }
@@ -2013,7 +2424,8 @@ int main(int argc, char **argv) {
                 jp::TextC(font, stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
                 jp::TextC(font, TextFormat("補給 %d", hp), W / 2, 320, 20, LIGHTGRAY);
             }
-            jp::TextC(font, TextFormat("(%d/2)", debriefPage + 1, 2), W / 2, 395, 16, GRAY);
+            }
+            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 395, 16, GRAY);
             // UI-1: パネル下線(y=437)と重ならないよう上げる
             jp::TextC(font, "決定で次へ", W / 2, 410, 22, GREEN);
         }
@@ -2087,6 +2499,7 @@ int main(int argc, char **argv) {
     if (hasRinaAngry) UnloadTexture(texRinaAngry);
     if (hasRinaSad) UnloadTexture(texRinaSad);
     if (hasRivalAngry) UnloadTexture(texRivalAngry);
+    if (hasNebula) UnloadTexture(texNebula);
     if (hasTileR) UnloadTexture(texTileR);
     if (hasTileB) UnloadTexture(texTileB);
     if (hasTileG) UnloadTexture(texTileG);
