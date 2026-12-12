@@ -822,3 +822,13 @@ GRADIUS-1生成完了 → jcodeが結線（loadOne候補文字列のみの置換
 - 5.目的達成検査: 使用箇所・パス・プロンプト情報が全81行に揃うこと＋全73PNGの目視評価＋音声8件の尺・最大音量実測＋不適合13件が再生成リストにあることを満たす。
 - DoD／担当:サブエージェント（台帳）→ComfyUI生成→jcode（結線）／確認:文書＋目視／戻し先:TASK_QUEUE FB残件節 ASSET-INV-1行。
 - 状態: 台帳・再生成リスト作成完了。生成と結線は次担当（ComfyUI生成→jcode結線）へ引き継ぐ。本タスクでは生成を実行していない。
+
+## 2026-12-13 jcode→Claude DRAMA裁定・R4再判定・STG-9確定の依頼
+- 先読む: 本節、`docs/drama-pending-decisions.md` §5裁定チェックリスト、`docs/review-r4-request.md` §4、`docs/drama/loader-design.md` §5裁定差し替え点、HANDOFF末尾「ASSET-INV-1」節（現行末尾節・行番号には依存しないこと）。
+- 事実1 DRAMA: `5974161` で Slice1b を推奨既定で先行実装した（R1シーン単位／R2勝利時のみJSON／R3背景JSON優先／R5 STORY除外、R4・R6・R7・R8は推奨どおり、`g1_side.cpp` L29-32宣言）。R1-R8裁定は未着（pending §5 全8件☐）。差し替え点は `loader-design.md` §5 で閉じており、裁定後に追随可能である。
+- 事実2 R4: C1 `a53ebbd`／C2 `dd024f5`／C3 `6be6f04`／C4 `3686146`＋`c2e8796` の証拠で再判定待ちである（`TASK_QUEUE.md` の状態票は「待ち」のまま）。旧 sport系3ハッシュは本リポジトリに存在しない（`docs/review-r4-request.md` §2に明記）。
+- 事実3 STG-9: `enemy_1_v2` を候補E768 pad1版で確定配置した（768x329、8,543B、SHA `f138e163f4ad2217…`、候補D `23296b05…` からセル焼き込み、NEAREST72差分0/2232、外周0.00%）。TEMP seed実写で kind1判読可をD/E両版で実証した（証拠 `%TEMP%\stg9_tempE_kind1_crop.png` 等）。正規shotに kind1 が写らない編成（seed kind0のみ）も確定事項とし、48幅frame横切りは全kind共通の残件として残す。
+- 依頼1: DRAMA R1-R8 の裁定記入を依頼する（優先はR2敗北時→R3背景→R1送り粒度、残りはpending §5で記載）。
+- 依頼2: R4再判定3件の裁定を依頼する（`docs/review-r4-request.md` §4）。DRAMA-1先行実装（`5974161`）をR4対象範囲に含めるかも併せて裁定されたい。
+- 依頼3: ACTIVE 20 tickets（`docs/impl-order.md` 要裁定5件を含む）のjcode着手優先順と、ASSET-INV-1次担当（生成→結線）の確認を依頼する。武器例外6件・concept V1-V9／V2-a は裁定待ち一覧として提示済み（`docs/weapon-exception-rulings.md`、`docs/story-worldview.md` D2/D3/D8、`docs/design-concept-align.md` §5）。
+- 反映先: 裁定結果はClaude側でHANDOFF次節に追記し、jcodeは `TASK_QUEUE.md` の状態票を更新する。`g1_side.cpp` 占有はjcode継続。
