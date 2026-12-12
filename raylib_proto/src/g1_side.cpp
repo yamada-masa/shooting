@@ -1021,6 +1021,7 @@ int main(int argc, char **argv) {
       allyForm = EvalForm(allyTiles);
       specialT = 0; stateT = 0; st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
+      bullets.clear(); enemies.clear(); caps.clear();
       if (hasSeShow) PlaySound(seShow);
     };
 
@@ -1434,6 +1435,7 @@ int main(int argc, char **argv) {
               if (pm.role != 0) resolveBattle(1);
               else if (bm.role != 0) resolveBattle(2);
               else { stateT = 0; st = ST_BOSS; }
+              bullets.clear(); caps.clear();
             };
             discardT += rawDt;
             if (!shotMode) {
@@ -1633,8 +1635,8 @@ int main(int argc, char **argv) {
             jp::Text(font, gauge[i], 146 + i * 200, 70, 16, lit ? WHITE : GRAY);
         }
 
-        // TEX-7: 非プレイ画面（DEBRIEF/ENDING/TITLE/STORY/GAMEOVER）では実体描画を止める（HUDゲートと同条件）。背景・UIは不変
-        bool showEnt = !(st == ST_DEBRIEF || st == ST_ENDING || st == ST_TITLE || st == ST_STORY || st == ST_GAMEOVER);
+        // BOSS-4: 実体描画はホワイトリスト FLY/ACTION/BOSS のみ（麻雀画面 DRAFT/DISCARD/SPECIAL 除外）。背景・UIは不変
+        bool showEnt = (st == ST_FLY || st == ST_ACTION || st == ST_BOSS);
         if (showEnt) for (auto &c : caps) {
             float p = 0.6f + 0.4f * sinf(timeAcc * 6 + c.x * 0.05f);
             if (hasTileG) {
