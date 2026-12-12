@@ -248,7 +248,7 @@ static const char *LoseReason(const FormResult &mine, const FormResult &boss) {
     if (mine.mentsu != boss.mentsu) return "面子差";
     if (mine.pairs != boss.pairs) return "対子差";
     if (mine.tanyao != boss.tanyao) return "中堅差";
-    return "体力差";
+    return "同格";
 }
 static int CompareForm(const FormResult &a, const FormResult &b) {
     // I-1: 完成同士は点数で比べる (role数値順にしない。新家族追加で既存順序を壊さない)
@@ -747,6 +747,7 @@ int main(int argc, char **argv) {
     float flash = 0, shake = 0, titleT = 0;
     int frame = 0;
     int hp = 100, score = 0;
+    int gameOverReason = 0; // 1=hit 2=supply
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     const int kDrafts = 6;
     const int kBossRounds = 3;
@@ -879,7 +880,7 @@ int main(int argc, char **argv) {
         // 初回（stageNo==1）はHP初期化＋Stage1教材。2話以降は手持ちだけ作り直し
         bool freshRun = (stageNo == 1);
         if (freshRun) {
-            hp = 100; score = 0;
+            hp = 100; score = 0; gameOverReason = 0; goGameOver = false;
             killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
             skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
         }
@@ -1228,7 +1229,7 @@ int main(int argc, char **argv) {
                 confirmT += rawDt;
                 float wait = shotMode ? 0.5f : 3.0f;
                 if (confirmT >= wait) {
-                    if (hp <= 0) { st = ST_GAMEOVER; stateT = 0; }
+                    if (hp <= 0) { gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
@@ -1464,7 +1465,7 @@ int main(int argc, char **argv) {
             if (!shotMode && debriefT > 0.5f && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
                 if (debriefPage < 1) { debriefPage++; debriefT = 0; stateT = 0; }
-                else if (goGameOver) { st = ST_GAMEOVER; stateT = 0; }
+                else if (goGameOver) { if (gameOverReason == 0) gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                 else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
                 else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
@@ -1539,7 +1540,7 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 30 * 30) {
                         e.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        hp = 0;
+                        hp = 0; gameOverReason = 1;
                         flash = 0.9f; shake = 10;
                         burst(px, py, RED, 16, 300);
                         ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
@@ -1552,7 +1553,7 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 24 * 24) {
                         b.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        hp = 0;
+                        hp = 0; gameOverReason = 1;
                         flash = 0.5f;
                         burst(px, py, RED, 8, 220);
                         ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
@@ -1561,7 +1562,7 @@ int main(int argc, char **argv) {
                 }
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
                 enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](auto &e) { return e.dead; }), enemies.end());
-                if (hp <= 0) { hp = 0; st = ST_GAMEOVER; stateT = 0; }
+                if (hp <= 0 && gameOverReason == 0) { hp = 0; gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
             }
             if ((int)bullets.size() > 290) bullets.erase(bullets.begin(), bullets.begin() + ((int)bullets.size() - 290));
             enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](auto &e) { return e.dead; }), enemies.end());
@@ -1752,11 +1753,10 @@ int main(int argc, char **argv) {
         if (st != ST_STORY && st != ST_DEBRIEF && st != ST_TITLE && st != ST_ENDING && st != ST_GAMEOVER) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         TexDarkPanel(0, 0, (float)W, 60, WHITE);
-        // STG-6: 1被弾即終了のためLIFE表示（レイアウトは既存位置を維持）
-        int lifeDisp = (hp > 0) ? 1 : 0;
-        jp::Text(font, TextFormat("LIFE %d", lifeDisp), 12, 8, 20, WHITE);
+        jp::Text(font, "LIFE 1", 12, 8, 20, WHITE);
+        jp::Text(font, TextFormat("補給 %d", hp), 120, 8, 18, WHITE);
         TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
-        TexDraw(gT_HpBar, 12, 36, lifeDisp > 0 ? 240.0f : 0.0f, 12, WHITE);
+        TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,hp) / 100.0f, 12, WHITE);
         {
             std::vector<int> s = SortedTiles(myTiles);
             float hx = 270;
@@ -2091,7 +2091,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
             } else {
                 jp::TextC(font, stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
-                jp::TextC(font, TextFormat("体力 %d", hp), W / 2, 320, 20, LIGHTGRAY);
+                jp::TextC(font, TextFormat("補給 %d", hp), W / 2, 320, 20, LIGHTGRAY);
             }
             jp::TextC(font, TextFormat("(%d/2)", debriefPage + 1, 2), W / 2, 395, 16, GRAY);
             // UI-1: パネル下線(y=437)と重ならないよう上げる
@@ -2120,15 +2120,16 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
                 jp::TextC(font, bossForm.name.c_str(), W / 2, 320, 40, RED);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-                jp::TextC(font, TextFormat("体力 %d で帰還", hp), W / 2, 420, 22, LIGHTGRAY);
+                jp::TextC(font, TextFormat("補給 %d で帰還", hp), W / 2, 420, 22, LIGHTGRAY);
             }
             if (stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, GRAY);
         }
         if (st == ST_GAMEOVER) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
-            jp::TextC(font, "補給切れ…作戦中止", W / 2, 240, 56, RED);
+            const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : "補給切れ…作戦中止";
+            jp::TextC(font, goMsg, W / 2, 240, 56, RED);
             jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(draftIdx + 1, 6), score), W / 2, 330, 26, WHITE);
-            jp::TextC(font, "体力が尽きた 決定で再出撃", W / 2, 380, 24, GRAY);
+            jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
         }
 
         // P0 outfit: SHOT footer OFF
