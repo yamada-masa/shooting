@@ -563,6 +563,17 @@ int main(int argc, char **argv) {
         check("I4-honitsu", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
         // 回帰: 散開未完成
         check("reg-sankai", {0,4,9}, "散開陣形", 0);
+        check("reg-pinfu-terminals", {0,1,2, 3,4,5, 12,13,14, 15,16,17, 4,4}, "連鎖連結陣", 2);
+        check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
+        check("reg-kokushi-13", {0,8,9,17,18,26,27,28,29,30,31,32,33}, "散開陣形", 0);
+        check("reg-chiitoitsu-none", {0,0,2,2,4,4,9,9,11,11,18,18,27,27}, "散開陣形", 0);
+        {
+          FormResult a = EvalForm({0,4,9});
+          FormResult b = EvalForm({0,4,9});
+          bool ok = (CompareForm(a,b)==0);
+          printf("reg-incomplete-tie: %s\n", ok?"OK":"NG");
+          if(!ok) fails++;
+        }
         printf(fails == 0 ? "ALL OK\n" : "FAIL %d\n", fails);
         return fails == 0 ? 0 : 1;
     }
