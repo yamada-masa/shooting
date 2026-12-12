@@ -92,7 +92,8 @@ static inline void TexDraw(Texture2D tt, float x, float y, float w, float h, Col
 }
 static inline void TexSolid(float x, float y, float w, float h, Color c) {
     if (gT_Beam.id == 0 || w <= 0 || h <= 0) return;
-    Rectangle src = {0, 2, (float)gT_Beam.width, 4};
+    // beam_v2: rows14-16 white core (rows2-5 mauve edge)
+    Rectangle src = {0, 14, (float)gT_Beam.width, 3};
     DrawTexturePro(gT_Beam, src, {x, y, w, h}, {0, 0}, 0, c);
 }
 static inline void TexGlow(float cx, float cy, float r, Color c) {
@@ -145,8 +146,8 @@ static inline void TexGradH(float x, float y, float w, float h, Color l, Color r
 }
 static inline void TexFrame(float x, float y, float w, float h, Color c) {
     bool gold = (c.r == 255 && c.g == 215 && c.b == 0) || (c.r == 255 && c.g == 215 && c.b == 90);
-    if (gold && gT_Sel.id != 0) { TexDraw(gT_Sel, x, y, w, h, c); return; }
-    if (gT_SelW.id != 0) { TexDraw(gT_SelW, x, y, w, h, (c.r == 255 && c.g == 255 && c.b == 255) ? WHITE : c); return; }
+    if (gold && gT_Sel.id != 0 && w >= 200 && h >= 120) { TexDraw(gT_Sel, x, y, w, h, c); return; }
+    if (gT_SelW.id != 0 && w >= 200 && h >= 120) { TexDraw(gT_SelW, x, y, w, h, (c.r == 255 && c.g == 255 && c.b == 255) ? WHITE : c); return; }
     TexSolid(x, y, w, 3, c); TexSolid(x, y + h - 3, w, 3, c); TexSolid(x, y, 3, h, c); TexSolid(x + w - 3, y, 3, h, c);
 }
 static inline void TexTri(float x0, float y0, float x1, float y1, float x2, float y2, Color c) {
@@ -586,9 +587,9 @@ int main(int argc, char **argv) {
     bool hasBg = false;
     {
         const char *cands[] = {
-            "raylib_proto/assets/img/bg_space_rich.png",
-            "assets/img/bg_space_rich.png",
-            "img/bg_space_rich.png",
+            "raylib_proto/assets/img/bg_v2.png",
+            "assets/img/bg_v2.png",
+            "img/bg_v2.png",
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBg = LoadTexture(p); hasBg = (texBg.id != 0); break; }
     }
@@ -614,14 +615,14 @@ int main(int argc, char **argv) {
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBoss = LoadTexture(p); hasBoss = (texBoss.id != 0); break; }
     }
-    // ASSET-1: 戦闘ボス本体 (boss_battle.png・赤重装甲512x256)。戦闘描画用・予告/旗艦はtexBossのまま
+    // ASSET-1: 戦闘ボス本体 (boss_battle_v2.png・赤重装甲512x256)。戦闘描画用・予告/旗艦はtexBossのまま
     Texture2D texBossBattle = {0};
     bool hasBossBattle = false;
     {
         const char *candsB[] = {
-            "raylib_proto/assets/img/boss_battle.png",
-            "assets/img/boss_battle.png",
-            "img/boss_battle.png",
+            "raylib_proto/assets/img/boss_battle_v2.png",
+            "assets/img/boss_battle_v2.png",
+            "img/boss_battle_v2.png",
         };
         for (auto p : candsB) if (FileExists((char *)p)) { texBossBattle = LoadTexture(p); hasBossBattle = (texBossBattle.id != 0); break; }
     }
@@ -667,29 +668,29 @@ int main(int argc, char **argv) {
         };
         loadOne("raylib_proto/assets/img/band_dark_tex.png", "assets/img/band_dark_tex.png", "img/band_dark_tex.png", gT_BandDark);
         loadOne("raylib_proto/assets/img/band_blue_tex.png", "assets/img/band_blue_tex.png", "img/band_blue_tex.png", gT_BandBlue);
-        loadOne("raylib_proto/assets/img/gauge_bg.png", "assets/img/gauge_bg.png", "img/gauge_bg.png", gT_GaugeBg);
-        loadOne("raylib_proto/assets/img/gauge_bar.png", "assets/img/gauge_bar.png", "img/gauge_bar.png", gT_GaugeBar);
-        loadOne("raylib_proto/assets/img/hp_back.png", "assets/img/hp_back.png", "img/hp_back.png", gT_HpBack);
-        loadOne("raylib_proto/assets/img/hp_bar.png", "assets/img/hp_bar.png", "img/hp_bar.png", gT_HpBar);
+        loadOne("raylib_proto/assets/img/gauge_bg_v2.png", "assets/img/gauge_bg_v2.png", "img/gauge_bg_v2.png", gT_GaugeBg);
+        loadOne("raylib_proto/assets/img/gauge_bar_v2.png", "assets/img/gauge_bar_v2.png", "img/gauge_bar_v2.png", gT_GaugeBar);
+        loadOne("raylib_proto/assets/img/hp_back_v2.png", "assets/img/hp_back_v2.png", "img/hp_back_v2.png", gT_HpBack);
+        loadOne("raylib_proto/assets/img/hp_bar_v2.png", "assets/img/hp_bar_v2.png", "img/hp_bar_v2.png", gT_HpBar);
         loadOne("raylib_proto/assets/img/star.png", "assets/img/star.png", "img/star.png", gT_Star);
         loadOne("raylib_proto/assets/img/glow_dot.png", "assets/img/glow_dot.png", "img/glow_dot.png", gT_Glow);
-        loadOne("raylib_proto/assets/img/bullet_self.png", "assets/img/bullet_self.png", "img/bullet_self.png", gT_BSelf);
-        loadOne("raylib_proto/assets/img/bullet_foe.png", "assets/img/bullet_foe.png", "img/bullet_foe.png", gT_BFoe);
-        loadOne("raylib_proto/assets/img/cap_ring.png", "assets/img/cap_ring.png", "img/cap_ring.png", gT_Cap);
-        loadOne("raylib_proto/assets/img/boss_back.png", "assets/img/boss_back.png", "img/boss_back.png", gT_BossBack);
-        loadOne("raylib_proto/assets/img/beam.png", "assets/img/beam.png", "img/beam.png", gT_Beam);
-        loadOne("raylib_proto/assets/img/select_frame.png", "assets/img/select_frame.png", "img/select_frame.png", gT_Sel);
-        loadOne("raylib_proto/assets/img/select_frame_w.png", "assets/img/select_frame_w.png", "img/select_frame_w.png", gT_SelW);
-        loadOne("raylib_proto/assets/img/boss_battle.png", "assets/img/boss_battle.png", "img/boss_battle.png", gT_BossBat);
+        loadOne("raylib_proto/assets/img/bullet_self_v2.png", "assets/img/bullet_self_v2.png", "img/bullet_self_v2.png", gT_BSelf);
+        loadOne("raylib_proto/assets/img/bullet_foe_v2.png", "assets/img/bullet_foe_v2.png", "img/bullet_foe_v2.png", gT_BFoe);
+        loadOne("raylib_proto/assets/img/cap_ring_v2.png", "assets/img/cap_ring_v2.png", "img/cap_ring_v2.png", gT_Cap);
+        loadOne("raylib_proto/assets/img/boss_back_v2.png", "assets/img/boss_back_v2.png", "img/boss_back_v2.png", gT_BossBack);
+        loadOne("raylib_proto/assets/img/beam_v2.png", "assets/img/beam_v2.png", "img/beam_v2.png", gT_Beam);
+        loadOne("raylib_proto/assets/img/select_frame_v2.png", "assets/img/select_frame_v2.png", "img/select_frame_v2.png", gT_Sel);
+        loadOne("raylib_proto/assets/img/select_frame_w_v2.png", "assets/img/select_frame_w_v2.png", "img/select_frame_w_v2.png", gT_SelW);
+        loadOne("raylib_proto/assets/img/boss_battle_v2.png", "assets/img/boss_battle_v2.png", "img/boss_battle_v2.png", gT_BossBat);
         loadOne("raylib_proto/assets/img/ground_strip_comfy.png", "assets/img/ground_strip_comfy.png", "img/ground_strip_comfy.png", gT_Ground);
         loadOne("raylib_proto/assets/img/panel_dark.png", "assets/img/panel_dark.png", "img/panel_dark.png", gT_PanelDark);
-        const char *cS[] = {"raylib_proto/assets/img/self_fighter.png", "assets/img/self_fighter.png", "img/self_fighter.png"};
+        const char *cS[] = {"raylib_proto/assets/img/self_fighter_v3.png", "assets/img/self_fighter_v3.png", "img/self_fighter_v3.png"};
         for (auto p : cS) if (FileExists((char *)p)) { texSelf = LoadTexture(p); hasSelf = (texSelf.id != 0); break; }
-        const char *cE0[] = {"raylib_proto/assets/img/enemy_0.png", "assets/img/enemy_0.png", "img/enemy_0.png"};
+        const char *cE0[] = {"raylib_proto/assets/img/enemy_0_v2.png", "assets/img/enemy_0_v2.png", "img/enemy_0_v2.png"};
         for (auto p : cE0) if (FileExists((char *)p)) { texEn0 = LoadTexture(p); hasEn0 = (texEn0.id != 0); break; }
-        const char *cE1[] = {"raylib_proto/assets/img/enemy_1.png", "assets/img/enemy_1.png", "img/enemy_1.png"};
+        const char *cE1[] = {"raylib_proto/assets/img/enemy_1_v2.png", "assets/img/enemy_1_v2.png", "img/enemy_1_v2.png"};
         for (auto p : cE1) if (FileExists((char *)p)) { texEn1 = LoadTexture(p); hasEn1 = (texEn1.id != 0); break; }
-        const char *cE2[] = {"raylib_proto/assets/img/enemy_2.png", "assets/img/enemy_2.png", "img/enemy_2.png"};
+        const char *cE2[] = {"raylib_proto/assets/img/enemy_2_v2.png", "assets/img/enemy_2_v2.png", "img/enemy_2_v2.png"};
         for (auto p : cE2) if (FileExists((char *)p)) { texEn2 = LoadTexture(p); hasEn2 = (texEn2.id != 0); break; }
     }
     // 受入アセット4: SE/BGM (無ければ無音のまま。AudioDevice必須化しない)
