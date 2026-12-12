@@ -238,4 +238,90 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_story.png / g1_story2.png / g1_story3.png のいずれか（差し替え先ページの既存 shot で確認）
   - 失敗時: rinaFace 選択箇所が特定できない場合は変更せず BLOCKED と報告する
   - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
+- [TODO] SG-1: test-forms spec §12.1定義への是正（手牌差し替え3件＋kp検証）
+  - 検索: `check("reg-pinfu-terminals"` / `check("reg-kokushi-13"` / `reg-incomplete-tie`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-01`（`docs/spec-jam-v0.1.md`）
+  - やる: JAM-1追加済みの5ケースのうち、spec §12.1の手牌例と異なる3件のみ是正する。(1)`reg-pinfu-terminals`をspec例`{0,1,2, 6,7,8, 9,10,11, 21,22,23, 17,17}`（連鎖連結陣 role2）へ差し替え。(2)`reg-kokushi-13`は現行維持し、加えて「国士13種+対子1つ＝天元一撃陣 role5」およびkp13の検証を1件追加（`FormResult.kokProgress==13 && kokPair`を期待に含める。既存`check`はname/roleのみ比較のため、kp検証は個別ブロックで書く）。(3)`reg-incomplete-tie`をspec例の別手同士（A=`{0,1,2, 9,10,11}` / B=`{6,7,8, 15,16,17}`、CompareForm=0）へ差し替え。`reg-honitsu-toitoi`と`reg-chiitoitsu-none`は現行で十分（後者は手牌は異なるが判定=散開role0はspec定義と一致のため不変更）。`EvalForm`本体は変更しない
+  - 成功条件: build OK / test-forms は件数14→15（kp検証1件追加分）でALL OK / shot不要（CLIのみ）
+  - 失敗時: 差し替え後に既存ケースがNGになる場合は差分を戻し、spec側の手牌例の誤りとしてBLOCKED報告する
+  - 依存: なし（ACTIVEのTEST-1/TEST-2とは独立。件数前提が変わるためTEST-1は「15→16」として読み替える）
+- [TODO] SG-2: catalog.dat v2化（discoveredMask 11bit＋v1移行＋ENDING「図鑑 N/11」表示）
+  - 検索: `fopen("catalog.dat"` / `catalogUnlocked` / `図鑑記録:`（`raylib_proto/src/g1_side.cpp`）／ `REQ-100-02`〜`REQ-100-04`（`docs/spec-jam-v0.1.md` §10）
+  - やる: (1)読込をv2形式（1行目`2`、2行目`<front> <unlocked> <discoveredMask>`）へ対応し、v1（2整数のみ）は`discoveredMask=0`として移行。書込は常にv2。(2)`int discoveredMask`を1変数追加し、役が初めて成立した時点で該当ビット（bit0〜9=role1〜10、bit10=統制陣形）を立てて保存（散開陣形role0未完成は記録しない。国士はrole5のためbit4）。記録箇所は`myForm.role`が確定し初めて成立した時点（resolveBattle直後を想定。既に立つビットへの再書き込みは不要）。(3)ENDING画面（L2450付近）に「図鑑 N/11」（popcount）を1行表示。`catalogFront`表示分岐は維持し、N/11行はcatalogFrontの状態に依存させない
+  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（または既存shotでENDING到達が映るもの。現行shotにENDING保存が無いため、保存条件が無い場合はCLI確認と明記）
+  - 失敗時: v1ファイル読込で2行目が欠落する場合は初期値（front=0/unlocked=0/mask=0）で継続しクラッシュさせない。書込失敗時も次回初期値でよい（REQ-110-04）
+  - 依存: SG-1（test-forms件数の前提を先に確定させるため）
+- [TODO] SG-3: shot台帳 spec §12.2 13枚への差分対応（欠落5枚のうち到達可能なもの）
+  - 検索: `SaveShot("g1_special.png")` / `st == ST_GAMEOVER` / `st == ST_ENDING`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-04`・`REQ-120-05`（`docs/spec-jam-v0.1.md` §12.2）
+  - やる: 現行11枚は維持し、spec台帳13枚のうち欠落する `g1_ending`（ST_ENDING到達・stateT>0.5で保存）と`g1_gameover`（ST_GAMEOVER到達で保存）の2枚を追加。`g1_fly`/`g1_boss_discard`/`g1_boss_special`は既存`g1_action`/`g1_discard1,2`/`g1_special`で画面が重複するため保存条件の追加を見送り、理由をHANDOFFへ1行残す。提案名の`special_win`/`special_lose`/`gameover_hit`/`gameover_supply`/`rear_warning`はspec台帳に無いため採用しない（理由: 下記§3および提案6判定の到達可能性の問題）。`g1_discard1/2`はUI確認用として維持（削除しない）
+  - 成功条件: build OK / test-forms ALL OK / shotでg1_ending.pngとg1_gameover.pngが生成される（gameoverは回復不能状態の再現手段が要るため、到達できない場合はCLI確認と明記してBLOCKEDにせず保留へ回す）
+  - 失敗時: ST_ENDING/ST_GAMEOVERの保存条件がshotModeの自動終了条件（L2486）と競合する場合は、保存を終了条件より前に置き直して継続
+  - 依存: SG-2（ENDINGの「図鑑 N/11」表示をg1_endingに映すため）
+- [TODO] SG-4: --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
+  - 検索: `strcmp(argv[i], "--shot")` / `shotMode`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-06`・`REQ-120-07`（`docs/spec-jam-v0.1.md` §12.3）
+  - やる: `--auto N --seed S`を実装する。AI操作は既存のshotMode自動進行（DRAFT自動確定・DISCARD自動捨て等）を土台に、BestPair相当のドラフト選択と最良EvalFormの捨て選択、移動・射撃の自動化を加え、N回の3ステージ通しを固定シード（`std::mt19937 rng(S)`）で実行する。出力はステージ別勝率・Ending分布・平均クリア時間・死因分布。合格ラインはREQ-120-07（Stage1≥90%、Stage3本戦40〜60%、Stage2救済発動率目安≤50%）。50行を超える場合は「基盤（引数・ループ・集計出力）」と「AI操作の自動化」で2分割する
+  - 成功条件: build OK / test-forms ALL OK / shot不要（CLI出力で判定。`--auto 100 --seed <固定した値>`の実行結果を報告に添える）
+  - 失敗時: 100回実行が制限時間内に収まらない場合はフレームスキップ等の高速化を別チケットへ切り出し、本チケットは基盤のみでDONEとする
+  - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
 - 注記: STG9-2 / WPN系（WPN-1〜WPN-3D）は DOC-OP-1/DOC-OP-2 の完了後に別途転記する（今回は転記しない）。
+- [TODO] GF-1: ST_DRAFT 手牌列の常時表示を進捗2〜3行と合わせて固定
+  - 検索: `SortedTiles(myTiles)` の ST_DRAFT 下部描画周辺 / `HintOneLine(myTiles, offer)`
+  - やる: 既存の下部手牌列（y=546, 44x68）は維持し、陣形行（帯501-530）へ「現在陣形名／面子・対子の進み／次目標までの不足構造」を最大3要素で1〜2行に固定表示する。数値スコアは出さず、不足は構造名で書く（例「連鎖連結まであと対子」）。ui-layout.md §2帯規則を厳守: HUD帯0-60・ゲージ帯61-92にカードを入れない（UI-RETREAT-1が共通HUDミニチュア撤去を担当するため本件はDRAFT下部列のみ）、ガイド専用レーン651-720には進捗を置かない（UI3-1がガイド行を担当）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft（手牌列＋進捗行が帯外へはみ出さず読める）
+  - 失敗時: 進捗行が候補牌3行目または下部パネルと重なる場合は配置変更をせず、進捗を1行（現在陣形＋次目標のみ）へ縮小して継続し、残りは保留として報告
+  - 依存: UI3-1、UI-RETREAT-1（ガイド行・HUD退避を先行させる。GF-1は進捗行のみ追加しガイド行は触らない）
+- [TODO] GF-2: ボス取得牌の気配表示（集計指標のみ）※着手条件: 開示範囲の裁定記録
+  - 前提: spec-jam REQ-040-03/020-11、concept-align U12（通常非開示・完成間近警告1行のみ）の例外として「色偏り・集積度・完成間近の3指標を集計のみ常時表示」する裁定が jam-decisions.md に記録されていること。未記録なら着手せず BLOCKED と報告する（手札の中身・牌IDは開示しない）。
+  - 検索: 「警告：敵陣形 完成間近」描画周辺 / `bossTiles` の集計箇所（confirmDraftの bcnt/bcol L1358-1359）
+  - やる: ST_BOSS帯（y=93-170、ui-layout §2準拠）とST_DRAFT陣形行（501-530）で、bossTilesから導く集計のみを表示する: 最多色名、指令集積数（Stage2のみ）、完成間近（既存判定を流用）。帯外・カード上には置かない。成功条件の閾値は裁定記録の値をそのまま使う（本書では決めない）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_bossstg / g1_draft（手札の中身は見えず集計3指標のみ読める）
+  - 失敗時: 裁定記録が無い、または集計表示が帯（61-92ゲージ帯）と重なる場合は変更せず BLOCKED
+  - 依存: GF-1（帯の固定方法を共有）、UI-RETREAT-2（ST_BOSS帯分離）
+  - 要裁定: 開示範囲。裁定後に実施条件を確定する
+- [TODO] GF-3: 選んだ2枚の効果文（lastMsg）をST_FLY復帰後3秒HUDに残す
+  - 検索: `lastMsg` の ST_ACTION 表示箇所（y=166）/ ST_FLYへの復帰箇所（`st = ST_FLY; ... flyDur =` L1717）
+  - やる: `lastMsg` に経過タイマ（例 `lastMsgT`）を持たせ、ST_ACTION中は既存帯表示、ST_FLY復帰後も残り時間の間はHUD帯（y=0-60）内の固定位置に小1行で表示する。表示は残り時間で消え、再表示・点滅はしない。ACTION秒数（actionDur）は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（復帰直後のFLY画面でも効果文が読めることを目視。shot撮影条件が無ければCLI確認と明記）
+  - 失敗時: HUD帯の既存表示（LIFE/補給/手札）と重なる位置しか取れない場合は表示位置を変更せず、効果文の残存自体を保留へ回し継続
+  - 依存: なし（GF-3Bとは独立。GF-3B実施時も既定値表改訂と同時に確認する）
+- [TODO] GF-3B: ST_ACTION秒数の変更 ※着手条件: ops-autonomy既定値表の改訂記録
+  - 前提: 「ST_ACTION 存続・1.0秒」の既定値を変更する裁定が jam-decisions.md に記録され、ops-autonomy.md既定値表が同時改訂されていること。未記録なら着手せず BLOCKED（spec-jam DEC-02/REQ-010-03の1.0秒正本を勝手に上書きしない）。
+  - 検索: `actionDur` / `actionDurNow`
+  - やる: 裁定記録の秒数へ `actionDur` を合わせ、shotModeの短縮（現行0.5秒）は維持する。秒数以外の挙動（敵持ち越し等）は不変。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（ACTION尺が裁定値どおりであることを目視で確認）
+  - 失敗時: 裁定記録または既定値表改訂が無い場合は変更せず BLOCKED
+  - 依存: GF-3（残存表示を先行。秒数変更とは無関係）
+  - 要裁定: ST_ACTION秒数（ops-autonomy既定値表の改訂必須）。裁定後に実施条件を確定する
+- [TODO] GF-4: 被弾時フィードバック（被弾源ハイライト→0.5秒スロー→GAMEOVER）
+  - 検索: 「被弾」ftexts 追加箇所（敵接触・敵弾の2箇所）/ `st = ST_GAMEOVER;` の被弾経路
+  - やる: 被弾源（敵または敵弾）の位置・種別を保持し、GAMEOVER遷移前に同一画面で0.5秒だけ強調表示する（被弾源の枠/点滅＋自機周囲のフラッシュ）。その間 `timeScale` 相当で進行を落とす（新規状態は追加せず、既存の単一タイマ変数1つで遷移を遅らせる）。シールド防御経路（生存）は現行どおり即時表示とし変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（または被弾を再現する既存shotで、被弾源ハイライトと遅延遷移が目視できる）
+  - 失敗時: 遅延中に復帰処理（stateTリセット等）と競合して二重遷移する場合は差分を戻し BLOCKED
+  - 依存: なし
+- [TODO] GF-5: 負けの振り返り1行を構造で表示（DEBRIEF敗北ページ）
+  - 検索: `LoseReason` / 「敗因:%s」描画（DEBRIEF敗北page0）
+  - やる: 既存の1語敗因は残し、その下に構造1行を追加する: 自軍とボスの `FormResult`（mentsu/pairs/tanyao）の差分から「○○まであと1つ」形の1文を生成する（例: 面子が1不足なら「連鎖連結まであと面子1」、対子不足なら「あと対子1」）。点数・score数値は出さない（REQ-030-06/050-04準拠）。対象はボス役完成敗北のDEBRIEF経路のみとし、被弾・補給切れのGAMEOVER画面には入れない（L2465の数値表示は本件では触らない）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（敗北時に構造1行が読める）
+  - 失敗時: 差分が全て0（同格）で1文を作れない場合は「同格：あと一手届かず」等の固定1行へ落として継続
+  - 依存: なし
+- [TODO] GF-6: 1被弾死の緩和 ※着手条件: 90%目標との両立裁定の記録
+  - 前提: design.md §4 Stage1勝率9割目標 / spec-jam REQ-120-07（Stage1 90%）と REQ-050-01（1被弾死）のどちらを緩めるかの裁定が jam-decisions.md §3の記録案どおりに残っていること。未記録なら着手せず BLOCKED。本書は値を決めない。
+  - 検索: `shieldCharges` の初期化（startStage）/ `shieldCharges = blueKinds`（confirmDraft）/ 被弾判定の2箇所
+  - やる: 裁定内容だけを実施する。案A（シールド初期チャージ保証）を選んだ場合: ステージ開始時の初期配布に蒼を含む構成に合わせ、開始時点でチャージ1を保証する。案B（STGセグメント頭リセット）を選んだ場合: ST_FLY復帰時（L1717）にのみチャージを裁定値まで補充する。案A/B以外は実施しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（開始直後またはセグメント頭でチャージ表示が裁定どおりであること）
+  - 失敗時: 裁定記録が無い、または `--auto` 測定でStage1勝率が裁定ラインを割る場合は変更せず BLOCKED
+  - 依存: GF-4（被弾演出を先行させ、緩和後の被弾表示と混線させない）
+  - 要裁定: 90%目標と1被弾死の両立（どちらを緩めるか）。裁定後に実施条件を確定する
+- [TODO] GF-7: bg_nebula全面背景化＋暗色tint結線（コード側のみ。生成は別系統）
+  - 検索: 全面背景描画 `DrawTexture(texBg, 0, 0`（L2004）/ `texNebula` ロード（L1032）/ DramaBgTex の bg_nebula 分岐
+  - やる: アセット `bg_nebula.png` が存在する場合は全面背景を texNebula へ切り替え（候補配列の先頭に置く。AW-3の void_core と競合しないようstage条件は触らない）、描画tintで暗色化する（`{値を落とした色}` で全面一致。数値は生成アセットの明度に合わせて1値だけ決める）。弾（bullet_self_v2/foe_v2/beam_v2の結線）は現行のまま触らない。新規アセット生成は本チケットの範囲外。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（全面がbg_nebulaで、自機・弾が埋もれない明度であること）
+  - 失敗時: bg_nebula.png が候補パスに存在しない場合は既存texBgへフォールバックしたまま継続し、生成待ちとして明記。明度を下げて視認性が落ちる場合はtintを戻し BLOCKED
+  - 依存: アセット生成系統（bg_nebula再生成の完了通知。コード側結線のみ担当し生成自体は依存として分離）
+- [TODO] GF-8: STG時間枠の変更 ※着手条件: XP20/6回との一体裁定の記録
+  - 前提: 「1回20〜25秒へ延長し回数を減らす」か「STG中スロー発火」か、および XP20/上限6回・1周5〜7分（spec-jam DEC-01/DEC-03）の改訂有無が jam-decisions.md に記録されていること。未記録なら着手せず BLOCKED。本書は数値を決めない。
+  - 検索: `kXpNeed` / `kDrafts` / `flyDur` 代入箇所 / `timeScale`
+  - やる: 裁定記録の内容だけを実施する。時間枠案の場合: 発火条件（xp閾値・上限回数・安全弁の有無）を裁定値へ改め、`flyDur` は代入のみで残置しない（満了遷移に使う場合は遷移条件をコードで示す）。スロー案の場合: ST_FLY中のスロー発火条件を1箇所の判定として加える。判定式（EvalForm等）は不変。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_fly 相当（既存shot名で代替可。区切り尺が裁定どおりであること）
+  - 失敗時: 裁定記録が無い、または1周尺が5〜7分帯を外れる場合は変更せず BLOCKED
+  - 依存: GF-3B（ACTION秒数と同時に変えないこと。片方ずつ裁定・実施する）
+  - 要裁定: STG時間枠（XP20/上限6回・1周5〜7分との一体裁定）。裁定後に実施条件を確定する
