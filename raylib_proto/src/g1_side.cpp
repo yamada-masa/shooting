@@ -954,7 +954,23 @@ int main(int argc, char **argv) {
             if (picked[i]) { myTiles.push_back(offer[i]); offerOwner[i] = 1; }
             else rest.push_back(i);
         }
-        std::shuffle(rest.begin(), rest.end(), rng);
+        int hbi = -1, hbj = -1;
+        BestPair(myTiles, offer, hbi, hbj);
+        int bcnt[34] = {0}; for (int t : bossTiles) bcnt[t]++;
+        int bcol[3] = {0,0,0}; for (int t : bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
+        auto bscore = [&](int t) -> int {
+          int c = TileColor(t), n = TileNum(t), s = 0;
+          if (bcnt[t] >= 1) s += 3;
+          if (c < 3) {
+            if (n >= 2 && bcnt[t-1] > 0) s += 2;
+            if (n <= 8 && bcnt[t+1] > 0) s += 2;
+            if (bcol[c] >= 3) s += 1;
+          }
+          if (stageNo == 2 && c == 3) s += 5;
+          if (stageNo == 3 && hbi >= 0 && (t == offer[hbi] || t == offer[hbj])) s += 4;
+          return s;
+        };
+        std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(offer[a]) > bscore(offer[b]); });
         // rest: 7枚 → 敵2 第三2 友軍2 流し1
         for (int k = 0; k < 2 && k < (int)rest.size(); k++) { bossTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 2; }
         for (int k = 2; k < 4 && k < (int)rest.size(); k++) { thirdTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 3; }
