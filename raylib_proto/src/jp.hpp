@@ -71,15 +71,15 @@ inline std::vector<int> Codepoints() {
     //   論理ファイルは src/ 形に正規化し、exe 配下の 3 形 + 従来の CWD 3 形を順に試す。
     const char *files[] = {
         "overdrive.cpp", "g1_side.cpp", "forms.cpp", "texdraw.cpp", "g2_command.cpp", "g3_qte.cpp",
-        "drama.cpp", "drama.hpp", "forms.hpp", "texdraw.hpp",
+        "drama.cpp", "drama.hpp", "forms.hpp", "texdraw.hpp", "assets.cpp", "assets.hpp",
     };
     const char *srcs[] = {
         "src/overdrive.cpp", "src/g1_side.cpp", "src/forms.cpp", "src/texdraw.cpp", "src/g2_command.cpp", "src/g3_qte.cpp",
-        "src/drama.cpp", "src/drama.hpp", "src/forms.hpp", "src/texdraw.hpp",
+        "src/drama.cpp", "src/drama.hpp", "src/forms.hpp", "src/texdraw.hpp", "src/assets.cpp", "src/assets.hpp",
         "../src/overdrive.cpp", "../src/g1_side.cpp", "../src/forms.cpp", "../src/texdraw.cpp", "../src/g2_command.cpp", "../src/g3_qte.cpp",
-        "../src/drama.cpp", "../src/drama.hpp", "../src/forms.hpp", "../src/texdraw.hpp",
+        "../src/drama.cpp", "../src/drama.hpp", "../src/forms.hpp", "../src/texdraw.hpp", "../src/assets.cpp", "../src/assets.hpp",
         "raylib_proto/src/overdrive.cpp", "raylib_proto/src/g1_side.cpp", "raylib_proto/src/forms.cpp", "raylib_proto/src/texdraw.cpp", "raylib_proto/src/g2_command.cpp", "raylib_proto/src/g3_qte.cpp",
-        "raylib_proto/src/drama.cpp", "raylib_proto/src/drama.hpp", "raylib_proto/src/forms.hpp", "raylib_proto/src/texdraw.hpp",
+        "raylib_proto/src/drama.cpp", "raylib_proto/src/drama.hpp", "raylib_proto/src/forms.hpp", "raylib_proto/src/texdraw.hpp", "raylib_proto/src/assets.cpp", "raylib_proto/src/assets.hpp",
     };
     const std::string exe = ExeDir();
     auto scanFile = [&](const std::string &p) {
