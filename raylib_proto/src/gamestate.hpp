@@ -1,13 +1,21 @@
 #pragma once
 #include <vector>
 
-// Step5a: GameState aggregation type. Currently declared for the split;
-// g1_side.cpp still owns the actual main() locals. Migration to gs.*
-// access happens in later Step5 sub-steps (5b..5f).
+// Step5a: GameState aggregation type.
+// Step5d: State enum + progression fields (st/stateT/frame/stageNo/timeAcc)
+// are owned here as well.
+enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIAL, ST_DISCARD, ST_DEBRIEF, ST_ENDING, ST_GAMEOVER };
+
 struct GameState {
     int hp = 100;
     int score = 0;
     int draftIdx = 0;
     std::vector<int> wall;
     std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles;
+
+    State st = ST_TITLE;
+    float stateT = 0;
+    int frame = 0;
+    int stageNo = 1;
+    float timeAcc = 0;
 };
