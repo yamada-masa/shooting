@@ -1,4 +1,5 @@
 #include "drama.hpp"
+#include "jp.hpp"
 #include "raylib.h"
 #include <cmath>
 #include <cstdio>
@@ -162,7 +163,14 @@ static bool DramaExprOk(const DramaAssets &a, const std::string &id, const std::
 }
 static float DramaClamp01(double v) { if (v < 0) return 0.0f; if (v > 1) return 1.0f; return (float)v; }
 static const char *DramaReadText(const char *const *cands, int n) {
+    const std::string exe = jp::ExeDir();
     for (int i = 0; i < n; i++) {
+        if (!exe.empty()) {
+            std::string ep = exe + "/" + cands[i];
+            if (FileExists((char *)ep.c_str())) { char *t = LoadFileText(ep.c_str()); if (t) return t; }
+            std::string eu = exe + "/../" + cands[i];
+            if (FileExists((char *)eu.c_str())) { char *t = LoadFileText(eu.c_str()); if (t) return t; }
+        }
         if (!FileExists((char *)cands[i])) continue;
         char *t = LoadFileText(cands[i]);
         if (t) return t;

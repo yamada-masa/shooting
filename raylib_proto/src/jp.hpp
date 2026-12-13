@@ -4,8 +4,44 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#if defined(_WIN32)
+// NOTE: <windows.h> 全体は raylib (Rectangle/CloseWindow/ShowCursor/DrawTextEx/PlaySound) と
+//   衝突するため入れない。GetModuleFileNameA は kernel32 の常時宣言 (winbase.h) のみに頼る。
+#ifndef _WINBASEAPI_
+#define _WINBASEAPI_
+typedef unsigned long DWORD;
+typedef int BOOL;
+#ifdef __cplusplus
+extern "C" {
+#endif
+__declspec(dllimport) DWORD __stdcall GetModuleFileNameA(void *, char *, DWORD);
+#ifdef __cplusplus
+}
+#endif
+#endif
+#endif
 
 namespace jp {
+
+// exe フォルダ (起動 CWD 非依存の資源解決用)。プロセス毎に 1 回だけ取得する。
+inline std::string ExeDir() {
+    static std::string dir;
+    static bool done = false;
+    if (!done) {
+        done = true;
+#if defined(_WIN32)
+        char buf[1024];
+        DWORD n = GetModuleFileNameA(nullptr, buf, (DWORD)sizeof(buf));
+        if (n > 0 && n < sizeof(buf)) {
+            std::string p(buf, buf + n);
+            size_t s = p.find_last_of("\\/");
+            if (s != std::string::npos) dir = p.substr(0, s);
+        }
+#endif
+    }
+    return dir;
+}
+
 
 // UTF-8 -> codepoint 列
 inline std::vector<int> DecodeUtf8(const std::string &s) {
@@ -31,19 +67,39 @@ inline std::vector<int> Codepoints() {
     for (int c = 32; c <= 126; c++) cps.push_back(c); // ASCII
 
     // 実際のソースに現れる文字を全部拾う (豆腐防止の本命)
+    // JP-MOJIBAKE-1: exe 相対を CWD 相対より先に試す (Desktop 等の外部 CWD から起動しても拾える)。
+    //   論理ファイルは src/ 形に正規化し、exe 配下の 3 形 + 従来の CWD 3 形を順に試す。
+    const char *files[] = {
+        "overdrive.cpp", "g1_side.cpp", "forms.cpp", "texdraw.cpp", "g2_command.cpp", "g3_qte.cpp",
+        "drama.cpp", "drama.hpp", "forms.hpp", "texdraw.hpp",
+    };
     const char *srcs[] = {
         "src/overdrive.cpp", "src/g1_side.cpp", "src/forms.cpp", "src/texdraw.cpp", "src/g2_command.cpp", "src/g3_qte.cpp",
+        "src/drama.cpp", "src/drama.hpp", "src/forms.hpp", "src/texdraw.hpp",
         "../src/overdrive.cpp", "../src/g1_side.cpp", "../src/forms.cpp", "../src/texdraw.cpp", "../src/g2_command.cpp", "../src/g3_qte.cpp",
+        "../src/drama.cpp", "../src/drama.hpp", "../src/forms.hpp", "../src/texdraw.hpp",
         "raylib_proto/src/overdrive.cpp", "raylib_proto/src/g1_side.cpp", "raylib_proto/src/forms.cpp", "raylib_proto/src/texdraw.cpp", "raylib_proto/src/g2_command.cpp", "raylib_proto/src/g3_qte.cpp",
+        "raylib_proto/src/drama.cpp", "raylib_proto/src/drama.hpp", "raylib_proto/src/forms.hpp", "raylib_proto/src/texdraw.hpp",
     };
-    for (auto p : srcs) {
-        if (!FileExists((char *)p)) continue;
-        char *txt = LoadFileText((char *)p);
-        if (!txt) continue;
+    const std::string exe = ExeDir();
+    auto scanFile = [&](const std::string &p) {
+        if (!FileExists((char *)p.c_str())) return;
+        char *txt = LoadFileText((char *)p.c_str());
+        if (!txt) return;
         for (int cp : DecodeUtf8(std::string(txt))) {
             if (cp >= 32 && cp < 0x30000) cps.push_back(cp);
         }
         UnloadFileText(txt);
+    };
+    if (!exe.empty()) {
+        for (auto f : files) {
+            scanFile(exe + "/src/" + f);
+            scanFile(exe + "/../src/" + f);
+            scanFile(exe + "/raylib_proto/src/" + f);
+        }
+    }
+    for (auto p : srcs) {
+        scanFile(p);
     }
 
     // 走査に失敗しても主要語は出るようにフォールバック
@@ -59,19 +115,25 @@ inline std::vector<int> Codepoints() {
 
 inline Font Load(int fontSize = 96) {
     // 同梱TTFを最優先 (TTCはraylibのLoadFontExで読めないため)。実行場所に合わせて複数候補を見る。
-    const char *paths[] = {
-        "assets/fonts/MPLUSRounded1c-Bold.ttf",
-        "../assets/fonts/MPLUSRounded1c-Bold.ttf",
-        "raylib_proto/assets/fonts/MPLUSRounded1c-Bold.ttf",
-        "C:/Windows/Fonts/NotoSansJP-Bold.ttf",
-        "C:/Windows/Fonts/NotoSansJP-Regular.ttf",
-        "C:/Windows/Fonts/meiryo.ttc",
-        "C:/Windows/Fonts/BIZ-UDGothicR.ttc",
-    };
+    // JP-MOJIBAKE-1: exe 相対候補を CWD 相対より先に、Windows Fonts は最後尾のまま。
+    std::vector<std::string> paths;
+    const std::string exe = ExeDir();
+    if (!exe.empty()) {
+        paths.push_back(exe + "/assets/fonts/MPLUSRounded1c-Bold.ttf");
+        paths.push_back(exe + "/raylib_proto/assets/fonts/MPLUSRounded1c-Bold.ttf");
+        paths.push_back(exe + "/../assets/fonts/MPLUSRounded1c-Bold.ttf");
+    }
+    paths.push_back("assets/fonts/MPLUSRounded1c-Bold.ttf");
+    paths.push_back("../assets/fonts/MPLUSRounded1c-Bold.ttf");
+    paths.push_back("raylib_proto/assets/fonts/MPLUSRounded1c-Bold.ttf");
+    paths.push_back("C:/Windows/Fonts/NotoSansJP-Bold.ttf");
+    paths.push_back("C:/Windows/Fonts/NotoSansJP-Regular.ttf");
+    paths.push_back("C:/Windows/Fonts/meiryo.ttc");
+    paths.push_back("C:/Windows/Fonts/BIZ-UDGothicR.ttc");
     auto cps = Codepoints();
-    for (auto p : paths) {
-        if (!FileExists((char *)p)) continue;
-        Font f = LoadFontEx(p, fontSize, cps.data(), (int)cps.size());
+    for (auto &p : paths) {
+        if (!FileExists((char *)p.c_str())) continue;
+        Font f = LoadFontEx(p.c_str(), fontSize, cps.data(), (int)cps.size());
         if (f.texture.id != 0 && f.glyphCount > 100) { SetTextureFilter(f.texture, TEXTURE_FILTER_BILINEAR); return f; }
     }
     return GetFontDefault();
