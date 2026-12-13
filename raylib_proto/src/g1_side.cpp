@@ -2617,7 +2617,7 @@ int main(int argc, char **argv) {
                 // UI3-1: カーソル牌の外側(上)の余白に行間20px内へ状態ラベル。牌上には被せない
                 if (isCur) {
                     const char *lab = (pickCount >= 2) ? "決定で確定" : (picked[i] ? "決定で解除" : (pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
-                    jp::Text(font, lab, (int)x0, (int)y0 - 17, 14, WHITE);
+                    jp::Text(font, lab, (int)x0, (int)y0 - 21, 18, WHITE);
                 }
                 if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
                 if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
@@ -2660,12 +2660,12 @@ int main(int argc, char **argv) {
                 char prog[3][128]; DraftProgress(cur, prv, prog);
                 std::string line1 = std::string(prog[0]) + " | " + prog[1];
                 char lb[256]; snprintf(lb, sizeof(lb), "%s | %s", line1.c_str(), prog[2]);
-                jp::TextC(font, line1.c_str(), W / 2, 504, 14, GOLD);
-                jp::TextC(font, prog[2], W / 2, 521, 14, WHITE);
+                jp::TextC(font, line1.c_str(), W / 2, 504, 18, GOLD);
+                jp::TextC(font, prog[2], W / 2, 524, 18, WHITE);
                 (void)lb;
-                if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 531, 14, RED); }
-                else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 531, 14, GOLD);
-                else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 531, 14, GOLD);
+                if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 535, 18, RED); }
+                else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 535, 18, GOLD);
+                else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 535, 18, GOLD);
             }
             // ST-7: 前面モード時は裏役名（タンヤオ等）をそのまま出す。クリア後アンロック維持
             // U: 警告1行。2周目以降(draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
@@ -2673,13 +2673,13 @@ int main(int argc, char **argv) {
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
             if (!confirmed) {
                 const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
-                jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(myTiles, offer).c_str()), W / 2, 657, 14, GOLD);
+                jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(myTiles, offer).c_str()), W / 2, 657, 18, GOLD);
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 16, YELLOW);
             }
-            if (pickCount >= 2 && !confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 680, 16, GOLD);
-            else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 680, 16, WHITE);
-            else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 680, 16, WHITE);
+            if (pickCount >= 2 && !confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 682, 20, GOLD);
+            else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 682, 20, WHITE);
+            else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 682, 20, WHITE);
         }
 
         if (st == ST_DISCARD) {
