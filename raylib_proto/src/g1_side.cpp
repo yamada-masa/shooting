@@ -26,8 +26,8 @@ static const int W = 1280, H = 720;
 static const float DIRX[9] = {-0.707f, 0, 0.707f, -1, 0, 1, -0.707f, 0, 0.707f};
 static const float DIRY[9] = { 0.707f, 1, 0.707f,  0, 0, 0, -0.707f,-1,-0.707f};
 
-struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; bool mark = false; int home = -1; };
-struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; float vy = 0; };
+struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; bool mark = false; int homeId = -1; };
+struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; float vy = 0; int id = -1; };
 struct Particle { float x, y, vx, vy, life, maxLife; Color c; float size = 4; };
 struct Star { float x, y, s; int layer; };
 struct Cap { float x, y; bool dead = false; };
@@ -267,6 +267,9 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 150; i++) stars.push_back({(float)(rng() % W), (float)(rng() % H), (float)(1 + rng() % 3), (int)(rng() % 3)});
     std::vector<Bullet> bullets;
     std::vector<Enemy> enemies;
+    int nextEnemyId = 1;
+    auto addEnemy = [&](const Enemy& e) { enemies.push_back(e); enemies.back().id = nextEnemyId++; };
+    auto findEnemyById = [&](int id) -> Enemy* { if (id < 0) return nullptr; for (auto& e : enemies) if (!e.dead && e.id == id) return &e; return nullptr; };
     std::vector<Particle> parts;
     std::vector<Cap> caps;
     std::vector<FloatText> ftexts;
@@ -307,9 +310,9 @@ int main(int argc, char **argv) {
     float lastMsgT = 0; // GF-3: ST_FLY復帰後のHUD残存タイマ
     int offerOwner[9] = {0}; // 0未定 1自軍 2敵軍 3第三 4友軍 5流し
     // WPN-3: 指令1-3の常設最小形の状態（各1グループまで）
-    float cmd1T = 0; int markedIdx = -1; // 指令1標識: クールダウン3.0秒＋標識済み敵index(-1=無し)
+    float cmd1T = 0; int markedId = -1; // 指令1標識: クールダウン3.0秒＋標識済み敵index(-1=無し)
     bool mineActive = false; float mineX = 0, mineY = 0, mineT = 0; // 指令2設置雷: 設置1個＋再設置CD4.0秒
-    float cmd3T = 0; // 指令3追尾弾: クールダウン2.5秒（対象indexはBullet.homeに保持）
+    float cmd3T = 0; // 指令3追尾弾: クールダウン2.5秒（対象indexはBullet.homeIdに保持）
     auto ownCmd = [&](int num) { for (int t : gs.myTiles) if (TileColor(t) == 3 && TileNum(t) == num) return true; return false; }; // 指令所持判定: tile id 27+num-1
     int rerollStock = 0; // 敵破壊で得るリロール権 (次ドラフト1枚交換)
     int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
@@ -480,7 +483,7 @@ int main(int argc, char **argv) {
         gs.draftIdx = 0;
         gs.xp = 0; gs.xpTickT = 0;
         gs.shieldCharges = 0; gs.shieldRegenT = 0; gs.turretT = 0; gs.rearSpawnT = 6.0f; gs.rearWarnT = 0; gs.rearReady = false;
-        cmd1T = 0; markedIdx = -1; mineActive = false; mineT = 0; cmd3T = 0;
+        cmd1T = 0; markedId = -1; mineActive = false; mineT = 0; cmd3T = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         gs.px = 240; gs.py = 360; scroll = 0; gs.shootT = 0; gs.spawnT = 0; gs.capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
@@ -598,7 +601,7 @@ int main(int argc, char **argv) {
       specialT = 0; gs.stateT = 0; gs.st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
       bullets.clear(); enemies.clear(); caps.clear();
-      markedIdx = -1; mineActive = false; // WPN-3: 画面遷移で標識/設置雷の対象indexを失効（タイマはStage継続）
+      markedId = -1; mineActive = false; // WPN-3: 画面遷移で標識/設置雷の対象indexを失効（タイマはStage継続）
       if (hasSeShow) PlaySound(seShow);
       if (hasSeLaser) PlaySound(seLaser);
     };
@@ -724,24 +727,24 @@ int main(int argc, char **argv) {
                 if (ey < 140) ey = 140;
                 if (ey > H - 180) ey = (float)(H - 180);
                 if (wave == 0) {
-                    enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
-                    enemies.push_back({(float)W + 100, ey - 56, -190, 1, 1, 0});
-                    enemies.push_back({(float)W + 100, ey + 56, -190, 1, 1, 0});
+                    addEnemy({(float)W + 40, ey, -190, 1, 1, 0});
+                    addEnemy({(float)W + 100, ey - 56, -190, 1, 1, 0});
+                    addEnemy({(float)W + 100, ey + 56, -190, 1, 1, 0});
                 } else if (wave == 1) {
-                    enemies.push_back({(float)W + 40, ey, -120, 3, 3, 1});
-                    enemies.push_back({(float)W + 100, ey - 70, -190, 1, 1, 0});
-                    enemies.push_back({(float)W + 100, ey + 70, -190, 1, 1, 0});
+                    addEnemy({(float)W + 40, ey, -120, 3, 3, 1});
+                    addEnemy({(float)W + 100, ey - 70, -190, 1, 1, 0});
+                    addEnemy({(float)W + 100, ey + 70, -190, 1, 1, 0});
                 } else if (wave == 2) {
                     for (int i = 0; i < 3; i++)
-                        enemies.push_back({(float)W + 40 + i * 70, 140, -160, 2, 2, 2, (float)(rng() % 100) / 100.0f + i * 0.7f});
+                        addEnemy({(float)W + 40 + i * 70, 140, -160, 2, 2, 2, (float)(rng() % 100) / 100.0f + i * 0.7f});
                 } else {
-                    enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
-                    enemies.push_back({(float)W + 120, ey + 40, -190, 1, 1, 0});
+                    addEnemy({(float)W + 40, ey, -190, 1, 1, 0});
+                    addEnemy({(float)W + 120, ey + 40, -190, 1, 1, 0});
                 }
                 // STG9-1: 前方斜めD3/D9を前方枠の内数として間引き混入（新規タイマーなし）
                 if (rng() % 4 == 0) {
-                    if (rng() % 2 == 0) enemies.push_back({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
-                    else enemies.push_back({(float)W + 40, 140, -190, 1, 1, 0, 0, false, 134.3f});
+                    if (rng() % 2 == 0) addEnemy({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
+                    else addEnemy({(float)W + 40, 140, -190, 1, 1, 0, 0, false, 134.3f});
                 }
                 // STG9-2: 背後抽選（前方スポーン時刻に実施）。gs.rearReady=最低間隔6秒満了の保持状態。
                 // 段階→確率: gs.stageNo==2 -> E3 tier 10% / gs.stageNo==3 -> E4 tier 20% / gs.stageNo>=4(以降含む) -> E5 tier 30%（clamp）。
@@ -764,7 +767,7 @@ int main(int argc, char **argv) {
                     float rvy = lower ? -110.0f : 110.0f;
                     int k = rng() % 3;
                     float hpv = (k==1)?3:(k==2)?2:1;
-                    enemies.push_back({-40.0f, ey, 150.0f, hpv, hpv, k, 0, false, rvy});
+                    addEnemy({-40.0f, ey, 150.0f, hpv, hpv, k, 0, false, rvy});
                     // WPN-3D: 指令4所持時、背後出現の瞬間に反撃弾1発（左端→背後敵へ、vx=-600）。出現1回につき1発、連射なし
                     if (ownCmd(4) && (int)bullets.size() < 280) bullets.push_back({10.0f, ey, -600.0f, 0.0f});
                   }
@@ -783,13 +786,13 @@ int main(int argc, char **argv) {
                 auto hasCmd3 = [&]() { return ownCmd(3); };
                 cmd1T -= dt; cmd3T -= dt;
                 // 指令1 左下標識（CD3.0秒・標識は同時1個）: 左下象限の敵へ標識弾を出し、標識済み敵への次命中で+1追加
-                if (hasCmd1() && cmd1T <= 0 && markedIdx < 0 && (int)bullets.size() < 280) {
+                if (hasCmd1() && cmd1T <= 0 && markedId < 0 && (int)bullets.size() < 280) {
                     int best = -1; float bd = 1e18f;
                     for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x < gs.px && e.y > gs.py)) continue; float d = (e.x-gs.px)*(e.x-gs.px) + (e.y-gs.py)*(e.y-gs.py); if (d < bd) { bd = d; best = i; } }
                     if (best >= 0) {
                         auto &e = enemies[best];
                         float dx = e.x - gs.px, dy = e.y - gs.py, dl = sqrtf(dx*dx + dy*dy) + 1;
-                        bullets.push_back({gs.px + 10, gs.py, dx/dl*600, dy/dl*600, false, false, true, best});
+                        bullets.push_back({gs.px + 10, gs.py, dx/dl*600, dy/dl*600, false, false, true, enemies[best].id});
                         cmd1T = 3.0f;
                     }
                 }
@@ -806,17 +809,17 @@ int main(int argc, char **argv) {
                         ftexts.push_back({mineX, mineY - 20, 0.8f, "設置雷!", SKYBLUE});
                     }
                 }
-                // 指令3 前下追尾弾（CD2.5秒・追尾は同時1発）: 前下象限の最接近敵へ半速弱弾。対象indexはBullet.home
+                // 指令3 前下追尾弾（CD2.5秒・追尾は同時1発）: 前下象限の最接近敵へ半速弱弾。対象indexはBullet.homeId
                 if (hasCmd3() && cmd3T <= 0 && (int)bullets.size() < 280) {
                     bool liveHome = false;
-                    for (auto &b : bullets) if (!b.dead && !b.foe && b.home >= 0 && b.home < (int)enemies.size() && !enemies[b.home].dead) { liveHome = true; break; }
+                    for (auto &b : bullets) if (!b.dead && !b.foe && findEnemyById(b.homeId) != nullptr) { liveHome = true; break; }
                     if (!liveHome) {
                         int best = -1; float bd = 1e18f;
                         for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x > gs.px && e.y > gs.py)) continue; float d = (e.x-gs.px)*(e.x-gs.px) + (e.y-gs.py)*(e.y-gs.py); if (d < bd) { bd = d; best = i; } }
                         if (best >= 0) {
                             auto &e = enemies[best];
                             float dx = e.x - gs.px, dy = e.y - gs.py, dl = sqrtf(dx*dx + dy*dy) + 1;
-                            bullets.push_back({gs.px + 10, gs.py, dx/dl*380, dy/dl*380, false, false, false, best});
+                            bullets.push_back({gs.px + 10, gs.py, dx/dl*380, dy/dl*380, false, false, false, enemies[best].id});
                             cmd3T = 2.5f;
                         }
                     }
@@ -920,11 +923,11 @@ int main(int argc, char **argv) {
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
                         {
                             float ay = (float)(300 + rng() % 120);
-                            enemies.push_back({(float)W - 240, ay, -40, 30, 30, 0});
-                            enemies.push_back({(float)W - 160, ay - 60, -40, 30, 30, 0});
-                            enemies.push_back({(float)W - 160, ay + 60, -40, 30, 30, 0});
-                            enemies.push_back({(float)W - 80, ay - 110, -40, 30, 30, 0});
-                            enemies.push_back({(float)W - 80, ay + 110, -40, 30, 30, 0});
+                            addEnemy({(float)W - 240, ay, -40, 30, 30, 0});
+                            addEnemy({(float)W - 160, ay - 60, -40, 30, 30, 0});
+                            addEnemy({(float)W - 160, ay + 60, -40, 30, 30, 0});
+                            addEnemy({(float)W - 80, ay - 110, -40, 30, 30, 0});
+                            addEnemy({(float)W - 80, ay + 110, -40, 30, 30, 0});
                         }
                         // AF(3): spawnT初期化で1周目/2周目の出現差を閉じる。loop側0.9fは維持
                         gs.spawnT = 0.6f;
@@ -940,8 +943,8 @@ int main(int argc, char **argv) {
                 float ay = (float)(150 + rng() % (H - 300));
                 if (ay < 140) ay = 140;
                 if (ay > H - 140) ay = (float)(H - 140);
-                enemies.push_back({(float)W + 40, ay, -120, 20, 20, 0});
-                enemies.push_back({(float)W + 110, ay + 44, -120, 20, 20, 0});
+                addEnemy({(float)W + 40, ay, -120, 20, 20, 0});
+                addEnemy({(float)W + 110, ay + 44, -120, 20, 20, 0});
             }
             if (!shotMode && !autoMode) {
                 // 実機: 必殺中も上下に誘導できる (弾幕回避の主体性)
@@ -1187,8 +1190,7 @@ int main(int argc, char **argv) {
         // 共通ワールド更新
         if (gs.st == ST_FLY || gs.st == ST_ACTION || gs.st == ST_DRAFT || gs.st == ST_BOSS) {
             // WPN-3: 標識検証。敵vectorの付け替え（erase/clear）でindexがずれた場合は無効化
-            if (markedIdx >= (int)enemies.size()) markedIdx = -1;
-            else if (markedIdx >= 0 && enemies[markedIdx].dead) markedIdx = -1;
+            if (markedId >= 0 && !findEnemyById(markedId)) markedId = -1;
             for (auto &e : enemies) {
                 e.t += dt;
                 e.x += e.vx * dt;
@@ -1210,9 +1212,8 @@ int main(int argc, char **argv) {
                         b.dead = true; e.hp -= 1;
                         // WPN-3A: 標識済み敵への命中で追加+1（合計-2）して標識を消費。標識弾自体の命中でも標識を付ける
                         {
-                            int ei = (int)(&e - &enemies[0]);
-                            if (ei == markedIdx) { e.hp -= 1; markedIdx = -1; }
-                            else if (b.mark && markedIdx < 0) markedIdx = ei;
+                            if (e.id == markedId) { e.hp -= 1; markedId = -1; }
+                            else if (b.mark && markedId < 0) markedId = e.id;
                         }
                         if (e.hp <= 0) {
                             e.dead = true; gs.score += e.kind == 1 ? 150 : 100;
@@ -1229,8 +1230,8 @@ int main(int argc, char **argv) {
             }
             for (auto &b : bullets) {
                 // WPN-3C: 追尾弾は対象が生存中のみ緩やかに誘導（速度391維持）。不在/死亡時は直進
-                if (!b.dead && !b.foe && b.home >= 0 && b.home < (int)enemies.size() && !enemies[b.home].dead) {
-                    auto &te = enemies[b.home];
+                if (!b.dead && !b.foe && findEnemyById(b.homeId) != nullptr) {
+                    auto &te = *findEnemyById(b.homeId);
                     float dx = te.x - b.x, dy = te.y - b.y, dl = sqrtf(dx * dx + dy * dy) + 1;
                     float spd = sqrtf(b.vx * b.vx + b.vy * b.vy);
                     if (spd < 1) spd = 380;
@@ -1370,7 +1371,7 @@ int main(int argc, char **argv) {
                 TexSolid((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
             }
             TexFrame((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
-            { int ei = (int)(&e - &enemies[0]); if (ei == markedIdx) { TexFrame((int)(e.x + shx - sz) - 6, (int)(e.y - 18), (int)(sz * 2) + 12, 36, SKYBLUE); TexDot((int)(e.x + shx), (int)(e.y - 26), 4, SKYBLUE); } } // WPN-3A: 標識表示
+            { if (e.id == markedId) { TexFrame((int)(e.x + shx - sz) - 6, (int)(e.y - 18), (int)(sz * 2) + 12, 36, SKYBLUE); TexDot((int)(e.x + shx), (int)(e.y - 26), 4, SKYBLUE); } } // WPN-3A: 標識表示
             if (!het) {
                 TexDot((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
                 TexDot((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
