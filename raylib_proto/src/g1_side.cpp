@@ -1856,7 +1856,7 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
-            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; }
+            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
         } else if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
             auto endDiscardCycle = [&]() {
@@ -1878,7 +1878,7 @@ int main(int argc, char **argv) {
               if (pm.role != 0) resolveBattle(1);
               else if (bm.role != 0) resolveBattle(2);
               else { stateT = 0; st = ST_BOSS; }
-              bullets.clear(); caps.clear();
+              bullets.clear(); caps.clear(); enemies.clear();
             };
             discardT += rawDt;
             if (!shotMode) {

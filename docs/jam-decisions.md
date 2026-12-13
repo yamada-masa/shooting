@@ -14,6 +14,7 @@ T07 / stageNo==3 の hate 加点は hbi<0 ガード付きで offer[-1] を防ぐ
 WIRE-1..5 / 背景は bg_space_rich.png を全面、地面は ground_strip_comfy.png、帯は band_dark_tex.png と band_blue_tex.png、旗艦は boss_flagship_soft.png に結線し、全面黒オーバーレイは PanelDark 前置済みを確認。TexDarkPanel と TexBluePanel は帯テクスチャ優先のまま、無い時だけ PanelDark をフォールバックする / panel_dark.png は太枠込みのため広い帯へ直接置換すると引き伸ばされて歪み、帯が無い時に黒ベタへ戻る課題を避けるため / `bg_space_rich.png`
 WIRE-6 / vignette はジャム範囲では見送り、コードへ追加しない / 全面テクスチャの視認性を優先し、周辺減光で情報が見えにくくなることを避けるため / `vignette`
 TEST-1/TEST-2 / 2026-12-13完了。reg-stage1-wall（Stage1方式200回検証）と reg-ai-seed（同一シード再現）を test-forms へ追加し、本番実装は無変更 / test-forms 16件 ALL OK
+BOSS4/DOC-OP / 2026-12-13完了。遷移境界のclearを揃え（BOSS→DISCARDへbullets/caps/enemies、endDiscardCycleへenemies追加）ops-autonomy既定値表へ背後敵・砲座の注記を追加 / build EXIT0 / test-forms 16件 ALL OK / shot EXIT0
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 

@@ -33,6 +33,42 @@
   - 失敗時: 同一シード2回で取得列が不一致の場合は差分を戻し BLOCKED
   - 依存: TEST-1
   - 状態: 完了（根拠: test-forms 16件 ALL OK）
+- [BOSS4-0: Done] WT既存差分の有無確認
+  - 前提: WT既存差分の確認を先に行い、済んでいれば不足分のみ実施する（既存差分を巻き戻さない）
+  - 検索: `bool showEnt =` / `bullets.clear()` / `endDiscardCycle`
+  - やる: 編集せず現状を分類（未済/済み箇所3点）し、不足分だけ次チケットへ申し送る。背景差替は触らない。
+  - 成功条件: build OK / test-forms ALL OK / shotなし（確認のみ・コード変更なしのためshot画面名なし）
+  - 失敗時: 検索0件なら BLOCKED（現行コードと仕様メモの不一致を報告）
+  - 依存: なし
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [BOSS4-1: Done] showEntをホワイトリスト化（麻雀画面へ実体を出さない）
+  - 検索: `bool showEnt =`
+  - やる: ブラックリストなら `bool showEnt = (st == ST_FLY || st == ST_ACTION || st == ST_BOSS);` ＋BOSS-4コメントへ置換。既にその形なら確認のみで無編集。描画ループは消さない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_special
+  - 失敗時: ST_BOSS で艦・弾が消える場合は差分を戻し BLOCKED
+  - 依存: BOSS4-0
+  - 状態: 完了（根拠: 既に完了済みで無編集 / build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [BOSS4-2: Done] 遷移境界で bullets/caps/enemies をclear
+  - 検索: `st = ST_DISCARD;` / `st = ST_SPECIAL;` / `endDiscardCycle`
+  - やる: BOSS→DISCARD・DISCARD→BOSS復帰・resolveBattle→SPECIAL の3境界で `bullets.clear(); caps.clear(); enemies.clear();` を揃える。既にある境界は残し、欠けた分（特に enemies）だけ追加。ボス本体ガード `st == ST_BOSS && bossActive` は不変更。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard2 / g1_draft / g1_bossstg
+  - 失敗時: 復帰後ST_BOSSで弾幕が出なければ該当境界の追加を戻し BLOCKED
+  - 依存: BOSS4-1
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [DOC-OP-1: Done] ops-autonomy既定値表の背後敵行へ例外注記を追加
+  - 検索: `背後敵`（`docs/ops-autonomy.md`）
+  - やる: 既定値表の背後敵行へ「6秒最低間隔＋満了後抽選E3=10%/E4=20%/E5=30%」の注記を1行追加する
+  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
+  - 失敗時: 背後敵行が検索で見つからなければ編集せず BLOCKED とする
+  - 依存: なし。STG9-2 実施前の前提（STG9-2 の実施前に完了させる。WPN-3D は STG9-2 を起点とするチェーン上にあり、DOC-OP-1 完了後に間接的に前提が満たされる）
+  - 状態: 完了（根拠: docs/ops-autonomy.md 背後敵行へ注記を追加）
+- [DOC-OP-2: Done] ops-autonomy既定値表の砲座行へ例外注記を追加
+  - 検索: `砲座`（`docs/ops-autonomy.md`）
+  - やる: 既定値表の砲座行へ「紅5は除く（主砲弾速+100の核）」の注記を1行追加する
+  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
+  - 失敗時: 砲座行が検索で見つからなければ編集せず BLOCKED とする
+  - 依存: なし。WPN-1 実施前の前提（WPN-1 の実施前に完了させる）
+  - 状態: 完了（根拠: docs/ops-autonomy.md 砲座行へ注記を追加）
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
@@ -131,25 +167,6 @@
 ## ACTIVE
 jcode-loop はこの節の TODO のみを上から消化する。完了したら DONE へ移し jam-decisions.md へ1行残す
 
-- [TODO] BOSS4-0: WT既存差分の有無確認
-  - 前提: WT既存差分の確認を先に行い、済んでいれば不足分のみ実施する（既存差分を巻き戻さない）
-  - 検索: `bool showEnt =` / `bullets.clear()` / `endDiscardCycle`
-  - やる: 編集せず現状を分類（未済/済み箇所3点）し、不足分だけ次チケットへ申し送る。背景差替は触らない。
-  - 成功条件: build OK / test-forms ALL OK / shotなし（確認のみ・コード変更なしのためshot画面名なし）
-  - 失敗時: 検索0件なら BLOCKED（現行コードと仕様メモの不一致を報告）
-  - 依存: なし
-- [TODO] BOSS4-1: showEntをホワイトリスト化（麻雀画面へ実体を出さない）
-  - 検索: `bool showEnt =`
-  - やる: ブラックリストなら `bool showEnt = (st == ST_FLY || st == ST_ACTION || st == ST_BOSS);` ＋BOSS-4コメントへ置換。既にその形なら確認のみで無編集。描画ループは消さない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_special
-  - 失敗時: ST_BOSS で艦・弾が消える場合は差分を戻し BLOCKED
-  - 依存: BOSS4-0
-- [TODO] BOSS4-2: 遷移境界で bullets/caps/enemies をclear
-  - 検索: `st = ST_DISCARD;` / `st = ST_SPECIAL;` / `endDiscardCycle`
-  - やる: BOSS→DISCARD・DISCARD→BOSS復帰・resolveBattle→SPECIAL の3境界で `bullets.clear(); caps.clear(); enemies.clear();` を揃える。既にある境界は残し、欠けた分（特に enemies）だけ追加。ボス本体ガード `st == ST_BOSS && bossActive` は不変更。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_discard2 / g1_draft / g1_bossstg
-  - 失敗時: 復帰後ST_BOSSで弾幕が出なければ該当境界の追加を戻し BLOCKED
-  - 依存: BOSS4-1
 - [TODO] UI3-1: ST_DRAFT 常時ガイド行＋牌横ラベル
   - 検索: `ST_DRAFT` のヒント行 `FL` 描画周辺 / `全体リロード`
   - やる: ガイドを画面下部専用レーンへ1行固定:「←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残りN/なし）」。カーソル牌の外側に「決定で選択/解除/確定」ラベル（牌上に被せない）。帯線の下に置かない。
@@ -192,18 +209,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 成功条件: build OK / test-forms ALL OK / shot g1_action
   - 失敗時: 弾数280ガードに頻繁に触れる場合は出現間引きを強めて継続
   - 依存: STG9-0
-- [TODO] DOC-OP-1: ops-autonomy既定値表の背後敵行へ例外注記を追加
-  - 検索: `背後敵`（`docs/ops-autonomy.md`）
-  - やる: 既定値表の背後敵行へ「6秒最低間隔＋満了後抽選E3=10%/E4=20%/E5=30%」の注記を1行追加する
-  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
-  - 失敗時: 背後敵行が検索で見つからなければ編集せず BLOCKED とする
-  - 依存: なし。STG9-2 実施前の前提（STG9-2 の実施前に完了させる。WPN-3D は STG9-2 を起点とするチェーン上にあり、DOC-OP-1 完了後に間接的に前提が満たされる）
-- [TODO] DOC-OP-2: ops-autonomy既定値表の砲座行へ例外注記を追加
-  - 検索: `砲座`（`docs/ops-autonomy.md`）
-  - やる: 既定値表の砲座行へ「紅5は除く（主砲弾速+100の核）」の注記を1行追加する
-  - 成功条件: ドキュメントのみの変更のため build 不要・test-forms 不要・shot 不要（注記1行が追加されていることのみを確認する）
-  - 失敗時: 砲座行が検索で見つからなければ編集せず BLOCKED とする
-  - 依存: なし。WPN-1 実施前の前提（WPN-1 の実施前に完了させる）
 - [TODO] AW-1: se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
