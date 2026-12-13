@@ -104,6 +104,13 @@
   - 失敗時: 差分が全て0（同格）で1文を作れない場合は「同格：あと一手届かず」等の固定1行へ落として継続
   - 依存: なし
   - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot debriefは勝利経路のため敗北構造行はコード経路で確認）
+- [GF-7: Done] bg_nebula全面背景化＋暗色tint結線（コード側のみ。生成は別系統）
+  - 検索: 全面背景描画 `DrawTexture(texBg, 0, 0`（L2004）/ `texNebula` ロード（L1032）/ DramaBgTex の bg_nebula 分岐
+  - やる: アセット `bg_nebula.png` が存在する場合は全面背景を texNebula へ切り替え（候補配列の先頭に置く。AW-3の void_core と競合しないようstage条件は触らない）、描画tintで暗色化する（`{値を落とした色}` で全面一致。数値は生成アセットの明度に合わせて1値だけ決める）。弾（bullet_self_v2/foe_v2/beam_v2の結線）は現行のまま触らない。新規アセット生成は本チケットの範囲外。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（全面がbg_nebulaで、自機・弾が埋もれない明度であること）
+  - 失敗時: bg_nebula.png が候補パスに存在しない場合は既存texBgへフォールバックしたまま継続し、生成待ちとして明記。明度を下げて視認性が落ちる場合はtintを戻し BLOCKED
+  - 依存: アセット生成系統（bg_nebula再生成の完了通知。コード側結線のみ担当し生成自体は依存として分離）
+  - 状態: 完了（bg_nebula既定全面背景結線、stage3 void_core優先維持、tint {150,150,160,255}開始値維持、再生成アセット後の1値調整は残件。根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（独立検証員PASS。stage3優先とDrama面はコード経路証拠のみ））
 - [UI3-1: Done] ST_DRAFT 常時ガイド行＋牌横ラベル
   - 検索: `ST_DRAFT` のヒント行 `FL` 描画周辺 / `全体リロード`
   - やる: ガイドを画面下部専用レーンへ1行固定:「←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残りN/なし）」。カーソル牌の外側に「決定で選択/解除/確定」ラベル（牌上に被せない）。帯線の下に置かない。
@@ -353,12 +360,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 裁定記録が無い、または `--auto` 測定でStage1勝率が裁定ラインを割る場合は変更せず BLOCKED
   - 依存: GF-4（被弾演出を先行させ、緩和後の被弾表示と混線させない）
   - 要裁定: 90%目標と1被弾死の両立（どちらを緩めるか）。裁定後に実施条件を確定する
-- [TODO] GF-7: bg_nebula全面背景化＋暗色tint結線（コード側のみ。生成は別系統）
-  - 検索: 全面背景描画 `DrawTexture(texBg, 0, 0`（L2004）/ `texNebula` ロード（L1032）/ DramaBgTex の bg_nebula 分岐
-  - やる: アセット `bg_nebula.png` が存在する場合は全面背景を texNebula へ切り替え（候補配列の先頭に置く。AW-3の void_core と競合しないようstage条件は触らない）、描画tintで暗色化する（`{値を落とした色}` で全面一致。数値は生成アセットの明度に合わせて1値だけ決める）。弾（bullet_self_v2/foe_v2/beam_v2の結線）は現行のまま触らない。新規アセット生成は本チケットの範囲外。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_action（全面がbg_nebulaで、自機・弾が埋もれない明度であること）
-  - 失敗時: bg_nebula.png が候補パスに存在しない場合は既存texBgへフォールバックしたまま継続し、生成待ちとして明記。明度を下げて視認性が落ちる場合はtintを戻し BLOCKED
-  - 依存: アセット生成系統（bg_nebula再生成の完了通知。コード側結線のみ担当し生成自体は依存として分離）
 - [TODO] GF-8: STG時間枠の変更 ※着手条件: XP20/6回との一体裁定の記録
   - 前提: 「1回20〜25秒へ延長し回数を減らす」か「STG中スロー発火」か、および XP20/上限6回・1周5〜7分（spec-jam DEC-01/DEC-03）の改訂有無が jam-decisions.md に記録されていること。未記録なら着手せず BLOCKED。本書は数値を決めない。
   - 検索: `kXpNeed` / `kDrafts` / `flyDur` 代入箇所 / `timeScale`

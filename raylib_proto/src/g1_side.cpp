@@ -2288,7 +2288,8 @@ int main(int argc, char **argv) {
         if (shake > 0) { shx = (float)((rng() % 100) / 100.0 - 0.5) * shake; shy = (float)((rng() % 100) / 100.0 - 0.5) * shake; }
         BeginDrawing();
         ClearBackground({4, 7, 20, 255});
-        if (stageNo == 3 && hasBgVoidCore) DrawTexture(texBgVoidCore, 0, 0, WHITE); else if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
+        // GF-7: bg_nebula全面背景（tintは再生成アセット到着後にここ1値で調整可）
+        if (stageNo == 3 && hasBgVoidCore) DrawTexture(texBgVoidCore, 0, 0, WHITE); else if (hasNebula) DrawTexture(texNebula, 0, 0, {150, 150, 160, 255}); else if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
         Color top = {14, 22, 52, 255}, bot = {5, 9, 26, 255};
         // STG監査反映: Stage進行で色替え（draftIdx分岐は維持・判定不変）
         if (stageNo == 2) top = {28, 30, 58, 255};
