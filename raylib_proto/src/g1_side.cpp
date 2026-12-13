@@ -1256,7 +1256,7 @@ int main(int argc, char **argv) {
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
             // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SPECIALは安全
-            if (!shotMode && !autoMode && hitSlowT <= 0 && (gs.st == ST_FLY || gs.st == ST_ACTION || gs.st == ST_BOSS)) {
+            if (!shotMode && hitSlowT <= 0 && (gs.st == ST_FLY || gs.st == ST_ACTION || gs.st == ST_BOSS)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
