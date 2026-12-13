@@ -28,7 +28,7 @@ endfunction()
 add_executable(game_side src/g1_side.cpp src/drama.cpp src/forms.cpp src/texdraw.cpp src/assets.cpp src/screen.cpp)
 link_win(game_side)
 # ROMは必ずプロジェクト直下に shooting.exe として出す (g1試作を本体扱い)
-# build_fresh2\game_side.exe は開発用に残し、直下へコピーする
+# 退避済み開発ビルドは _archived_build_fresh2/ を参照（現行は build/）。直下へコピーする
 add_custom_command(TARGET game_side POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:game_side> ${CMAKE_SOURCE_DIR}/../shooting.exe)
 add_executable(game_command src/g2_command.cpp src/screen.cpp)
 link_win(game_command)

@@ -834,3 +834,15 @@ GRADIUS-1生成完了 → jcodeが結線（loadOne候補文字列のみの置換
 - 反映先: 裁定結果はClaude側でHANDOFF次節に追記し、jcodeは `TASK_QUEUE.md` の状態票を更新する。`g1_side.cpp` 占有はjcode継続。
 - SG-3: g1_fly/g1_boss_discard/g1_boss_specialは既存g1_action/g1_discard1,2/g1_specialと画面が重複するため見送り、到達可能なg1_ending/g1_gameoverのみ追加
 - HANDOFF旧実装計画の行番号は当時の実測であり現行コードとはずれる（行番号で特定する場合は現行ファイルで再検索すること）
+
+
+## 2026-12-13 jcode 分割完了・残件消化報告（WPN/SG-4/FHD/FONT）
+- 分割: Step1 drama / Step2 forms / Step3 texdraw / Step4 assets / Step5 GameState(5a-5f) / Step6 完了確認 まで commit/push 済み。g1_side.cpp は 1913 行で主要ロジックは抽出済み。
+- WPN `8986625`: Enemy.id + Bullet.homeId + addEnemy/findEnemyById、markedIdx→markedId を安定 ID 化。RNG 呼出順不変。
+- SG-4 Part3 `ad2740e`: 被弾ガードの `!autoMode &&` 除去（1行のみ、rescueUsed 調整は同梱せず）。`--auto 100 --seed 42` x2 同一、最終 SUMMARY: stage1 95.0% / stage2 100.0% (rescue=174) / stage3 100.0% / ending fail=5 B=88 C=2 A=5 / death hit=0 supply=0 boss=5 / clearAvgSec=7391.83。REQ-120-07 の stage3 40〜60% レンジは上回っており要裁定。
+- RES-FHD-1 `597ba8d`: screen.hpp/.cpp（Option B: 論理1280x720 RenderTexture → 1920x1080 窓へ letterbox 拡大、マウス論理変換、shot は 1280x720 維持）。g1→g2→g3 の段階適用。**最終 A/B 裁定は未着**（Option B を仮採用）。
+- FONT `4134845`: TASK_QUEUE 行192 の残件「g2/g3 の jp::Load(30)追随」を消化し g2/g3 も jp::Load(96) に統一。
+- 検証: build EXIT0（3 exe すべて）/ --test-forms 17件 ALL OK / --shot EXIT0（12枚すべて 1280x720）/ --auto 3 --seed 42 x2 同一（runs=3, stage seen/win=3, ending B=3, rescue=6, clearAvgSec=269.59）。g2/g3 は起動後3秒生存を確認。
+- 成果物 shooting.exe / shots/*.png は HEAD blob に復元済み。HOLD 未追跡群（docs 5件・未追跡画像）は未接触（`_gen_tmp/` には作業用スクリプト/ログのみ）。
+- バイナリ整理: 没案の `raylib_proto/build_fresh2/` は `raylib_proto/_archived_build_fresh2/` へ退避済み。現行ビルドは `raylib_proto/build/` のみ。
+- 残件（裁定待ちで jcode は着手せず）: RES-FHD-1 の A/B、SG-4 stage3 勝率レンジ、rescueUsed 偏り、DRAMA R1-R8、GF-2/3B/6/8。
