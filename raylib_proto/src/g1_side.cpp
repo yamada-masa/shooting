@@ -302,15 +302,6 @@ int main(int argc, char **argv) {
     bool mahjongFree = false;
     // ST-4: TITLEメニュー選択。0=出撃 1=フリー一局 2=前面麻雀切替
     int titleCursor = 0;
-    int offer[9] = {0};
-    bool picked[9] = {false};
-    int pickCount = 0, cursor = 4;
-    float draftT = 0, confirmT = 0;
-    bool confirmed = false;
-    int confirmCool = 0;
-    float discardT = 0;
-    int discardCursor = 0;
-    int discardTurnsLeft = 0; // MJ-2: 1回の麻雀パート内で自摸→捨てを回す残り手数
     int autoCycle = 0; // SG-4 Part2.5: autoMode専用。ボス戦開始で0、DISCARD遷移毎に+1、30サイクルで上限決着
     int fullT = 0; // 2枚揃ってからの自動進行タイマ (実機用)
     int lastDrain = 0, lastExtra = 0;
@@ -444,7 +435,7 @@ int main(int argc, char **argv) {
         while (true) {
             t = drawWall();
             bool dup = false;
-            for (int k = 0; k < filled; k++) if (offer[k] == t) { dup = true; break; }
+            for (int k = 0; k < filled; k++) if (gs.offer[k] == t) { dup = true; break; }
             if (!dup) break;
             stash.push_back(t);
             if ((int)stash.size() > 400) break;
@@ -531,8 +522,8 @@ int main(int argc, char **argv) {
 
     auto setupDraft = [&]() {
         // 共有山136枚から引く。9枚内は重複禁止
-        for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; offerOwner[i] = 0; }
-        pickCount = 0; cursor = 4; draftT = 0; confirmT = 0; confirmed = false; confirmCool = 0; fullT = 0;
+        for (int i = 0; i < 9; i++) { gs.offer[i] = drawOfferDistinct(i); gs.picked[i] = false; offerOwner[i] = 0; }
+        gs.pickCount = 0; gs.cursor = 4; gs.draftT = 0; gs.confirmT = 0; gs.confirmed = false; gs.confirmCool = 0; fullT = 0;
         lastDrain = 0; lastExtra = 0;
         gs.stateT = 0;
         gs.st = ST_DRAFT;
@@ -542,11 +533,11 @@ int main(int argc, char **argv) {
         // 自軍2枚確定, 残りを敵2・第三2・友軍2・流し1に振り分け (見た目吸収)
         std::vector<int> rest;
         for (int i = 0; i < 9; i++) {
-            if (picked[i]) { gs.myTiles.push_back(offer[i]); offerOwner[i] = 1; }
+            if (gs.picked[i]) { gs.myTiles.push_back(gs.offer[i]); offerOwner[i] = 1; }
             else rest.push_back(i);
         }
         int hbi = -1, hbj = -1;
-        BestPair(gs.myTiles, offer, hbi, hbj);
+        BestPair(gs.myTiles, gs.offer, hbi, hbj);
         int bcnt[34] = {0}; for (int t : gs.bossTiles) bcnt[t]++;
         int bcol[3] = {0,0,0}; for (int t : gs.bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
         auto bscore = [&](int t) -> int {
@@ -558,22 +549,22 @@ int main(int argc, char **argv) {
             if (bcol[c] >= 3) s += 1;
           }
           if (gs.stageNo == 2 && c == 3) s += 5;
-          if (gs.stageNo == 3 && hbi >= 0 && (t == offer[hbi] || t == offer[hbj])) s += 4;
+          if (gs.stageNo == 3 && hbi >= 0 && (t == gs.offer[hbi] || t == gs.offer[hbj])) s += 4;
           return s;
         };
-        std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(offer[a]) > bscore(offer[b]); });
+        std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(gs.offer[a]) > bscore(gs.offer[b]); });
         // rest: 7枚 → 敵2 第三2 友軍2 流し1
-        for (int k = 0; k < 2 && k < (int)rest.size(); k++) { gs.bossTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 2; }
-        for (int k = 2; k < 4 && k < (int)rest.size(); k++) { gs.thirdTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 3; }
+        for (int k = 0; k < 2 && k < (int)rest.size(); k++) { gs.bossTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 2; }
+        for (int k = 2; k < 4 && k < (int)rest.size(); k++) { gs.thirdTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 3; }
         // 通常時は味方取得を流し扱いで隠す。裏ボス時のみ開示
-        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { gs.allyTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 5; }
+        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { gs.allyTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 5; }
         if ((int)rest.size() >= 7) offerOwner[rest[6]] = 5;
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
         gs.hp -= lastDrain;
         int reds = 0, blus = 0, grns = 0, cmds = 0;
-        for (int i = 0; i < 9; i++) if (picked[i]) {
-            int c = TileColor(offer[i]);
+        for (int i = 0; i < 9; i++) if (gs.picked[i]) {
+            int c = TileColor(gs.offer[i]);
             if (c == 0) reds++; else if (c == 1) blus++; else if (c == 2) grns++; else cmds++;
         }
         lastExtra = 0;
@@ -591,7 +582,7 @@ int main(int argc, char **argv) {
         { bool seenB[9] = {false}; int blueKinds = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
         burst(px, py, WHITE, 30, 320);
         flash = 0.8f;
-        confirmed = true; confirmT = 0;
+        gs.confirmed = true; gs.confirmT = 0;
     };
 
     auto resolveBattle = [&](int result) {
@@ -634,7 +625,7 @@ int main(int argc, char **argv) {
         if (hitSlowT > 0) { hitSlowT -= rawDt; if (hitSlowT <= 0) { hitSlowT = 0; gs.st = ST_GAMEOVER; gs.stateT = 0; } } // GF-4
         if (shake > 0) shake -= rawDt * 26.0f;
         if (moveCool > 0) moveCool--;
-        if (confirmCool > 0) confirmCool--;
+        if (gs.confirmCool > 0) gs.confirmCool--;
 
         scroll += dt * 130.0f * (1.0f + gs.draftIdx * 0.15f + (gs.stageNo - 1) * 0.3f);
         for (auto &s : stars) {
@@ -847,8 +838,8 @@ int main(int argc, char **argv) {
             if (autoMode && gs.draftIdx < kDrafts && xp < kXpNeed) xp = kXpNeed;
             if (gs.draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
         } else if (gs.st == ST_DRAFT) {
-            draftT += rawDt;
-            if (!confirmed) {
+            gs.draftT += rawDt;
+            if (!gs.confirmed) {
                 if (!shotMode && !autoMode) {
                     pad::Move m = pad::Get();
                     bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
@@ -856,12 +847,12 @@ int main(int argc, char **argv) {
                     bool U = (m.y < -0.5f) || IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W);
                     bool D = (m.y > 0.5f) || IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S);
                     if (moveCool <= 0 && (L || R || U || D)) {
-                        int cx = cursor % 3, cy = cursor / 3;
+                        int cx = gs.cursor % 3, cy = gs.cursor / 3;
                         if (L) cx = (cx + 2) % 3;
                         if (R) cx = (cx + 1) % 3;
                         if (U) cy = (cy + 2) % 3;
                         if (D) cy = (cy + 1) % 3;
-                        cursor = cy * 3 + cx;
+                        gs.cursor = cy * 3 + cx;
                         moveCool = 10;
                     }
                     // マウスクリックで直接選択
@@ -873,9 +864,9 @@ int main(int argc, char **argv) {
                             float ox = W / 2 - 240, oy = 190;
                             float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 14);
                             if (mp.x >= x0 && mp.x <= x0 + cw2 && mp.y >= y0 && mp.y <= y0 + ch2) {
-                                cursor = i;
-                                if (!picked[i] && pickCount < 2) { picked[i] = true; pickCount++; }
-                                else if (picked[i]) { picked[i] = false; pickCount--; }
+                                gs.cursor = i;
+                                if (!gs.picked[i] && gs.pickCount < 2) { gs.picked[i] = true; gs.pickCount++; }
+                                else if (gs.picked[i]) { gs.picked[i] = false; gs.pickCount--; }
                                 break;
                             }
                         }
@@ -884,25 +875,25 @@ int main(int argc, char **argv) {
 
                     // 修正(確定ボタン): 2枚選択済みなら確定ボタンのクリックで確定（タイル処理の後。矩形はタイルと重ならない）
                     // 矩形は描画側と同一: x=W/2-110, y=656, w=220, h=44（ガイドレーン内。描画側コメント参照）
-                    if (pickCount >= 2 && confirmCool <= 0 && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                    if (gs.pickCount >= 2 && gs.confirmCool <= 0 && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
                         Vector2 bmp = GetMousePosition();
                         float bx0 = (float)W / 2 - 110, by0 = 656;
-                        if (bmp.x >= bx0 && bmp.x <= bx0 + 220 && bmp.y >= by0 && bmp.y <= by0 + 44) { confirmDraft(); confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        if (bmp.x >= bx0 && bmp.x <= bx0 + 220 && bmp.y >= by0 && bmp.y <= by0 + 44) { confirmDraft(); gs.confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                     }
                     // pad::Decide() はマウス左クリックも同一フレームで拾い二重発火する（pad.hpp は触らない）
                     bool decKey = (pad::Any() && (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_MIDDLE_RIGHT))) || IsKeyPressed(KEY_Z) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE);
-                    if (decKey && confirmCool <= 0) {
+                    if (decKey && gs.confirmCool <= 0) {
                         // CY-1(4): パッド対応。クリック時は上で処理済みなのでここはカーソル確定のみ
                         // MJ-3: 2枚選択済みで未選択枠を決定すると明示確定（通常プレイの自動確定タイマは廃止）
-                        if (pickCount >= 2) { confirmDraft(); confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
-                        else if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
-                        else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
+                        if (gs.pickCount >= 2) { confirmDraft(); gs.confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        else if (!gs.picked[gs.cursor] && gs.pickCount < 2) { gs.picked[gs.cursor] = true; gs.pickCount++; gs.confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        else if (gs.picked[gs.cursor]) { gs.picked[gs.cursor] = false; gs.pickCount--; gs.confirmCool = 12; }
                     }
                     // D: STG戦果スキルは全体リロード1種のみ。Xで使う（CY-1(4): パッドB対応）
                     bool allKey = pad::Cancel();
-                    if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
+                    if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { gs.offer[i] = drawOfferDistinct(i); gs.picked[i] = false; } gs.pickCount = 0; fullT = 0; gs.draftT = 0; }
                 } else {
-                    if (draftT > 1.0f && pickCount < 2) {
+                    if (gs.draftT > 1.0f && gs.pickCount < 2) {
                         // SG-4 Part2: autoModeのみBestPairで最良2枚を選択する。shotModeは従来の{0,4}固定を維持
                         // （撮影・台帳の再現性。共有ブランチではautoMode以外にAIを効かせない）。
                         // BestPairは2枚取得前に現在の手牌で評価する（confirmDraft内の呼び出しは取得後・敵妨害用で意味が異なる）。
@@ -910,22 +901,22 @@ int main(int argc, char **argv) {
                         int wantCursor = 4;
                         if (autoMode) {
                             int abi = -1, abj = -1;
-                            BestPair(gs.myTiles, offer, abi, abj);
+                            BestPair(gs.myTiles, gs.offer, abi, abj);
                             if (abi >= 0 && abi < 9 && abj >= 0 && abj < 9) { want[0] = abi; want[1] = abj; wantCursor = abj; }
                         }
-                        for (int k = 0; k < 2; k++) if (!picked[want[k]]) { picked[want[k]] = true; pickCount++; }
-                        cursor = wantCursor;
+                        for (int k = 0; k < 2; k++) if (!gs.picked[want[k]]) { gs.picked[want[k]] = true; gs.pickCount++; }
+                        gs.cursor = wantCursor;
                     }
                 }
-                if (pickCount >= 2) {
+                if (gs.pickCount >= 2) {
                     // MJ-3: shot/auto基盤のみ自動確定（撮影完走のため）。通常プレイは決定入力で確定。
-                    if (shotMode || autoMode) { if (draftT > 0.6f) confirmDraft(); }
+                    if (shotMode || autoMode) { if (gs.draftT > 0.6f) confirmDraft(); }
                     else { fullT = 0; }
                 } else fullT = 0;
             } else {
-                confirmT += rawDt;
+                gs.confirmT += rawDt;
                 float wait = (shotMode || autoMode) ? 0.5f : 3.0f;
-                if (confirmT >= wait) {
+                if (gs.confirmT >= wait) {
                     if (gs.hp <= 0) { gameOverReason = 2; gs.st = ST_GAMEOVER; gs.stateT = 0; }
                     else {
                         gs.st = ST_ACTION; gs.stateT = 0; actionT = 0; actionFx = gs.draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
@@ -1096,11 +1087,11 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
-            if (gs.stateT >= bossDurNow) { autoCycle += 1; discardCursor = 0; discardT = 0; discardTurnsLeft = 3; gs.stateT = 0; gs.st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
+            if (gs.stateT >= bossDurNow) { autoCycle += 1; gs.discardCursor = 0; gs.discardT = 0; gs.discardTurnsLeft = 3; gs.stateT = 0; gs.st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
         } else if (gs.st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
             auto endDiscardCycle = [&]() {
-              discardTurnsLeft = 0;
+              gs.discardTurnsLeft = 0;
               if (shotMode && shotFirstCycle) {
                 shotFirstCycle = false;
                 gs.myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // shot hook
@@ -1123,28 +1114,28 @@ int main(int argc, char **argv) {
               else { gs.stateT = 0; gs.st = ST_BOSS; }
               bullets.clear(); caps.clear(); enemies.clear();
             };
-            discardT += rawDt;
+            gs.discardT += rawDt;
             if (!shotMode && !autoMode) {
                 pad::Move m = pad::Get();
                 bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
                 bool R = (m.x > 0.5f) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
                 if (moveCool <= 0 && (L || R)) {
                     int n = (int)gs.myTiles.size();
-                    if (n > 0) discardCursor = (discardCursor + (R ? 1 : n - 1)) % n;
+                    if (n > 0) gs.discardCursor = (gs.discardCursor + (R ? 1 : n - 1)) % n;
                     moveCool = 10;
                 }
                 auto doDiscard = [&]() {
                     if (!gs.myTiles.empty()) {
                         int n = (int)gs.myTiles.size();
-                        int k = discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
+                        int k = gs.discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
                         gs.myTiles.erase(gs.myTiles.begin() + k);
                     }
                     // T2/MJ-2: 捨て→引き。山から1枚引いて14枚維持。残り手数があれば続行
                     if (gs.wall.empty()) buildWall();
                     gs.myTiles.push_back(drawWall());
-                    discardCursor = 0;
-                    discardT = 0;
-                    if (discardTurnsLeft > 1) { discardTurnsLeft--; }
+                    gs.discardCursor = 0;
+                    gs.discardT = 0;
+                    if (gs.discardTurnsLeft > 1) { gs.discardTurnsLeft--; }
                     else { endDiscardCycle(); }
                 };
                 // MJ-3: 通常プレイは決定入力でのみ捨てる（待ち時間での自動捨て禁止）
@@ -1152,16 +1143,16 @@ int main(int argc, char **argv) {
             } else {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
                 // MJ-2/MJ-3: shot/auto基盤のみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる（最良捨てAIは別チケット）
-                if (discardT > 0.5f) {
+                if (gs.discardT > 0.5f) {
                     // SG-4 Part2: autoModeのみ最良捨てを選択する。shotModeは従来の先頭捨てを維持（台帳再現性）。
                     int dk = autoMode ? BestDiscardIdx(gs.myTiles) : 0;
                     if (dk >= 0 && dk < (int)gs.myTiles.size()) gs.myTiles.erase(gs.myTiles.begin() + dk);
                     // T2: shot時も捨て→引き
                     if (gs.wall.empty()) buildWall();
                     gs.myTiles.push_back(drawWall());
-                    discardCursor = 0;
-                    discardT = 0;
-                    if (discardTurnsLeft > 1) { discardTurnsLeft--; }
+                    gs.discardCursor = 0;
+                    gs.discardT = 0;
+                    if (gs.discardTurnsLeft > 1) { gs.discardTurnsLeft--; }
                     else { endDiscardCycle(); }
                 }
             }
@@ -1641,11 +1632,11 @@ int main(int argc, char **argv) {
             jp::TextC(font, TextFormat("%d/6", gs.draftIdx + 1), W / 2, 100, 24, GOLD);
             jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 128, 18, GOLD);
             int bbi = -1, bbj = -1;
-            BestPair(gs.myTiles, offer, bbi, bbj);
+            BestPair(gs.myTiles, gs.offer, bbi, bbj);
             std::vector<int> cand;
-            for (int i = 0; i < 9; i++) if (picked[i]) cand.push_back(offer[i]);
+            for (int i = 0; i < 9; i++) if (gs.picked[i]) cand.push_back(gs.offer[i]);
             std::vector<int> preview = gs.myTiles;
-            if ((int)cand.size() == 1 && !confirmed) preview.push_back(offer[cursor]);
+            if ((int)cand.size() == 1 && !gs.confirmed) preview.push_back(gs.offer[gs.cursor]);
             else for (int c : cand) preview.push_back(c);
             FormResult cur = EvalForm(gs.myTiles);
             FormResult prv = EvalForm(preview);
@@ -1654,24 +1645,24 @@ int main(int argc, char **argv) {
             for (int i = 0; i < 9; i++) {
                 int col = i % 3, row = i / 3;
                 float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 20);
-                bool isCur = (i == cursor) && !confirmed;
-                bool isPk = picked[i];
-                bool isBest = (i == bbi || i == bbj) && !confirmed;
+                bool isCur = (i == gs.cursor) && !gs.confirmed;
+                bool isPk = gs.picked[i];
+                bool isBest = (i == bbi || i == bbj) && !gs.confirmed;
                 if (isBest) TexFrame((int)x0 - 5, (int)y0 - 5, (int)cw2 + 10, (int)ch2 + 10, Fade(GOLD, 0.5f + 0.4f * sinf(gs.timeAcc * 6)));
                 // ST-7: 前面時は牌表記に差し替え（紅＝萬子・蒼＝筒子・翡翠＝索子・指令＝字牌）
-                if (catalogFront) DrawMahjongTile(font, offer[i], x0, y0, cw2, ch2, false);
-                else DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
+                if (catalogFront) DrawMahjongTile(font, gs.offer[i], x0, y0, cw2, ch2, false);
+                else DrawChipTile(font, gs.offer[i], x0, y0, cw2, ch2, false);
                 if (isPk) TexSolid((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
                 if (isCur) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
                 // UI3-1: カーソル牌の外側(上)の余白に行間20px内へ状態ラベル。牌上には被せない
                 if (isCur) {
-                    const char *lab = (pickCount >= 2) ? "決定で確定" : (picked[i] ? "決定で解除" : (pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
+                    const char *lab = (gs.pickCount >= 2) ? "決定で確定" : (gs.picked[i] ? "決定で解除" : (gs.pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
                     jp::Text(font, lab, (int)x0, (int)y0 - 21, 18, WHITE);
                 }
                 if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
                 if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
                 if (isPk) TexDot((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
-                if (confirmed && offerOwner[i] >= 2) {
+                if (gs.confirmed && offerOwner[i] >= 2) {
                     Color oc = offerOwner[i] == 2 ? RED : (offerOwner[i] == 3 ? VIOLET : (offerOwner[i] == 4 ? SKYBLUE : GRAY));
                     TexDot((int)(x0 + cw2 - 14), (int)(y0 + ch2 - 12), 9, oc);
                 }
@@ -1695,9 +1686,9 @@ int main(int argc, char **argv) {
                     TexFrame((int)px2 - 2, 544, 48, 72, GOLD);
                     px2 += 47;
                 }
-                if (!confirmed && (int)cand.size() == 1) {
-                    if (catalogFront) DrawMahjongTile(font, offer[cursor], px2, 546, 44, 68, true);
-                    else DrawChipTile(font, offer[cursor], px2, 546, 44, 68, true);
+                if (!gs.confirmed && (int)cand.size() == 1) {
+                    if (catalogFront) DrawMahjongTile(font, gs.offer[gs.cursor], px2, 546, 44, 68, true);
+                    else DrawChipTile(font, gs.offer[gs.cursor], px2, 546, 44, 68, true);
                     TexFrame((int)px2 - 2, 544, 48, 72, Fade(WHITE, 0.7f));
                 }
             }
@@ -1721,11 +1712,11 @@ int main(int argc, char **argv) {
             // UI3-1: ガイド専用レーン(651-720)へ常時1行固定。帯線(650)の下に置かない
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
             // 修正(確定ボタン重なり): ボタン表示時(gate同一)は被る2行(dots/Hint y657・ガイドy682)を抑止する
-            bool btnShow = (!shotMode && !autoMode && pickCount >= 2 && !confirmed);
-            if (!confirmed) {
+            bool btnShow = (!shotMode && !autoMode && gs.pickCount >= 2 && !gs.confirmed);
+            if (!gs.confirmed) {
                 if (!btnShow) {
-                    const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
-                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, offer).c_str()), W / 2, 657, 18, GOLD);
+                    const char *dots = gs.pickCount == 0 ? "o o" : (gs.pickCount == 1 ? "● o" : "● ●");
+                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, gs.offer).c_str()), W / 2, 657, 18, GOLD);
                 }
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 18, YELLOW);
@@ -1740,7 +1731,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "2枚選択済み", W / 2, by + 28, 16, WHITE);
             }
             if (!btnShow) {
-                if (pickCount >= 2 && !confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 682, 20, GOLD);
+                if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 682, 20, GOLD);
                 else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 682, 20, WHITE);
                 else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 682, 20, WHITE);
             }
@@ -1761,7 +1752,7 @@ int main(int argc, char **argv) {
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
             {
                 int n = (int)gs.myTiles.size();
-                int k = (n > 0) ? std::clamp(discardCursor, 0, n - 1) : 0;
+                int k = (n > 0) ? std::clamp(gs.discardCursor, 0, n - 1) : 0;
                 if (n > 0) {
                     std::vector<int> after13 = HandAfterDiscard(gs.myTiles, k);
                     FormResult after = EvalForm(after13);
@@ -1776,10 +1767,10 @@ int main(int argc, char **argv) {
                 for (int i = 0; i < n; i++) {
                     int col = i % 7, row = i / 7;
                     float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
-                    DrawChipTile(font, gs.myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
-                    if (i == discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
+                    DrawChipTile(font, gs.myTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor);
+                    if (i == gs.discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                     // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
-                    if (i == discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
+                    if (i == gs.discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
                 }
             }
             // UI3-2: 旧プロンプト(y=560)を廃止し下部ガイドレーン(651-720)へ常時表示
@@ -1878,11 +1869,11 @@ int main(int argc, char **argv) {
             if (gs.st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { SaveShot("g1_story2.png"); shotStory2 = true; }
             if (gs.st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
             if (gs.st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
-            if (gs.st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
+            if (gs.st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && gs.draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
             if (gs.st == ST_ACTION && !shotAction && gs.draftIdx == 0 && actionT > 0.2f) { SaveShot("g1_action.png"); shotAction = true; }
             if (gs.st == ST_BOSS && !shotBossStg && gs.stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
-            if (gs.st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
-            if (gs.st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
+            if (gs.st == ST_DISCARD && !shotDiscard1 && gs.discardTurnsLeft == 3 && gs.discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
+            if (gs.st == ST_DISCARD && !shotDiscard2 && gs.discardTurnsLeft == 2 && gs.discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
             if (gs.st == ST_SPECIAL && !shotShow && specialT > 0.5f) { SaveShot("g1_special.png"); shotShow = true; }
             // REQ-120-04: ENDING/GAMEOVER台帳は自動終了breakより前に保存（breakにスキップされないように）
             if (gs.st == ST_ENDING && !shotEnding && gs.stateT > 0.5f) { SaveShot("g1_ending.png"); shotEnding = true; }

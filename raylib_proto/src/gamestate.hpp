@@ -18,4 +18,15 @@ struct GameState {
     int frame = 0;
     int stageNo = 1;
     float timeAcc = 0;
+
+    // Step5e: mahjong draft/discard progression
+    int offer[9] = {0};
+    bool picked[9] = {false};
+    int pickCount = 0, cursor = 4;
+    float draftT = 0, confirmT = 0;
+    bool confirmed = false;
+    int confirmCool = 0;
+    float discardT = 0;
+    int discardCursor = 0;
+    int discardTurnsLeft = 0;
 };
