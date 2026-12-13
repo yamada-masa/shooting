@@ -4,6 +4,7 @@
 #include "raylib.h"
 #include "jp.hpp"
 #include "pad.hpp"
+#include "screen.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -122,7 +123,7 @@ static float CardDur(int id) { return 2.0f + (float)(id % 3) * 0.5f; } // 2.0/2.
 
 int main(int argc, char **argv) {
     bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
-    InitWindow(W, H, "game_command: 白黒切替×OVERDRIVE");
+    ScreenInit("game_command: 白黒切替×OVERDRIVE");
     SetTargetFPS(60);
     Font font = jp::Load(30);
     if (!DirectoryExists("shots")) MakeDirectory("shots");
@@ -309,7 +310,7 @@ int main(int argc, char **argv) {
                 for (size_t i = 0; i < hand.size(); i++) {
                     float cw = 300, chh = 110;
                     float cx = W / 2.0f + ((int)i - ((int)hand.size() - 1) / 2.0f) * 330.0f;
-                    Vector2 mp = GetMousePosition();
+                    Vector2 mp = ScreenMouse();
                     if (mp.x > cx - cw / 2 && mp.x < cx + cw / 2 && mp.y > 480 - chh / 2 && mp.y < 480 + chh / 2) {
                         sel = (int)i;
                         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) { StartAction(hand[sel]); st = State::ACTION_PLAY; break; }
@@ -485,7 +486,7 @@ int main(int argc, char **argv) {
         }
 
         // ===== 描画 =====
-        BeginDrawing();
+        ScreenBeginDraw();
         Color bgTop = selfWhite ? Color{10, 16, 34, 255} : Color{34, 10, 14, 255};
         Color bgBot = selfWhite ? Color{10, 26, 52, 255} : Color{52, 14, 20, 255};
         if (st == State::ACTION_PLAY && actionId == 12) {
@@ -668,7 +669,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, TextFormat("スコア %d 吸収 %d 擦弾 %d CHARGE %d", score, absorb, graze, charge), W / 2, 380, 22, LIGHTGRAY);
             jp::TextC(font, "決定でタイトルへ", W / 2, 430, 22, GRAY);
         }
-        EndDrawing();
+        ScreenEndDraw();
 
         // ===== --shot 保存 =====
         if (shotMode) {
@@ -702,6 +703,7 @@ int main(int argc, char **argv) {
     }
 
     UnloadFont(font);
+    ScreenClose();
     CloseWindow();
     return 0;
 }

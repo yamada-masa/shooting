@@ -10,6 +10,7 @@
 #include "texdraw.hpp"
 #include "assets.hpp"
 #include "gamestate.hpp"
+#include "screen.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -220,7 +221,7 @@ int main(int argc, char **argv) {
         return fails == 0 ? 0 : 1;
     }
 
-    InitWindow(W, H, "game_side: 横スクロール強奪ドラフト試作");
+    ScreenInit("game_side: 横スクロール強奪ドラフト試作");
     // SG-4 Part1: autoModeは描画を止めて高速化するためFPS上限を外す（通常/shotModeは60維持）。
     SetTargetFPS(autoMode ? 0 : 60);
     Font font = jp::Load(96);
@@ -853,7 +854,7 @@ int main(int argc, char **argv) {
                     }
                     // マウスクリックで直接選択
                     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-                        Vector2 mp = GetMousePosition();
+                        Vector2 mp = ScreenMouse();
                         for (int i = 0; i < 9; i++) {
                             int col = i % 3, row = i / 3;
                             float cw2 = 150, ch2 = 120;
@@ -872,7 +873,7 @@ int main(int argc, char **argv) {
                     // 修正(確定ボタン): 2枚選択済みなら確定ボタンのクリックで確定（タイル処理の後。矩形はタイルと重ならない）
                     // 矩形は描画側と同一: x=W/2-110, y=656, w=220, h=44（ガイドレーン内。描画側コメント参照）
                     if (gs.pickCount >= 2 && gs.confirmCool <= 0 && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-                        Vector2 bmp = GetMousePosition();
+                        Vector2 bmp = ScreenMouse();
                         float bx0 = (float)W / 2 - 110, by0 = 656;
                         if (bmp.x >= bx0 && bmp.x <= bx0 + 220 && bmp.y >= by0 && bmp.y <= by0 + 44) { confirmDraft(); gs.confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                     }
@@ -1309,7 +1310,7 @@ int main(int argc, char **argv) {
         if (!autoMode) {
         float shx = 0, shy = 0;
         if (shake > 0) { shx = (float)((rng() % 100) / 100.0 - 0.5) * shake; shy = (float)((rng() % 100) / 100.0 - 0.5) * shake; }
-        BeginDrawing();
+        ScreenBeginDraw();
         ClearBackground({4, 7, 20, 255});
         // GF-7: bg_nebula全面背景（tintは再生成アセット到着後にここ1値で調整可）
         if (gs.stageNo == 3 && hasBgVoidCore) DrawTexture(texBgVoidCore, 0, 0, WHITE); else if (hasNebula) DrawTexture(texNebula, 0, 0, {150, 150, 160, 255}); else if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
@@ -1852,26 +1853,26 @@ int main(int argc, char **argv) {
         }
 
         // P0 outfit: SHOT footer OFF
-        EndDrawing();
+        ScreenEndDraw();
         } // SG-4 Part1: autoMode描画スキップの閉じ（if (!autoMode)）
         if (!autoMode && videoMode) { static int vf=0; static bool vd=false; if (!vd) { std::filesystem::create_directories("shots/pv_frames"); vd=true; } if (gs.frame % 2 == 0) { Image vi=LoadImageFromScreen(); ExportImage(vi, TextFormat("shots/pv_frames/f%05d.jpg", vf++)); UnloadImage(vi); } }
 
         if (shotMode) {
-            if (!shotTitle && gs.frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
+            if (!shotTitle && gs.frame == 40) { ScreenSaveShot("g1_title.png"); shotTitle = true; }
             // FB対応レビュー指摘: STORY往復は各ページ1枚ずつ（1/3→story・2/3→story2・3/3→story3・重複なし）
-            if (gs.st == ST_STORY && storyPage == 0 && storyT > 0.5f && !shotStory1) { SaveShot("g1_story.png"); shotStory1 = true; }
-            if (gs.st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { SaveShot("g1_story2.png"); shotStory2 = true; }
-            if (gs.st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
-            if (gs.st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
-            if (gs.st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && gs.draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
-            if (gs.st == ST_ACTION && !shotAction && gs.draftIdx == 0 && actionT > 0.2f) { SaveShot("g1_action.png"); shotAction = true; }
-            if (gs.st == ST_BOSS && !shotBossStg && gs.stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
-            if (gs.st == ST_DISCARD && !shotDiscard1 && gs.discardTurnsLeft == 3 && gs.discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
-            if (gs.st == ST_DISCARD && !shotDiscard2 && gs.discardTurnsLeft == 2 && gs.discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
-            if (gs.st == ST_SPECIAL && !shotShow && specialT > 0.5f) { SaveShot("g1_special.png"); shotShow = true; }
+            if (gs.st == ST_STORY && storyPage == 0 && storyT > 0.5f && !shotStory1) { ScreenSaveShot("g1_story.png"); shotStory1 = true; }
+            if (gs.st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { ScreenSaveShot("g1_story2.png"); shotStory2 = true; }
+            if (gs.st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { ScreenSaveShot("g1_story3.png"); shotStory3 = true; }
+            if (gs.st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { ScreenSaveShot("g1_debrief.png"); shotDebrief = true; }
+            if (gs.st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && gs.draftT > 1.2f) { ScreenSaveShot("g1_draft.png"); shotDraft = true; }
+            if (gs.st == ST_ACTION && !shotAction && gs.draftIdx == 0 && actionT > 0.2f) { ScreenSaveShot("g1_action.png"); shotAction = true; }
+            if (gs.st == ST_BOSS && !shotBossStg && gs.stateT > 0.5f) { ScreenSaveShot("g1_bossstg.png"); shotBossStg = true; }
+            if (gs.st == ST_DISCARD && !shotDiscard1 && gs.discardTurnsLeft == 3 && gs.discardT > 0.2f) { ScreenSaveShot("g1_discard1.png"); shotDiscard1 = true; }
+            if (gs.st == ST_DISCARD && !shotDiscard2 && gs.discardTurnsLeft == 2 && gs.discardT > 0.2f) { ScreenSaveShot("g1_discard2.png"); shotDiscard2 = true; }
+            if (gs.st == ST_SPECIAL && !shotShow && specialT > 0.5f) { ScreenSaveShot("g1_special.png"); shotShow = true; }
             // REQ-120-04: ENDING/GAMEOVER台帳は自動終了breakより前に保存（breakにスキップされないように）
-            if (gs.st == ST_ENDING && !shotEnding && gs.stateT > 0.5f) { SaveShot("g1_ending.png"); shotEnding = true; }
-            if (gs.st == ST_GAMEOVER && !shotGameover) { SaveShot("g1_gameover.png"); shotGameover = true; }
+            if (gs.st == ST_ENDING && !shotEnding && gs.stateT > 0.5f) { ScreenSaveShot("g1_ending.png"); shotEnding = true; }
+            if (gs.st == ST_GAMEOVER && !shotGameover) { ScreenSaveShot("g1_gameover.png"); shotGameover = true; }
             if (shotDebrief && (gs.st == ST_ENDING || gs.st == ST_GAMEOVER) && gs.stateT > 1.5f) break;
             // FB対応レビュー指摘: デブリーフ到達のため上限延長（往復3P×3話分を吸収）
             if (gs.frame > 9000) break;
@@ -1909,6 +1910,7 @@ int main(int argc, char **argv) {
     if (gT_Ground.id) UnloadTexture(gT_Ground);
     if (gT_PanelDark.id) UnloadTexture(gT_PanelDark);
     UnloadFont(font);
+    ScreenClose();
     CloseWindow();
     return 0;
 }

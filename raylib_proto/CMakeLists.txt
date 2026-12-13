@@ -25,12 +25,12 @@ endfunction()
 # 旧プロトは削除済み (整理ルール4)
 
 # 新3本: グラディウス/斑鳩/スターフォックス風 + 日本語 + コントローラー
-add_executable(game_side src/g1_side.cpp src/drama.cpp src/forms.cpp src/texdraw.cpp src/assets.cpp)
+add_executable(game_side src/g1_side.cpp src/drama.cpp src/forms.cpp src/texdraw.cpp src/assets.cpp src/screen.cpp)
 link_win(game_side)
 # ROMは必ずプロジェクト直下に shooting.exe として出す (g1試作を本体扱い)
 # build_fresh2\game_side.exe は開発用に残し、直下へコピーする
 add_custom_command(TARGET game_side POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:game_side> ${CMAKE_SOURCE_DIR}/../shooting.exe)
-add_executable(game_command src/g2_command.cpp)
+add_executable(game_command src/g2_command.cpp src/screen.cpp)
 link_win(game_command)
-add_executable(game_qte src/g3_qte.cpp)
+add_executable(game_qte src/g3_qte.cpp src/screen.cpp)
 link_win(game_qte)

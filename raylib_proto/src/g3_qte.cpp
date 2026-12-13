@@ -5,6 +5,7 @@
 #include "raymath.h"
 #include "jp.hpp"
 #include "pad.hpp"
+#include "screen.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -108,7 +109,7 @@ enum State { ST_TITLE, ST_AUTO, ST_CUTIN, ST_ACTION, ST_END };
 
 int main(int argc, char **argv) {
     bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
-    InitWindow(W, H, "game_qte: 3Dレール×OVERDRIVE");
+    ScreenInit("game_qte: 3Dレール×OVERDRIVE");
     SetTargetFPS(60);
     Font font = jp::Load(30);
     if (!DirectoryExists("shots")) MakeDirectory("shots");
@@ -350,7 +351,7 @@ int main(int argc, char **argv) {
                 if (cool > 0) cool--;
                 if (cool == 0 && fabsf(m.x) > 0.5f) { sel = (sel + (m.x > 0 ? 1 : (int)hand.size() - 1)) % (int)hand.size(); cool = 12; }
                 // マウス/タッチ選択
-                Vector2 mp = GetMousePosition();
+                Vector2 mp = ScreenMouse();
                 int n = (int)hand.size();
                 for (int i = 0; i < n; i++) {
                     float cw = 270, chh = 150;
@@ -469,7 +470,7 @@ int main(int argc, char **argv) {
         }
 
         // ---- 描画 ----
-        BeginDrawing();
+        ScreenBeginDraw();
         ClearBackground(fogC);
         BeginMode3D(cam);
         DrawModel(ground, {0, -2.2f, -30}, 1.0f, WHITE);
@@ -685,7 +686,7 @@ int main(int argc, char **argv) {
             if (endT > 0.8f) jp::TextC(font, "決定でタイトルへ", W / 2, 420, 22, LIGHTGRAY);
         }
         if (paused) { DrawRectangle(0, 0, W, H, {0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); }
-        EndDrawing();
+        ScreenEndDraw();
 
         if (shotMode) {
             if (frame == 8 && !sTitle) {
@@ -729,6 +730,7 @@ int main(int argc, char **argv) {
     UnloadTexture(groundTex);
     UnloadModel(ground);
     UnloadFont(font);
+    ScreenClose();
     CloseWindow();
     return 0;
 }
