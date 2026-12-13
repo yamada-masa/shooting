@@ -225,6 +225,9 @@
   - WPN-3B: Done (mine radius 60, re-place 4.0s)
   - WPN-3C: Done (homing speed 380 = half of 760, cooldown 2.5s)
   - WPN-3D: Done (counter shot -600 at rear spawn; ST_BOSS has no rear spawn, code-path evidence)
+- [DRAMA-Slice2: Done] STORY JSON描画（briefingゲート経由）完了。DEBRIEFは不変、JSON不在時はハードコードへフォールバックする。
+  - 状態: 完了・build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（検証員PASS。JSON署名とJSON不在時フォールバック復帰を再現・実証）
+  - 残件（明示的にオープン）: midbattle/fx表示（R4）／敗北時JSON（R2・未適用のまま維持）／行単位送り
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。

@@ -2490,12 +2490,25 @@ int main(int argc, char **argv) {
 
         if (st == ST_STORY) {
             // FB対応: ブリーフィング往復3ページ（0:目的 1:駆け引き 2:操作）。顔グラ付き・判定不変
+            // DRAMA-1 Slice2: briefingシーンが有効な時のみJSON駆動（勝敗非依存。showWin条件なし）。ゲートは下記合成条件1箇所。
+            // フォールバック: JSON欠落・破損・当該シーン検証落ち時は従来のハードコード表示をそのまま使う（ページ境界<2は不変）。
+            const DramaStage *storyStage = (stageNo >= 1 && stageNo <= 3) ? &gDramaStages[stageNo - 1] : nullptr;
+            const DramaScene *storyScene = storyStage ? DramaFindScene(*storyStage, "briefing", storyPage + 1) : nullptr;
+            bool useJsonStory = storyStage && gDramaOk[stageNo - 1] && storyScene != nullptr;
+            if (useJsonStory && storyScene) {
+                bool hasSb = false;
+                Texture2D sbTex = DramaBgTex(storyScene->bg.c_str(), hasSb, texBg, hasBg, texNebula, hasNebula);
+                if (hasSb) TexDraw(sbTex, 0, 0, (float)W, (float)H, Fade(WHITE, 0.45f));
+            }
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
             TexBluePanel(0, 160, (float)W, 300, WHITE);
             TexSolid(0, 160, W, 3, SKYBLUE);
             TexSolid(0, 457, W, 3, SKYBLUE);
             const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
+            if (useJsonStory && storyScene) {
+                DramaDrawChars(*storyScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+            } else {
             Texture2D rinaFace = texRina; bool hrFace = hasRina;
             if (storyPage == 1 && hasRinaSerious) { rinaFace = texRinaSerious; hrFace = true; }
             else if (storyPage == 1 && hasRinaAngry) { rinaFace = texRinaAngry; hrFace = true; }
@@ -2505,9 +2518,12 @@ int main(int argc, char **argv) {
             else if (stageNo >= 3 && hasRivalAngry) { rivalFace = texRivalAngry; hrFaceV = true; }
             if (hrFace) { float rh = 220; float rw = rh * rinaFace.width / (float)rinaFace.height; DrawTexturePro(rinaFace, {0, 0, (float)rinaFace.width, (float)rinaFace.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
             if (hrFaceV) { float vh = 220; float vw = vh * rivalFace.width / (float)rivalFace.height; DrawTexturePro(rivalFace, {0, 0, (float)rivalFace.width, (float)rivalFace.height}, {W - 60 - vw, 180, vw, vh}, {0, 0}, 0, WHITE); }
+            }
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
             jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
-            if (storyPage == 0) {
+            if (useJsonStory && storyScene) {
+                DramaDrawLines(*storyScene, font, W / 2, 280, 34);
+            } else if (storyPage == 0) {
                 jp::TextC(font, "君は戦闘機で出撃しボスを倒すんだ", W / 2, 280, 20, WHITE);
                 jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 320, 18, WHITE);
             } else if (storyPage == 1) {
