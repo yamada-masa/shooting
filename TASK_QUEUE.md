@@ -174,7 +174,7 @@
   - 失敗時: ST_ENDING/ST_GAMEOVERの保存条件がshotModeの自動終了条件（L2486）と競合する場合は、保存を終了条件より前に置き直して継続
   - 依存: SG-2（ENDINGの「図鑑 N/11」表示をg1_endingに映すため）
   - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_ending生成・図鑑1/11表示。g1_gameoverは未生成のため保存経路をコードで確認））
-- [SG-4: Done, Part1完了] --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
+- [SG-4: Done, Part1+Part2+Part2.5完了] --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
   - 検索: `strcmp(argv[i], "--shot")` / `shotMode`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-06`・`REQ-120-07`（`docs/spec-jam-v0.1.md` §12.3）
   - やる: `--auto N --seed S`を実装する。AI操作は既存のshotMode自動進行（DRAFT自動確定・DISCARD自動捨て等）を土台に、BestPair相当のドラフト選択と最良EvalFormの捨て選択、移動・射撃の自動化を加え、N回の3ステージ通しを固定シード（`std::mt19937 rng(S)`）で実行する。出力はステージ別勝率・Ending分布・平均クリア時間・死因分布。合格ラインはREQ-120-07（Stage1≥90%、Stage3本戦40〜60%、Stage2救済発動率目安≤50%）。50行を超える場合は「基盤（引数・ループ・集計出力）」と「AI操作の自動化」で2分割する
   - 成功条件: build OK / test-forms ALL OK / shot不要（CLI出力で判定。`--auto 100 --seed <固定した値>`の実行結果を報告に添える）
@@ -182,7 +182,8 @@
   - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
   - 状態: 完了・基盤のみ（根拠: build EXIT0 / test-forms 17件 ALL OK。foundation implemented: --auto引数・ループ・集計出力の基盤を実装。--auto全通し実行とフレームスキップ高速化は別チケットとして残存。実測: --auto 3 が60秒以内に完了せず）
   - Part1（高速化）: 完了。描画スキップ＋dt固定1/60＋FPS解除（autoMode限定）＋DEBRIEF auto分岐の通常分岐同順進行（敗北→GAMEOVER / stage<3勝利→次話STORY / stage3勝利→ENDING、shotModeは従来通りENDING）＋SUMMARY runs=是正（autoRun+1）。実測: --auto 3 --seed 42 約2秒で完了・決定的（旧: 149秒打切り）
-  - 残件: auto戦闘が自然終了せずBOSS<->DISCARDループで9000F打切り（runs=1 seen=0）。DEBRIEF進行コードは実装済みだが未到達。Part2（BestPairドラフト＋最良捨て、決着担保）とPart3（被弾有効化／移動自動化）は残存
+  - Part2+Part2.5+frame予算: 完了。BestPairドラフト配線（autoMode限定、shotMode {0,4}固定維持）＋BestDiscardIdx最良捨て、Part2.5 autoCycle閾値30で決着（CompareForm比較、同点→自軍勝ちのバイアスを受容）、frame予算9000→25000（autoMode限定、shotMode閾値不変）。実測: --auto 3 --seed 42 runs=3・全Stage見/勝3・Ending B=3・救済6（決定的）、--auto 10 runs=10・B=9 A=1。
+  - 残件: SG-4 Part3 被弾有効化ベースライン（--auto 100 REQ-120-07判定）、rescueUsedのstage遷移リセット偏り（記録済み）
 - [AW-1: Done] se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
@@ -368,3 +369,10 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 裁定記録が無い、または1周尺が5〜7分帯を外れる場合は変更せず BLOCKED
   - 依存: GF-3B（ACTION秒数と同時に変えないこと。片方ずつ裁定・実施する）
   - 要裁定: STG時間枠（XP20/上限6回・1周5〜7分との一体裁定）。裁定後に実施条件を確定する
+- [TODO] FONT-OUTLINE-1: 全画面文字へのアウトライン（縁取り）追加とフォントサイズ底上げ
+  - 前提: 背景テクスチャ上で文字が埋もれて視認できない問題の解消。サイズだけを上げるのではなく、縁取りを付けて視認性を確保する。
+  - 検索: `jp::Text(` / `jp::TextC(` / `DrawTextEx`（jp.hpp:80-86）
+  - やる: jp.hpp の Text / TextC にアウトライン描画を追加する。文字色の背後に黒系の縁取り色を上下左右＋斜めの8方向（最低でも上下左右4方向）へオフセット描画してから本体を描く。サイズはガイド行・ラベルを18〜20px以上、見出しを24px以上を目安に底上げし、GF-1/UI3系の帯規則（重なり禁止）を壊さないこと。DrawTextEx の直接呼び出し箇所があれば jp::Text 経由へ揃える。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft / g1_action / g1_bossstg（背景上で文字の縁が判読でき、帯と重なっていないこと）
+  - 失敗時: 縁取りで文字が太くなりすぎて判読性が落ちる場合は、オフセット1pxへ戻して BLOCKED と報告する
+  - 依存: なし（GF-2より先に実施してよい）

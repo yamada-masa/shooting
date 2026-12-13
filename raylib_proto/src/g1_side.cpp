@@ -799,6 +799,16 @@ static std::string HintFor(const std::vector<int> &mine, const std::vector<int> 
     snprintf(b, sizeof(b), "%s 面子%d 対%d", r.name.c_str(), r.mentsu, r.pairs);
     return std::string(b);
 }
+// SG-4 Part2: 1枚捨てた後の形(EvalForm.score)が最大になる捨て位置。同点は小さいindex優先で決定的。
+// EvalForm/HandAfterDiscardは純粋関数(rng・グローバル不使用)なので新規rng消費はゼロ＝seed再現性に影響しない。
+static int BestDiscardIdx(const std::vector<int> &hand14) {
+    int best = -1, bs = -1;
+    for (int i = 0; i < (int)hand14.size(); i++) {
+        int s = EvalForm(HandAfterDiscard(hand14, i)).score;
+        if (s > bs) { bs = s; best = i; }
+    }
+    return best;
+}
 static std::string BestHint(const std::vector<int> &mine, const int offer[9]) {
     // 9枚から2枚の全組み合わせで最良を1行表示 (36通りなので軽い)
     int bi = -1, bj = -1, bs = -1;
@@ -1299,6 +1309,7 @@ int main(int argc, char **argv) {
     float discardT = 0;
     int discardCursor = 0;
     int discardTurnsLeft = 0; // MJ-2: 1回の麻雀パート内で自摸→捨てを回す残り手数
+    int autoCycle = 0; // SG-4 Part2.5: autoMode専用。ボス戦開始で0、DISCARD遷移毎に+1、30サイクルで上限決着
     int fullT = 0; // 2枚揃ってからの自動進行タイマ (実機用)
     int lastDrain = 0, lastExtra = 0;
     std::string lastMsg;
@@ -1879,10 +1890,18 @@ int main(int argc, char **argv) {
                     if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
-                        // shot/auto基盤: 0と4を自動取得（--autoのBestPair自動化は別チケット）
+                        // SG-4 Part2: autoModeのみBestPairで最良2枚を選択する。shotModeは従来の{0,4}固定を維持
+                        // （撮影・台帳の再現性。共有ブランチではautoMode以外にAIを効かせない）。
+                        // BestPairは2枚取得前に現在の手牌で評価する（confirmDraft内の呼び出しは取得後・敵妨害用で意味が異なる）。
                         int want[2] = {0, 4};
+                        int wantCursor = 4;
+                        if (autoMode) {
+                            int abi = -1, abj = -1;
+                            BestPair(myTiles, offer, abi, abj);
+                            if (abi >= 0 && abi < 9 && abj >= 0 && abj < 9) { want[0] = abi; want[1] = abj; wantCursor = abj; }
+                        }
                         for (int k = 0; k < 2; k++) if (!picked[want[k]]) { picked[want[k]] = true; pickCount++; }
-                        cursor = 4;
+                        cursor = wantCursor;
                     }
                 }
                 if (pickCount >= 2) {
@@ -1961,6 +1980,7 @@ int main(int argc, char **argv) {
                 if (draftIdx >= kDrafts) {
                     // BOSS-1循環開始:ST_BOSS→DISCARD(捨て→引き)を繰り返し、陣形完成で必殺技決着
                     bossLoopActive = true; bossKo = false;
+                    autoCycle = 0; // SG-4 Part2.5: リセットはボス戦開始時のみ。endDiscardCycleのST_BOSS復帰はこちらを通らないため毎サイクル0に戻らない
                     bossActive = true; bossX = 1400; bossY = 300;
                     bossHP = bossMaxHP;
                     enemies.clear();
@@ -2063,7 +2083,7 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
-            if (stateT >= bossDurNow) { discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
+            if (stateT >= bossDurNow) { autoCycle += 1; discardCursor = 0; discardT = 0; discardTurnsLeft = 3; stateT = 0; st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
         } else if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
             auto endDiscardCycle = [&]() {
@@ -2084,6 +2104,9 @@ int main(int argc, char **argv) {
               FormResult pm = EvalForm(myTiles), bm = EvalForm(bossTiles);
               if (pm.role != 0) resolveBattle(1);
               else if (bm.role != 0) resolveBattle(2);
+              // SG-4 Part2.5: autoMode専用の上限決着。両者未完成では循環が続いて決着に到達しないため、30サイクルで陣形比較により決着させる。
+              // 同点(c==0)を自軍勝ちとするのはauto測定上許容するバイアス。frame>9000の打ち切りは最終防衛として残存し、!autoModeでは到達しない（通常/shot挙動不変）。
+              else if (autoMode && autoCycle >= 30) { int c = CompareForm(pm, bm); resolveBattle(c >= 0 ? 1 : 2); }
               else { stateT = 0; st = ST_BOSS; }
               bullets.clear(); caps.clear(); enemies.clear();
             };
@@ -2117,7 +2140,9 @@ int main(int argc, char **argv) {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
                 // MJ-2/MJ-3: shot/auto基盤のみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる（最良捨てAIは別チケット）
                 if (discardT > 0.5f) {
-                    if (!myTiles.empty()) myTiles.erase(myTiles.begin());
+                    // SG-4 Part2: autoModeのみ最良捨てを選択する。shotModeは従来の先頭捨てを維持（台帳再現性）。
+                    int dk = autoMode ? BestDiscardIdx(myTiles) : 0;
+                    if (dk >= 0 && dk < (int)myTiles.size()) myTiles.erase(myTiles.begin() + dk);
                     // T2: shot時も捨て→引き
                     if (wall.empty()) buildWall();
                     myTiles.push_back(drawWall());
@@ -2846,7 +2871,7 @@ int main(int argc, char **argv) {
                 if (autoRun + 1 >= autoN) { autoPrintSummary(); break; }
                 restartAutoRun();
             }
-            if (frame > 9000) { autoFinishRun(); autoPrintSummary(); break; } // 安全打切り（基盤の無限ループ回避）。高速化は別チケット
+            if (frame > 25000) { autoFinishRun(); autoPrintSummary(); break; } // SG-4 Part2.5: 1stage最大30サイクル(約4500F)+非戦闘約1122F、3stage最悪約17100Fのため全run予算は25000Fを無限ループ打切りとして使う
         }
     }
 

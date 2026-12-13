@@ -698,15 +698,15 @@
 ## 2026-12-12 JAM-1〜10 完了報告（JAM-11）
 - JAM-11最終回帰（本節追記時点）: `cmake --build raylib_proto/build_fresh2 --target game_side` EXIT=0（ninja no work to do）。`raylib_proto/build_fresh2/game_side.exe --test-forms` は14件 ALL OK EXIT=0。`--shot` は EXIT=0 で11枚（g1_title / g1_story / g1_story2 / g1_story3 / g1_draft / g1_action / g1_bossstg / g1_discard1 / g1_discard2 / g1_special / g1_debrief）が 2026-12-13 00:02〜00:03 に再生成され、過不足・陳腐化なし。grep `ST_SHOWDOWN` / `setupShowdown` / `kBossRounds` / `bossWins` / `bossLosses` は `raylib_proto/src/g1_side.cpp` で各0件。`g1_side.cpp` は本タスクで無編集（diff空）。コミット/プッシュはなし（コーディネータが状態反転を判断）。
 - JAM-1（ベースライン・テスト）: `74b2aa4` test-forms回帰5件を追加しEvalForm本体は不変。DoD根拠: 以後の各JAMで test-forms 14/14（既存9＋新規5）・shot EXIT=0 を維持。JAM-11回帰でも14/14 ALL OK。
-- JAM-2（生存表記・死因・HUD整理）: `280f26c`。`gameOverReason` / `LoseReason` を導入し、HUDでLIFEと補給を分離（`LIFE 1`固定＋補給値表示）。DoD根拠: ビルド+test-forms 14/14+shot EXIT=0、死因文言（被弾撃墜／ボス必殺技／補給切れ）をコードで確認（`g1_side.cpp` L753・L2065）。
-- JAM-3（Ending分岐）: `d7c96d1` EndingをS→A→C→B優先順に修正。DoD根拠: コード上の判定順がS,A,C,B（L2040-2045、救済時B固定L2046）。ビルド+test-forms 14/14+shot EXIT=0。
-- JAM-4（ボス戦必殺技決着）: `a579ad3` `resolveBattle` / `ST_SPECIAL` を導入し役完成先着で決着。DoD根拠: ボス戦が比べでなく必殺技テキストで決着する経路をコードで確認（L1012-1024）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-2（生存表記・死因・HUD整理）: `280f26c`。`gameOverReason` / `LoseReason` を導入し、HUDでLIFEと補給を分離（`LIFE 1`固定＋補給値表示）。DoD根拠: ビルド+test-forms 14/14+shot EXIT=0、死因文言（被弾撃墜／ボス必殺技／補給切れ）をコードで確認（`g1_side.cpp` L2835・HUD分離はL2498-2499）。
+- JAM-3（Ending分岐）: `d7c96d1` EndingをS→A→C→B優先順に修正。DoD根拠: コード上の判定順がS,A,C,B（L2811-2814、救済時B固定L2815）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-4（ボス戦必殺技決着）: `a579ad3` `resolveBattle` / `ST_SPECIAL` を導入し役完成先着で決着。DoD根拠: ボス戦が比べでなく必殺技テキストで決着する経路をコードで確認（`resolveBattle` L1595・決着呼び出しL2105-2106・必殺技テキスト表示L2439/L2444）。ビルド+test-forms 14/14+shot EXIT=0。
 - JAM-5（SHOWDOWN撤去）: `b5215ee` SHOWDOWN完全撤去＋shot更新。DoD根拠: grep対象5語が `g1_side.cpp` で0件（JAM-11再確認）、shot一覧に `g1_special.png` あり、旧 `g1_showdown.png` / `g1_boss1.png` / `g1_boss2.png` は削除済み（同コミットstat）。
-- JAM-6（XPゲージ化）: `7508be0` 布陣片ゲージ（`kXpNeed=20`・`kDrafts=6`）＋ACTION短縮、shot条件 `actionT>0.2`（L2083）。DoD根拠: FLYバーがXP割合で表示され（L1805）、`xp>=kXpNeed`でドラフト発火（L1184）。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-6（XPゲージ化）: `7508be0` 布陣片ゲージ（`kXpNeed=20`・`kDrafts=6`）＋ACTION短縮、shot条件 `actionT>0.2`（L2854）。DoD根拠: FLYバーがXP割合で表示され（L2520）、`xp>=kXpNeed`でドラフト発火（L1846）。ビルド+test-forms 14/14+shot EXIT=0。
 - JAM-7（CPUスコアリング）: `45b1301`（+17/-1）ボス配牌を `bscore` 降順ソートに変更しシャッフルを撤去。DoD根拠: `git show` で `std::shuffle` 削除と `std::sort`＋`bscore`（ペア+3・隣接順子+2・同色3枚以上+1・Stage2字牌+5・Stage3妨害+4）を確認。ビルド+test-forms 14/14+shot EXIT=0。
-- JAM-8（Stage2救済）: `cad77eb`（`g1_side.cpp` +5行）Stage2で指令6枚到達→三核強制完成、救済で勝利扱い＋補給-30、救済時Ending B固定。DoD根拠: 同コミットメッセージに検証記録（build EXIT=0・test-forms 14/14・shot EXIT=0・11枚再生成）、コードはL1013および強制完成ブロックで確認。
-- JAM-9（武装ライト＋背後敵）: `571efd3`（+65/-6）紅砲座（9方向自動発射）＋蒼シールド（被弾時1消費で生存、6秒で1回復）＋Stage2以降の背後敵（左から右行・「背後敵!」警告）。DoD根拠: コードで砲座L1118-1130・シールドL1006/L1133/L1562・背後敵L1159-1175を確認。ビルド+test-forms 14/14+shot EXIT=0。
-- JAM-10（BG全面テクスチャ）: `db71512`（+13/-14）背景全面・下部地面帯・パネルテクスチャ置換。DoD根拠: `DrawTexture(texBg,...,alpha255)`（L1606）・地面描画（L1620）・パネル置換箇所をコードで確認。ビルド+test-forms 14/14+shot EXIT=0、shot全11枚再生成。
+- JAM-8（Stage2救済）: `cad77eb`（`g1_side.cpp` +5行）Stage2で指令6枚到達→三核強制完成、救済で勝利扱い＋補給-30、救済時Ending B固定。DoD根拠: 同コミットメッセージに検証記録（build EXIT=0・test-forms 14/14・shot EXIT=0・11枚再生成）、コードは救済適用（`resolveBattle` L1596）およびボス側強制完成ブロック（L2100-2102、指令牌6枚以上で`bossTiles`を三核連結陣形へ差し替え）で確認。なお救済で自軍勝利扱い（result=5）・補給-30・Ending B固定（L2815）は維持。
+- JAM-9（武装ライト＋背後敵）: `571efd3`（+65/-6）紅砲座（9方向自動発射）＋蒼シールド（被弾時1消費で生存、6秒で1回復）＋Stage2以降の背後敵（左から右行・「背後敵!」警告）。DoD根拠: コードで砲座L1714-1728（方向表DIRX/DIRY L20-21）・シールドL1589（初期付与）/L1730・L2045（6秒回復）/L2269・L2282（被弾消費）・背後敵L1760-1790（警告表示L2521）を確認。ビルド+test-forms 14/14+shot EXIT=0。
+- JAM-10（BG全面テクスチャ）: `db71512`（+13/-14）背景全面・下部地面帯・パネルテクスチャ置換。DoD根拠: `DrawTexture(texBg,...,alpha255)`（L2317）・地面描画（L2331）・パネル置換箇所（TexDarkPanel/TexBluePanel L435-448）をコードで確認。ビルド+test-forms 14/14+shot EXIT=0、shot全11枚再生成。
 - 未達・残件（正直な一覧）: 手動プレイ通し確認（CY-2実機パス）は未確認のまま（`design.md` §7・TASK_QUEUEに残件明記）。本タスクの自動回帰（build/test-forms/shot/grep）は全通過したが、実機での被弾死／シールド防御／XP発火／ボス先着決着／Stage2救済／背後敵／Ending分岐の体感確認はユーザーの実機確認7項目として報告に残す。WIRE-1〜6（別セッション追記分）は本報告の対象外で未着手のまま。→ その後17575feで完了・push済み（本ファイルの認識合わせ節が正）
 
 ## 2026-12-13 jcode→Claude 認識合わせ（WIRE/TEX完了・GRADIUS-1生成中）
@@ -801,7 +801,7 @@ GRADIUS-1生成完了 → jcodeが結線（loadOne候補文字列のみの置換
 
 - [BG-5: DISCARDカーソル牌の文字化け/ブロック崩れ解消]
   - 0.目的（原文）: DISCARD画面でカーソル牌（先頭スロット）が文字化け/ブロック状に崩れて読めない（daisy所見・g1_discard1/2 shotで確認）
-  - 1.所見（daisy原文）: DISCARD cursor tile（first slot, discardCursor=0）が g1_discard1/2 shots で garbled/blocky。原因確定: TexFrame L146-151 が select_frame_v2（512x384 ornate full frame）を TexDraw full-texture で 82x114 cursor rect へ引き伸ばしている。HEAD は thin 170x140 frame で無症状のため GRADIUS結線での回帰。
+  - 1.所見（daisy原文）: DISCARD cursor tile（first slot, discardCursor=0）が g1_discard1/2 shots で garbled/blocky。原因確定: TexFrame（導入直後 L146-151「当時」表記を現行 L469-473 と読む）が select_frame_v2（512x384 ornate full frame）を TexDraw full-texture で 82x114 cursor rect へ引き伸ばしていた（カーソル枠呼び出し現行 L2752・ロード L1201）。HEAD は thin 170x140 frame で無症状のため GRADIUS結線での回帰。
   - 2.修正（hibiscus・UI-2レーン適用中 / Plan B）: TexFrame にサイズゲート w>=200&&h>=120 を追加。テクスチャパスは大矩形のみとし、小矩形（カーソル82x114等）は3px線フォールバックへ。
   - 3.正しさ検査: g1_discard1/2 で先頭カーソル牌が化けず・3px選択枠が読める／大枠（select_frame想定画面）で従来テクスチャが維持される
   - 4.目的達成検査: 「DISCARDカーソル牌が崩れず読める」を満たす（根拠: shot目視）
@@ -815,7 +815,7 @@ GRADIUS-1生成完了 → jcodeが結線（loadOne候補文字列のみの置換
 
 ## ASSET-INV-1: 全アセット台帳と目視評価（サブエージェント実施・2026-12-13）
 - 0.目的（原文）: 「コードから使っている箇所を洗い出して目的や用途、背景などのプロンプト情報を一緒に書いてくれ。パスもセットね。そしてその一覧のテキストと画像パスから画像を目視して目的にあっているか評価させて、適切でなかった場合は再生成するようにしてくれ。音声の場合は目視ではなくきく感じかな」
-- 1.分析（読み取り専用）: raylib_proto/assets/img 直下PNG 73件・se 5件・bgm 3件を全件調査。g1_side.cpp の読込（L589-732）・描画（TexDraw/TexSolid/TexFrame/TexGlow/TexRing/TexStar/TexDarkPanel/TexBluePanel・PlaySound）を行番号つきで突合。既存 docs/asset-intent.md・asset-check.md・asset-gradius-review.md・drama/assets.json・drama/asset-orders.md・spec-jam-v0.1.md §8・_gen_tmp/gen.py（v2生成プロンプト正本）・regen_queue.md を突合。_gen_tmp 配下22件は作業残骸として対象外と明記。
+- 1.分析（読み取り専用）: raylib_proto/assets/img 直下PNG 73件・se 5件・bgm 3件を全件調査。g1_side.cpp の読込（L1071-1255）・描画（TexDraw/TexSolid/TexFrame/TexGlow/TexRing/TexStar/TexDarkPanel/TexBluePanel・PlaySound）を行番号つきで突合。既存 docs/asset-intent.md・asset-check.md・asset-gradius-review.md・drama/assets.json・drama/asset-orders.md・spec-jam-v0.1.md §8・_gen_tmp/gen.py（v2生成プロンプト正本）・regen_queue.md を突合。_gen_tmp 配下22件は作業残骸として対象外と明記。
 - 2.整理: 台帳の1行 = 1アセット。列は パス（相対）/種別/使用箇所（変数・行番号、無ければ未結線）/目的/生成プロンプト情報（文書にあれば引用、無ければ未記録）/評価/α要否/Mode・alpha実測割合/判定（適合・要再生成・未結線）。判定優先順 要再生成＞未結線＞適合。
 - 3.作る（新規2ファイル＋末尾追記2件のみ）: docs/asset-inventory.md（81行 #1-81）、docs/asset-regen-list.md（R1-R13＋要透過化節）、TASK_QUEUE.md FB残件節末尾へ1行、HANDOFF.md 末尾へ本節。コード編集・ビルド・shot・ComfyUI/SSH・画像生成・既存ファイル編集は一切していない。
 - 4.正しさ検査（数値）: 実ファイル数 img73+se5+bgm3=81 = 台帳行数81、欠落0・余剰0・未登録0件。判定内訳 適合33 / 未結線35 / 要再生成13（再生成リストR1-R13と1対1）。未結線35件の内訳は台帳参照（旧版置換済み大半＋予備＋ロードのみ再生なしの se_bomb/se_laser を含む）。α要否: 要透過化8件（顔グラ6 RGB + boss_flagship/panel_dark_comfy 代替済み2）＋title_logoは全面絵のため許容。透過済みだが a0 目安外は bullet_foe_v2(14.4%) 等を台帳に明記。既存ファイル無変更は作業前後hash比較で確認（HANDOFF/TASK_QUEUE追記分を除く）。
