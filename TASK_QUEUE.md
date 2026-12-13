@@ -167,13 +167,15 @@
   - 失敗時: ST_ENDING/ST_GAMEOVERの保存条件がshotModeの自動終了条件（L2486）と競合する場合は、保存を終了条件より前に置き直して継続
   - 依存: SG-2（ENDINGの「図鑑 N/11」表示をg1_endingに映すため）
   - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_ending生成・図鑑1/11表示。g1_gameoverは未生成のため保存経路をコードで確認））
-- [SG-4: Done] --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
+- [SG-4: Done, Part1完了] --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
   - 検索: `strcmp(argv[i], "--shot")` / `shotMode`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-06`・`REQ-120-07`（`docs/spec-jam-v0.1.md` §12.3）
   - やる: `--auto N --seed S`を実装する。AI操作は既存のshotMode自動進行（DRAFT自動確定・DISCARD自動捨て等）を土台に、BestPair相当のドラフト選択と最良EvalFormの捨て選択、移動・射撃の自動化を加え、N回の3ステージ通しを固定シード（`std::mt19937 rng(S)`）で実行する。出力はステージ別勝率・Ending分布・平均クリア時間・死因分布。合格ラインはREQ-120-07（Stage1≥90%、Stage3本戦40〜60%、Stage2救済発動率目安≤50%）。50行を超える場合は「基盤（引数・ループ・集計出力）」と「AI操作の自動化」で2分割する
   - 成功条件: build OK / test-forms ALL OK / shot不要（CLI出力で判定。`--auto 100 --seed <固定した値>`の実行結果を報告に添える）
   - 失敗時: 100回実行が制限時間内に収まらない場合はフレームスキップ等の高速化を別チケットへ切り出し、本チケットは基盤のみでDONEとする
   - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
   - 状態: 完了・基盤のみ（根拠: build EXIT0 / test-forms 17件 ALL OK。foundation implemented: --auto引数・ループ・集計出力の基盤を実装。--auto全通し実行とフレームスキップ高速化は別チケットとして残存。実測: --auto 3 が60秒以内に完了せず）
+  - Part1（高速化）: 完了。描画スキップ＋dt固定1/60＋FPS解除（autoMode限定）＋DEBRIEF auto分岐の通常分岐同順進行（敗北→GAMEOVER / stage<3勝利→次話STORY / stage3勝利→ENDING、shotModeは従来通りENDING）＋SUMMARY runs=是正（autoRun+1）。実測: --auto 3 --seed 42 約2秒で完了・決定的（旧: 149秒打切り）
+  - 残件: auto戦闘が自然終了せずBOSS<->DISCARDループで9000F打切り（runs=1 seen=0）。DEBRIEF進行コードは実装済みだが未到達。Part2（BestPairドラフト＋最良捨て、決着担保）とPart3（被弾有効化／移動自動化）は残存
 - [AW-1: Done] se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要

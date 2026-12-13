@@ -22,6 +22,7 @@ AW-1〜6 / 2026-12-13完了。seBomb 2箇所・seLaser 1箇所挿入、bg_void_c
 
 STG9-2/WPN-1〜3D / 2026-12-13完了。背後斜めD1/D7＋rearReady抽選（E3/E4/E5＝stageNo割当10/20/30%）、WPN-1/WPN-2は先行実装を確認のみ（無変更）、指令標識3.0秒・設置雷半径60/4.0秒・追尾380/2.5秒・背後反撃-600を実装 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（stageNo=1と指令未所持のため抽選・WPN-3A-Dはコード経路証拠）。WPN-3Aの標識indexずれは残件注記
 DRAMA Slice2 / 2026-12-13完了。STORY描画へJSON分岐（briefingゲート＋背景Fade0.45＋立ち絵＋本文y280/dy34、showWinなし）、JSON不在時はハードコード完全フォールバックを実証 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（JSON署名とフォールバック復帰を検証員が自前再現）。JSON経路ではpage1リナが真剣顔でなく怒り顔になる点は裁定通り受容。midbattle/fx・敗北時JSON・行単位送りは残件
+SG-4 Part1 / 2026-12-13完了。auto高速化（描画skip・dt固定1/60・FPS解除・autoMode限定）＋DEBRIEF自動分岐のステージ進行＋SUMMARY runs=是正 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0 / --auto 3 --seed 42 約2秒で完全一致（決定的）。残件: auto戦闘が自然終了せず9000F打切り（runs=1 seen=0、既存挙動）→Part2で決着担保。描画内RNG消費変化は裁定通り受容
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 

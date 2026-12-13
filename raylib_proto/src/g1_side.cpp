@@ -1055,7 +1055,8 @@ int main(int argc, char **argv) {
     }
 
     InitWindow(W, H, "game_side: 横スクロール強奪ドラフト試作");
-    SetTargetFPS(60);
+    // SG-4 Part1: autoModeは描画を止めて高速化するためFPS上限を外す（通常/shotModeは60維持）。
+    SetTargetFPS(autoMode ? 0 : 60);
     Font font = jp::Load(30);
     Texture2D texBg = {0};
     bool hasBg = false;
@@ -1374,7 +1375,7 @@ int main(int argc, char **argv) {
         if (st == ST_ENDING) { autoClearSum += timeAcc; autoClearCount++; }
     };
     auto restartAutoRun = [&]() {
-        // SG-4基盤: N回を単一窓ループで回す。失敗/終了→新run、seedはS+runIndexでper-run変化（再現可能）
+        // SG-4基盤: N回を単一窓ループで回す。失敗/終了→新run、seedはS+runIndexでper-run変化（初回run0はseedValそのまま）
         autoRun++;
         for (int k = 0; k < 4; k++) autoCountedStage[k] = false;
         autoCountedEnd = false;
@@ -1385,7 +1386,8 @@ int main(int argc, char **argv) {
     };
     auto autoPrintSummary = [&]() {
         if (!autoMode) return;
-        printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun, seedVal);
+        // SG-4 Part1 runs=修正: autoRunはrestartAutoRunで増える「次run index」であり、完走数はautoRun+1。
+        printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun + 1, seedVal);
         for (int s = 1; s <= 3; s++) printf(" stage%d seen=%d win=%d rate=%.1f%%\n", s, autoStageSeen[s], autoStageWin[s], autoStageSeen[s] ? 100.0 * autoStageWin[s] / autoStageSeen[s] : 0.0);
         printf(" ending fail=%d B=%d C=%d A=%d S=%d\n", autoEnding[0], autoEnding[1], autoEnding[2], autoEnding[3], autoEnding[4]);
         printf(" rescue=%d death hit=%d supply=%d boss=%d\n", autoRescue, autoDeath[1], autoDeath[2], autoDeath[3]);
@@ -1606,7 +1608,8 @@ int main(int argc, char **argv) {
 
     while (!WindowShouldClose()) {
         if (hasBgm) UpdateMusicStream(bgm);
-        float rawDt = GetFrameTime();
+        // SG-4 Part1: autoModeは固定dt=1/60で更新を進める（GetFrameTimeは上限解除後に暴れうるため使わない）。通常/shotは従来の実dt維持。
+        float rawDt = autoMode ? (1.0f / 60.0f) : GetFrameTime();
         if (rawDt > 0.05f) rawDt = 0.05f;
         frame++;
         float timeScale = (st == ST_DRAFT) ? 0.05f : (hitSlowT > 0 ? 0.25f : 1.0f);
@@ -2141,8 +2144,12 @@ int main(int argc, char **argv) {
                 else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
             if ((shotMode || autoMode) && debriefT > 0.8f) {
-                // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）。auto基盤も同様に進める
-                if (debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）。
+                // SG-4 Part1: autoModeは通常分岐と同順に進行させる（敗北→GAMEOVER / stage<3勝利→次話STORY / stage3勝利→ENDING）。shotModeは従来通りENDING打ち切り。
+                if (!autoMode && debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                else if (autoMode && debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
+                else if (autoMode && goGameOver) { if (gameOverReason == 0) gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
+                else if (autoMode && stageNo < 3) { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
                 else { st = ST_ENDING; stateT = 0; }
             }
         } else if (st == ST_ENDING) {
@@ -2274,6 +2281,9 @@ int main(int argc, char **argv) {
         }
 
         // ================= 描画 =================
+        // SG-4 Part1: autoModeはBeginDrawing..EndDrawingを丸ごとスキップして高速化する（窓は存在するが描画しない）。
+        // shotMode/videoModeは通常通り描画される。なお描画内shake rng消費は消える（裁定A受入済み）。
+        if (!autoMode) {
         float shx = 0, shy = 0;
         if (shake > 0) { shx = (float)((rng() % 100) / 100.0 - 0.5) * shake; shy = (float)((rng() % 100) / 100.0 - 0.5) * shake; }
         BeginDrawing();
@@ -2804,7 +2814,8 @@ int main(int argc, char **argv) {
 
         // P0 outfit: SHOT footer OFF
         EndDrawing();
-        if (videoMode) { static int vf=0; static bool vd=false; if (!vd) { std::filesystem::create_directories("shots/pv_frames"); vd=true; } if (frame % 2 == 0) { Image vi=LoadImageFromScreen(); ExportImage(vi, TextFormat("shots/pv_frames/f%05d.jpg", vf++)); UnloadImage(vi); } }
+        } // SG-4 Part1: autoMode描画スキップの閉じ（if (!autoMode)）
+        if (!autoMode && videoMode) { static int vf=0; static bool vd=false; if (!vd) { std::filesystem::create_directories("shots/pv_frames"); vd=true; } if (frame % 2 == 0) { Image vi=LoadImageFromScreen(); ExportImage(vi, TextFormat("shots/pv_frames/f%05d.jpg", vf++)); UnloadImage(vi); } }
 
         if (shotMode) {
             if (!shotTitle && frame == 40) { SaveShot("g1_title.png"); shotTitle = true; }
