@@ -15,6 +15,7 @@ WIRE-1..5 / 背景は bg_space_rich.png を全面、地面は ground_strip_comfy
 WIRE-6 / vignette はジャム範囲では見送り、コードへ追加しない / 全面テクスチャの視認性を優先し、周辺減光で情報が見えにくくなることを避けるため / `vignette`
 TEST-1/TEST-2 / 2026-12-13完了。reg-stage1-wall（Stage1方式200回検証）と reg-ai-seed（同一シード再現）を test-forms へ追加し、本番実装は無変更 / test-forms 16件 ALL OK
 BOSS4/DOC-OP / 2026-12-13完了。遷移境界のclearを揃え（BOSS→DISCARDへbullets/caps/enemies、endDiscardCycleへenemies追加）ops-autonomy既定値表へ背後敵・砲座の注記を追加 / build EXIT0 / test-forms 16件 ALL OK / shot EXIT0
+STG9-0/1+GF-3/4/5 / 2026-12-13完了。敵vy追加と前方斜め出現、被弾0.5秒スロー、敗北振り返り構造行を実装 / build EXIT0 / test-forms 16件 ALL OK
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 

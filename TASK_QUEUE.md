@@ -69,6 +69,41 @@
   - 失敗時: 砲座行が検索で見つからなければ編集せず BLOCKED とする
   - 依存: なし。WPN-1 実施前の前提（WPN-1 の実施前に完了させる）
   - 状態: 完了（根拠: docs/ops-autonomy.md 砲座行へ注記を追加）
+- [STG9-0: Done] Enemyへ vy 追加（斜め侵入の前提）
+  - 検索: `struct Enemy`
+  - やる: `float vy = 0;` を1フィールド追加し、移動更新に `e.y += e.vy*dt;` を加える。kind2正弦波（上書き）と既存スポーン（vy省略=0）は現行維持。新規状態なし。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action
+  - 失敗時: 既存敵の上下挙動が変わる場合は kind2 の上書き順を確認し直し BLOCKED
+  - 依存: なし
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK）
+- [STG9-1: Done] 前方斜め D3/D9 の出現
+  - 検索: 前方スポーン箇所（`vx` 設定行・kind分岐）
+  - やる: 既存前方枠の内数として、右外・下寄り(D3)/上寄り(D9)から45°で入る敵を追加。`vy = ∓vx*0.707` 相当。出現頻度は前方スポーンに間引いて混ぜるのみ（新規タイマーなし）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action
+  - 失敗時: 弾数280ガードに頻繁に触れる場合は出現間引きを強めて継続
+  - 依存: STG9-0
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK）
+- [GF-3: Done] 選んだ2枚の効果文（lastMsg）をST_FLY復帰後3秒HUDに残す
+  - 検索: `lastMsg` の ST_ACTION 表示箇所（y=166）/ ST_FLYへの復帰箇所（`st = ST_FLY; ... flyDur =` L1717）
+  - やる: `lastMsg` に経過タイマ（例 `lastMsgT`）を持たせ、ST_ACTION中は既存帯表示、ST_FLY復帰後も残り時間の間はHUD帯（y=0-60）内の固定位置に小1行で表示する。表示は残り時間で消え、再表示・点滅はしない。ACTION秒数（actionDur）は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（復帰直後のFLY画面でも効果文が読めることを目視。shot撮影条件が無ければCLI確認と明記）
+  - 失敗時: HUD帯の既存表示（LIFE/補給/手札）と重なる位置しか取れない場合は表示位置を変更せず、効果文の残存自体を保留へ回し継続
+  - 依存: なし（GF-3Bとは独立。GF-3B実施時も既定値表改訂と同時に確認する）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shotMode flyDur 0.8sのため復帰直後表示はコード経路で確認）
+- [GF-4: Done] 被弾時フィードバック（被弾源ハイライト→0.5秒スロー→GAMEOVER）
+  - 検索: 「被弾」ftexts 追加箇所（敵接触・敵弾の2箇所）/ `st = ST_GAMEOVER;` の被弾経路
+  - やる: 被弾源（敵または敵弾）の位置・種別を保持し、GAMEOVER遷移前に同一画面で0.5秒だけ強調表示する（被弾源の枠/点滅＋自機周囲のフラッシュ）。その間 `timeScale` 相当で進行を落とす（新規状態は追加せず、既存の単一タイマ変数1つで遷移を遅らせる）。シールド防御経路（生存）は現行どおり即時表示とし変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_action（または被弾を再現する既存shotで、被弾源ハイライトと遅延遷移が目視できる）
+  - 失敗時: 遅延中に復帰処理（stateTリセット等）と競合して二重遷移する場合は差分を戻し BLOCKED
+  - 依存: なし
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shotMode hit gate offのため被弾ハイライト・スローはコード経路で確認）
+- [GF-5: Done] 負けの振り返り1行を構造で表示（DEBRIEF敗北ページ）
+  - 検索: `LoseReason` / 「敗因:%s」描画（DEBRIEF敗北page0）
+  - やる: 既存の1語敗因は残し、その下に構造1行を追加する: 自軍とボスの `FormResult`（mentsu/pairs/tanyao）の差分から「○○まであと1つ」形の1文を生成する（例: 面子が1不足なら「連鎖連結まであと面子1」、対子不足なら「あと対子1」）。点数・score数値は出さない（REQ-030-06/050-04準拠）。対象はボス役完成敗北のDEBRIEF経路のみとし、被弾・補給切れのGAMEOVER画面には入れない（L2465の数値表示は本件では触らない）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（敗北時に構造1行が読める）
+  - 失敗時: 差分が全て0（同格）で1文を作れない場合は「同格：あと一手届かず」等の固定1行へ落として継続
+  - 依存: なし
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot debriefは勝利経路のため敗北構造行はコード経路で確認）
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
@@ -197,18 +232,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 成功条件: build OK / test-forms ALL OK / shot g1_bossstg
   - 失敗時: ボス本体と帯が重なる場合は帯のみ下げて本体は不変更とし継続
   - 依存: UI3-3
-- [TODO] STG9-0: Enemyへ vy 追加（斜め侵入の前提）
-  - 検索: `struct Enemy`
-  - やる: `float vy = 0;` を1フィールド追加し、移動更新に `e.y += e.vy*dt;` を加える。kind2正弦波（上書き）と既存スポーン（vy省略=0）は現行維持。新規状態なし。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_action
-  - 失敗時: 既存敵の上下挙動が変わる場合は kind2 の上書き順を確認し直し BLOCKED
-  - 依存: なし
-- [TODO] STG9-1: 前方斜め D3/D9 の出現
-  - 検索: 前方スポーン箇所（`vx` 設定行・kind分岐）
-  - やる: 既存前方枠の内数として、右外・下寄り(D3)/上寄り(D9)から45°で入る敵を追加。`vy = ∓vx*0.707` 相当。出現頻度は前方スポーンに間引いて混ぜるのみ（新規タイマーなし）。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_action
-  - 失敗時: 弾数280ガードに頻繁に触れる場合は出現間引きを強めて継続
-  - 依存: STG9-0
 - [TODO] AW-1: se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
@@ -284,12 +307,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 裁定記録が無い、または集計表示が帯（61-92ゲージ帯）と重なる場合は変更せず BLOCKED
   - 依存: GF-1（帯の固定方法を共有）、UI-RETREAT-2（ST_BOSS帯分離）
   - 要裁定: 開示範囲。裁定後に実施条件を確定する
-- [TODO] GF-3: 選んだ2枚の効果文（lastMsg）をST_FLY復帰後3秒HUDに残す
-  - 検索: `lastMsg` の ST_ACTION 表示箇所（y=166）/ ST_FLYへの復帰箇所（`st = ST_FLY; ... flyDur =` L1717）
-  - やる: `lastMsg` に経過タイマ（例 `lastMsgT`）を持たせ、ST_ACTION中は既存帯表示、ST_FLY復帰後も残り時間の間はHUD帯（y=0-60）内の固定位置に小1行で表示する。表示は残り時間で消え、再表示・点滅はしない。ACTION秒数（actionDur）は変更しない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_action（復帰直後のFLY画面でも効果文が読めることを目視。shot撮影条件が無ければCLI確認と明記）
-  - 失敗時: HUD帯の既存表示（LIFE/補給/手札）と重なる位置しか取れない場合は表示位置を変更せず、効果文の残存自体を保留へ回し継続
-  - 依存: なし（GF-3Bとは独立。GF-3B実施時も既定値表改訂と同時に確認する）
 - [TODO] GF-3B: ST_ACTION秒数の変更 ※着手条件: ops-autonomy既定値表の改訂記録
   - 前提: 「ST_ACTION 存続・1.0秒」の既定値を変更する裁定が jam-decisions.md に記録され、ops-autonomy.md既定値表が同時改訂されていること。未記録なら着手せず BLOCKED（spec-jam DEC-02/REQ-010-03の1.0秒正本を勝手に上書きしない）。
   - 検索: `actionDur` / `actionDurNow`
@@ -298,18 +315,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 裁定記録または既定値表改訂が無い場合は変更せず BLOCKED
   - 依存: GF-3（残存表示を先行。秒数変更とは無関係）
   - 要裁定: ST_ACTION秒数（ops-autonomy既定値表の改訂必須）。裁定後に実施条件を確定する
-- [TODO] GF-4: 被弾時フィードバック（被弾源ハイライト→0.5秒スロー→GAMEOVER）
-  - 検索: 「被弾」ftexts 追加箇所（敵接触・敵弾の2箇所）/ `st = ST_GAMEOVER;` の被弾経路
-  - やる: 被弾源（敵または敵弾）の位置・種別を保持し、GAMEOVER遷移前に同一画面で0.5秒だけ強調表示する（被弾源の枠/点滅＋自機周囲のフラッシュ）。その間 `timeScale` 相当で進行を落とす（新規状態は追加せず、既存の単一タイマ変数1つで遷移を遅らせる）。シールド防御経路（生存）は現行どおり即時表示とし変更しない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_action（または被弾を再現する既存shotで、被弾源ハイライトと遅延遷移が目視できる）
-  - 失敗時: 遅延中に復帰処理（stateTリセット等）と競合して二重遷移する場合は差分を戻し BLOCKED
-  - 依存: なし
-- [TODO] GF-5: 負けの振り返り1行を構造で表示（DEBRIEF敗北ページ）
-  - 検索: `LoseReason` / 「敗因:%s」描画（DEBRIEF敗北page0）
-  - やる: 既存の1語敗因は残し、その下に構造1行を追加する: 自軍とボスの `FormResult`（mentsu/pairs/tanyao）の差分から「○○まであと1つ」形の1文を生成する（例: 面子が1不足なら「連鎖連結まであと面子1」、対子不足なら「あと対子1」）。点数・score数値は出さない（REQ-030-06/050-04準拠）。対象はボス役完成敗北のDEBRIEF経路のみとし、被弾・補給切れのGAMEOVER画面には入れない（L2465の数値表示は本件では触らない）。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（敗北時に構造1行が読める）
-  - 失敗時: 差分が全て0（同格）で1文を作れない場合は「同格：あと一手届かず」等の固定1行へ落として継続
-  - 依存: なし
 - [TODO] GF-6: 1被弾死の緩和 ※着手条件: 90%目標との両立裁定の記録
   - 前提: design.md §4 Stage1勝率9割目標 / spec-jam REQ-120-07（Stage1 90%）と REQ-050-01（1被弾死）のどちらを緩めるかの裁定が jam-decisions.md §3の記録案どおりに残っていること。未記録なら着手せず BLOCKED。本書は値を決めない。
   - 検索: `shieldCharges` の初期化（startStage）/ `shieldCharges = blueKinds`（confirmDraft）/ 被弾判定の2箇所

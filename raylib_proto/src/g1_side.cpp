@@ -21,7 +21,7 @@ static const float DIRX[9] = {-0.707f, 0, 0.707f, -1, 0, 1, -0.707f, 0, 0.707f};
 static const float DIRY[9] = { 0.707f, 1, 0.707f,  0, 0, 0, -0.707f,-1,-0.707f};
 
 struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; };
-struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; };
+struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; float vy = 0; };
 struct Particle { float x, y, vx, vy, life, maxLife; Color c; float size = 4; };
 struct Star { float x, y, s; int layer; };
 struct Cap { float x, y; bool dead = false; };
@@ -573,6 +573,16 @@ static const char *LoseReason(const FormResult &mine, const FormResult &boss) {
     if (mine.pairs != boss.pairs) return "対子差";
     if (mine.tanyao != boss.tanyao) return "中堅差";
     return "同格";
+}
+// GF-5: 敗北の振り返り1行（数値は出さない）。差分から「○○まであと1つ」形を返す
+static const char *LoseReflect(const FormResult &mine, const FormResult &boss) {
+    if (mine.mentsu < boss.mentsu) return "連鎖連結まであと面子1";
+    if (mine.pairs < boss.pairs) return "あと対子1";
+    if (!mine.tanyao && boss.tanyao) return "あと中堅1";
+    if (mine.mentsu == boss.mentsu && mine.pairs == boss.pairs && mine.tanyao == boss.tanyao) return "同格：あと一手届かず";
+    if (mine.mentsu != boss.mentsu) return "連鎖連結まであと面子1";
+    if (mine.pairs != boss.pairs) return "あと対子1";
+    return "同格：あと一手届かず";
 }
 static int CompareForm(const FormResult &a, const FormResult &b) {
     // I-1: 完成同士は点数で比べる (role数値順にしない。新家族追加で既存順序を壊さない)
@@ -1192,6 +1202,7 @@ int main(int argc, char **argv) {
     float px = 240, py = 360, shootT = 0, spawnT = 0, capT = 3;
     // STG-5: 自動移動(復帰補間/レールブレンド)を廃止したため専用変数は不要
     float flash = 0, shake = 0, titleT = 0;
+    float hitSlowT = 0, hitSrcX = 0, hitSrcY = 0; int hitSrcKind = 0; // GF-4: 1=敵接触 2=敵弾
     int frame = 0;
     int hp = 100, score = 0;
     int gameOverReason = 0; // 1=hit 2=supply
@@ -1235,6 +1246,7 @@ int main(int argc, char **argv) {
     int fullT = 0; // 2枚揃ってからの自動進行タイマ (実機用)
     int lastDrain = 0, lastExtra = 0;
     std::string lastMsg;
+    float lastMsgT = 0; // GF-3: ST_FLY復帰後のHUD残存タイマ
     int offerOwner[9] = {0}; // 0未定 1自軍 2敵軍 3第三 4友軍 5流し
     int atkBoost = 0; // 紅: 次FLY攻撃強化
     float shieldT = 0, dodgeT = 0; // 蒼障壁 碧機動の残り時間
@@ -1473,11 +1485,13 @@ int main(int argc, char **argv) {
         float rawDt = GetFrameTime();
         if (rawDt > 0.05f) rawDt = 0.05f;
         frame++;
-        float timeScale = (st == ST_DRAFT) ? 0.05f : 1.0f;
+        float timeScale = (st == ST_DRAFT) ? 0.05f : (hitSlowT > 0 ? 0.25f : 1.0f);
         float dt = rawDt * timeScale;
         timeAcc += rawDt;
         stateT += rawDt;
         if (flash > 0) flash -= rawDt * 1.6f;
+        if (lastMsgT > 0) lastMsgT -= rawDt; // GF-3
+        if (hitSlowT > 0) { hitSlowT -= rawDt; if (hitSlowT <= 0) { hitSlowT = 0; st = ST_GAMEOVER; stateT = 0; } } // GF-4
         if (shake > 0) shake -= rawDt * 26.0f;
         if (moveCool > 0) moveCool--;
         if (confirmCool > 0) confirmCool--;
@@ -1599,6 +1613,11 @@ int main(int argc, char **argv) {
                 } else {
                     enemies.push_back({(float)W + 40, ey, -190, 1, 1, 0});
                     enemies.push_back({(float)W + 120, ey + 40, -190, 1, 1, 0});
+                }
+                // STG9-1: 前方斜めD3/D9を前方枠の内数として間引き混入（新規タイマーなし）
+                if (rng() % 4 == 0) {
+                    if (rng() % 2 == 0) enemies.push_back({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
+                    else enemies.push_back({(float)W + 40, 140, -190, 1, 1, 0, 0, false, 134.3f});
                 }
             }
             if (stageNo >= 2) {
@@ -1765,7 +1784,7 @@ int main(int argc, char **argv) {
                 }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
-                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
+                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f; lastMsgT = 3.0f; // GF-3: 復帰後3秒HUDに残す
                 }
             }
         } else if (st == ST_BOSS) {
@@ -1956,6 +1975,7 @@ int main(int argc, char **argv) {
             for (auto &e : enemies) {
                 e.t += dt;
                 e.x += e.vx * dt;
+                e.y += e.vy * dt;
                 if (e.kind == 2) e.y = 330 + sinf(e.t * 2.4f) * 180;
                 if (e.kind == 0) e.y += sinf(e.t * 3.0f) * 30 * dt;
                 if (e.x < -70) e.dead = true;
@@ -2000,7 +2020,7 @@ int main(int argc, char **argv) {
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
             // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SPECIALは安全
-            if (!shotMode && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
+            if (!shotMode && hitSlowT <= 0 && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
@@ -2012,7 +2032,7 @@ int main(int argc, char **argv) {
                         flash = 0.9f; shake = 10;
                         burst(px, py, RED, 16, 300);
                         ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
-                        st = ST_GAMEOVER; stateT = 0; }
+                        hitSrcX = e.x; hitSrcY = e.y; hitSrcKind = 1; hitSlowT = 0.5f; } // GF-4: 即時GAMEOVERをやめ0.5秒遅延
                     }
                 }
                 for (auto &b : bullets) {
@@ -2025,7 +2045,7 @@ int main(int argc, char **argv) {
                         flash = 0.5f;
                         burst(px, py, RED, 8, 220);
                         ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
-                        st = ST_GAMEOVER; stateT = 0; }
+                        hitSrcX = b.x; hitSrcY = b.y; hitSrcKind = 2; hitSlowT = 0.5f; } // GF-4: 即時GAMEOVERをやめ0.5秒遅延
                     }
                 }
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
@@ -2220,6 +2240,10 @@ int main(int argc, char **argv) {
             if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 166, 18, WHITE);
         }
         for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
+        if (hitSlowT > 0) { // GF-4: 被弾源ハイライト（枠＋点滅）＋自機周囲フラッシュ
+            if (frame % 20 < 14) TexFrame(hitSrcX + shx - 26, hitSrcY - 26, 52, 52, hitSrcKind == 1 ? RED : ORANGE);
+            if (flash > 0) TexRing((int)(px + shx), (int)py, 44, RED);
+        }
 
         // P0 outfit: HUD hide during STORY/DEBRIEF/TITLE/ENDING/GAMEOVER
         if (st != ST_STORY && st != ST_DEBRIEF && st != ST_TITLE && st != ST_ENDING && st != ST_GAMEOVER) {
@@ -2242,6 +2266,7 @@ int main(int argc, char **argv) {
                 TexDot((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
+        if (lastMsgT > 0 && !lastMsg.empty()) jp::Text(font, lastMsg.c_str(), W - 470, 8, 16, WHITE); // GF-3: HUD帯右寄せ1行（手札列・ドット群と重ならない位置）
         } // P0 HUD gate end
         if (st == ST_FLY) {
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, xp / (float)kXpNeed))), 4, WHITE);
@@ -2471,6 +2496,7 @@ int main(int argc, char **argv) {
             if (debriefPage == 0) {
                 jp::TextC(font, showWin ? "リナ:「うまくやったね！」" : "リナ:「次は陣形を整えて出直しだよ」", W / 2, 260, 26, GOLD);
                 jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
+                if (!showWin && battleResult == 2) jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 350, 18, LIGHTGRAY); // GF-5: ボス役完成敗北のみ構造1行
             } else {
                 jp::TextC(font, stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
                 jp::TextC(font, TextFormat("補給 %d", hp), W / 2, 320, 20, LIGHTGRAY);
