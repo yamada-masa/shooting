@@ -832,3 +832,4 @@ GRADIUS-1生成完了 → jcodeが結線（loadOne候補文字列のみの置換
 - 依頼2: R4再判定3件の裁定を依頼する（`docs/review-r4-request.md` §4）。DRAMA-1先行実装（`5974161`）をR4対象範囲に含めるかも併せて裁定されたい。
 - 依頼3: ACTIVE 20 tickets（`docs/impl-order.md` 要裁定5件を含む）のjcode着手優先順と、ASSET-INV-1次担当（生成→結線）の確認を依頼する。武器例外6件・concept V1-V9／V2-a は裁定待ち一覧として提示済み（`docs/weapon-exception-rulings.md`、`docs/story-worldview.md` D2/D3/D8、`docs/design-concept-align.md` §5）。
 - 反映先: 裁定結果はClaude側でHANDOFF次節に追記し、jcodeは `TASK_QUEUE.md` の状態票を更新する。`g1_side.cpp` 占有はjcode継続。
+- SG-3: g1_fly/g1_boss_discard/g1_boss_specialは既存g1_action/g1_discard1,2/g1_specialと画面が重複するため見送り、到達可能なg1_ending/g1_gameoverのみ追加

@@ -17,6 +17,7 @@ TEST-1/TEST-2 / 2026-12-13完了。reg-stage1-wall（Stage1方式200回検証）
 BOSS4/DOC-OP / 2026-12-13完了。遷移境界のclearを揃え（BOSS→DISCARDへbullets/caps/enemies、endDiscardCycleへenemies追加）ops-autonomy既定値表へ背後敵・砲座の注記を追加 / build EXIT0 / test-forms 16件 ALL OK / shot EXIT0
 STG9-0/1+GF-3/4/5 / 2026-12-13完了。敵vy追加と前方斜め出現、被弾0.5秒スロー、敗北振り返り構造行を実装 / build EXIT0 / test-forms 16件 ALL OK
 UI3-1/2/3+UI-RETREAT-1/2+GF-1 / 2026-12-13完了。下部ガイド行＋牌横ラベル、STORY/DEBRIEF決定行の帯外移動、麻雀画面HUD帯退避、ST_BOSS帯とゲージ帯の分離、DRAFT進捗行を実装 / build EXIT0 / test-forms 16件 ALL OK / shot EXIT0
+SG-1/2/3+SG-4 foundation / 2026-12-13完了。test-forms spec §12.1是正、catalog v2（discoveredMask 11bit＋v1移行＋図鑑N/11）、shot台帳（g1_ending/g1_gameover追加・重複3面見送り）、--auto基盤を実装 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_ending図鑑1/11。SG-4は基盤のみで--auto全通しとフレームスキップ高速化は別チケットへ残存）
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 

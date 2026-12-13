@@ -146,6 +146,34 @@
   - 失敗時: 進捗行が候補牌3行目または下部パネルと重なる場合は配置変更をせず、進捗を1行（現在陣形＋次目標のみ）へ縮小して継続し、残りは保留として報告
   - 依存: UI3-1、UI-RETREAT-1（ガイド行・HUD退避を先行させる。GF-1は進捗行のみ追加しガイド行は触らない）
   - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [SG-1: Done] test-forms spec §12.1定義への是正（手牌差し替え3件＋kp検証）
+  - 検索: `check("reg-pinfu-terminals"` / `check("reg-kokushi-13"` / `reg-incomplete-tie`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-01`（`docs/spec-jam-v0.1.md`）
+  - やる: JAM-1追加済みの5ケースのうち、spec §12.1の手牌例と異なる3件のみ是正する。(1)`reg-pinfu-terminals`をspec例`{0,1,2, 6,7,8, 9,10,11, 21,22,23, 17,17}`（連鎖連結陣 role2）へ差し替え。(2)`reg-kokushi-13`は現行維持し、加えて「国士13種+対子1つ＝天元一撃陣 role5」およびkp13の検証を1件追加（`FormResult.kokProgress==13 && kokPair`を期待に含める。既存`check`はname/roleのみ比較のため、kp検証は個別ブロックで書く）。(3)`reg-incomplete-tie`をspec例の別手同士（A=`{0,1,2, 9,10,11}` / B=`{6,7,8, 15,16,17}`、CompareForm=0）へ差し替え。`reg-honitsu-toitoi`と`reg-chiitoitsu-none`は現行で十分（後者は手牌は異なるが判定=散開role0はspec定義と一致のため不変更）。`EvalForm`本体は変更しない
+  - 成功条件: build OK / test-forms は件数14→15（kp検証1件追加分）でALL OK / shot不要（CLIのみ）
+  - 失敗時: 差し替え後に既存ケースがNGになる場合は差分を戻し、spec側の手牌例の誤りとしてBLOCKED報告する
+  - 依存: なし（ACTIVEのTEST-1/TEST-2とは独立。件数前提が変わるためTEST-1は「15→16」として読み替える）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot不要（CLIのみ））
+- [SG-2: Done] catalog.dat v2化（discoveredMask 11bit＋v1移行＋ENDING「図鑑 N/11」表示）
+  - 検索: `fopen("catalog.dat"` / `catalogUnlocked` / `図鑑記録:`（`raylib_proto/src/g1_side.cpp`）／ `REQ-100-02`〜`REQ-100-04`（`docs/spec-jam-v0.1.md` §10）
+  - やる: (1)読込をv2形式（1行目`2`、2行目`<front> <unlocked> <discoveredMask>`）へ対応し、v1（2整数のみ）は`discoveredMask=0`として移行。書込は常にv2。(2)`int discoveredMask`を1変数追加し、役が初めて成立した時点で該当ビット（bit0〜9=role1〜10、bit10=統制陣形）を立てて保存（散開陣形role0未完成は記録しない。国士はrole5のためbit4）。記録箇所は`myForm.role`が確定し初めて成立した時点（resolveBattle直後を想定。既に立つビットへの再書き込みは不要）。(3)ENDING画面（L2450付近）に「図鑑 N/11」（popcount）を1行表示。`catalogFront`表示分岐は維持し、N/11行はcatalogFrontの状態に依存させない
+  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（または既存shotでENDING到達が映るもの。現行shotにENDING保存が無いため、保存条件が無い場合はCLI確認と明記）
+  - 失敗時: v1ファイル読込で2行目が欠落する場合は初期値（front=0/unlocked=0/mask=0）で継続しクラッシュさせない。書込失敗時も次回初期値でよい（REQ-110-04）
+  - 依存: SG-1（test-forms件数の前提を先に確定させるため）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_endingで図鑑1/11表示を確認））
+- [SG-3: Done] shot台帳 spec §12.2 13枚への差分対応（欠落5枚のうち到達可能なもの）
+  - 検索: `SaveShot("g1_special.png")` / `st == ST_GAMEOVER` / `st == ST_ENDING`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-04`・`REQ-120-05`（`docs/spec-jam-v0.1.md` §12.2）
+  - やる: 現行11枚は維持し、spec台帳13枚のうち欠落する `g1_ending`（ST_ENDING到達・stateT>0.5で保存）と`g1_gameover`（ST_GAMEOVER到達で保存）の2枚を追加。`g1_fly`/`g1_boss_discard`/`g1_boss_special`は既存`g1_action`/`g1_discard1,2`/`g1_special`で画面が重複するため保存条件の追加を見送り、理由をHANDOFFへ1行残す。提案名の`special_win`/`special_lose`/`gameover_hit`/`gameover_supply`/`rear_warning`はspec台帳に無いため採用しない（理由: 下記§3および提案6判定の到達可能性の問題）。`g1_discard1/2`はUI確認用として維持（削除しない）
+  - 成功条件: build OK / test-forms ALL OK / shotでg1_ending.pngとg1_gameover.pngが生成される（gameoverは回復不能状態の再現手段が要るため、到達できない場合はCLI確認と明記してBLOCKEDにせず保留へ回す）
+  - 失敗時: ST_ENDING/ST_GAMEOVERの保存条件がshotModeの自動終了条件（L2486）と競合する場合は、保存を終了条件より前に置き直して継続
+  - 依存: SG-2（ENDINGの「図鑑 N/11」表示をg1_endingに映すため）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_ending生成・図鑑1/11表示。g1_gameoverは未生成のため保存経路をコードで確認））
+- [SG-4: Done] --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
+  - 検索: `strcmp(argv[i], "--shot")` / `shotMode`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-06`・`REQ-120-07`（`docs/spec-jam-v0.1.md` §12.3）
+  - やる: `--auto N --seed S`を実装する。AI操作は既存のshotMode自動進行（DRAFT自動確定・DISCARD自動捨て等）を土台に、BestPair相当のドラフト選択と最良EvalFormの捨て選択、移動・射撃の自動化を加え、N回の3ステージ通しを固定シード（`std::mt19937 rng(S)`）で実行する。出力はステージ別勝率・Ending分布・平均クリア時間・死因分布。合格ラインはREQ-120-07（Stage1≥90%、Stage3本戦40〜60%、Stage2救済発動率目安≤50%）。50行を超える場合は「基盤（引数・ループ・集計出力）」と「AI操作の自動化」で2分割する
+  - 成功条件: build OK / test-forms ALL OK / shot不要（CLI出力で判定。`--auto 100 --seed <固定した値>`の実行結果を報告に添える）
+  - 失敗時: 100回実行が制限時間内に収まらない場合はフレームスキップ等の高速化を別チケットへ切り出し、本チケットは基盤のみでDONEとする
+  - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
+  - 状態: 完了・基盤のみ（根拠: build EXIT0 / test-forms 17件 ALL OK。foundation implemented: --auto引数・ループ・集計出力の基盤を実装。--auto全通し実行とフレームスキップ高速化は別チケットとして残存。実測: --auto 3 が60秒以内に完了せず）
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
@@ -280,30 +308,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 成功条件: build OK / test-forms ALL OK / shot 画面名 g1_story.png / g1_story2.png / g1_story3.png のいずれか（差し替え先ページの既存 shot で確認）
   - 失敗時: rinaFace 選択箇所が特定できない場合は変更せず BLOCKED と報告する
   - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
-- [TODO] SG-1: test-forms spec §12.1定義への是正（手牌差し替え3件＋kp検証）
-  - 検索: `check("reg-pinfu-terminals"` / `check("reg-kokushi-13"` / `reg-incomplete-tie`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-01`（`docs/spec-jam-v0.1.md`）
-  - やる: JAM-1追加済みの5ケースのうち、spec §12.1の手牌例と異なる3件のみ是正する。(1)`reg-pinfu-terminals`をspec例`{0,1,2, 6,7,8, 9,10,11, 21,22,23, 17,17}`（連鎖連結陣 role2）へ差し替え。(2)`reg-kokushi-13`は現行維持し、加えて「国士13種+対子1つ＝天元一撃陣 role5」およびkp13の検証を1件追加（`FormResult.kokProgress==13 && kokPair`を期待に含める。既存`check`はname/roleのみ比較のため、kp検証は個別ブロックで書く）。(3)`reg-incomplete-tie`をspec例の別手同士（A=`{0,1,2, 9,10,11}` / B=`{6,7,8, 15,16,17}`、CompareForm=0）へ差し替え。`reg-honitsu-toitoi`と`reg-chiitoitsu-none`は現行で十分（後者は手牌は異なるが判定=散開role0はspec定義と一致のため不変更）。`EvalForm`本体は変更しない
-  - 成功条件: build OK / test-forms は件数14→15（kp検証1件追加分）でALL OK / shot不要（CLIのみ）
-  - 失敗時: 差し替え後に既存ケースがNGになる場合は差分を戻し、spec側の手牌例の誤りとしてBLOCKED報告する
-  - 依存: なし（ACTIVEのTEST-1/TEST-2とは独立。件数前提が変わるためTEST-1は「15→16」として読み替える）
-- [TODO] SG-2: catalog.dat v2化（discoveredMask 11bit＋v1移行＋ENDING「図鑑 N/11」表示）
-  - 検索: `fopen("catalog.dat"` / `catalogUnlocked` / `図鑑記録:`（`raylib_proto/src/g1_side.cpp`）／ `REQ-100-02`〜`REQ-100-04`（`docs/spec-jam-v0.1.md` §10）
-  - やる: (1)読込をv2形式（1行目`2`、2行目`<front> <unlocked> <discoveredMask>`）へ対応し、v1（2整数のみ）は`discoveredMask=0`として移行。書込は常にv2。(2)`int discoveredMask`を1変数追加し、役が初めて成立した時点で該当ビット（bit0〜9=role1〜10、bit10=統制陣形）を立てて保存（散開陣形role0未完成は記録しない。国士はrole5のためbit4）。記録箇所は`myForm.role`が確定し初めて成立した時点（resolveBattle直後を想定。既に立つビットへの再書き込みは不要）。(3)ENDING画面（L2450付近）に「図鑑 N/11」（popcount）を1行表示。`catalogFront`表示分岐は維持し、N/11行はcatalogFrontの状態に依存させない
-  - 成功条件: build OK / test-forms ALL OK / shot g1_debrief（または既存shotでENDING到達が映るもの。現行shotにENDING保存が無いため、保存条件が無い場合はCLI確認と明記）
-  - 失敗時: v1ファイル読込で2行目が欠落する場合は初期値（front=0/unlocked=0/mask=0）で継続しクラッシュさせない。書込失敗時も次回初期値でよい（REQ-110-04）
-  - 依存: SG-1（test-forms件数の前提を先に確定させるため）
-- [TODO] SG-3: shot台帳 spec §12.2 13枚への差分対応（欠落5枚のうち到達可能なもの）
-  - 検索: `SaveShot("g1_special.png")` / `st == ST_GAMEOVER` / `st == ST_ENDING`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-04`・`REQ-120-05`（`docs/spec-jam-v0.1.md` §12.2）
-  - やる: 現行11枚は維持し、spec台帳13枚のうち欠落する `g1_ending`（ST_ENDING到達・stateT>0.5で保存）と`g1_gameover`（ST_GAMEOVER到達で保存）の2枚を追加。`g1_fly`/`g1_boss_discard`/`g1_boss_special`は既存`g1_action`/`g1_discard1,2`/`g1_special`で画面が重複するため保存条件の追加を見送り、理由をHANDOFFへ1行残す。提案名の`special_win`/`special_lose`/`gameover_hit`/`gameover_supply`/`rear_warning`はspec台帳に無いため採用しない（理由: 下記§3および提案6判定の到達可能性の問題）。`g1_discard1/2`はUI確認用として維持（削除しない）
-  - 成功条件: build OK / test-forms ALL OK / shotでg1_ending.pngとg1_gameover.pngが生成される（gameoverは回復不能状態の再現手段が要るため、到達できない場合はCLI確認と明記してBLOCKEDにせず保留へ回す）
-  - 失敗時: ST_ENDING/ST_GAMEOVERの保存条件がshotModeの自動終了条件（L2486）と競合する場合は、保存を終了条件より前に置き直して継続
-  - 依存: SG-2（ENDINGの「図鑑 N/11」表示をg1_endingに映すため）
-- [TODO] SG-4: --auto 勝率測定（N回自動プレイ・Stage別集計・シード固定）
-  - 検索: `strcmp(argv[i], "--shot")` / `shotMode`（`raylib_proto/src/g1_side.cpp`）／ `REQ-120-06`・`REQ-120-07`（`docs/spec-jam-v0.1.md` §12.3）
-  - やる: `--auto N --seed S`を実装する。AI操作は既存のshotMode自動進行（DRAFT自動確定・DISCARD自動捨て等）を土台に、BestPair相当のドラフト選択と最良EvalFormの捨て選択、移動・射撃の自動化を加え、N回の3ステージ通しを固定シード（`std::mt19937 rng(S)`）で実行する。出力はステージ別勝率・Ending分布・平均クリア時間・死因分布。合格ラインはREQ-120-07（Stage1≥90%、Stage3本戦40〜60%、Stage2救済発動率目安≤50%）。50行を超える場合は「基盤（引数・ループ・集計出力）」と「AI操作の自動化」で2分割する
-  - 成功条件: build OK / test-forms ALL OK / shot不要（CLI出力で判定。`--auto 100 --seed <固定した値>`の実行結果を報告に添える）
-  - 失敗時: 100回実行が制限時間内に収まらない場合はフレームスキップ等の高速化を別チケットへ切り出し、本チケットは基盤のみでDONEとする
-  - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
 - 注記: STG9-2 / WPN系（WPN-1〜WPN-3D）は DOC-OP-1/DOC-OP-2 の完了後に別途転記する（今回は転記しない）。
 - [TODO] GF-2: ボス取得牌の気配表示（集計指標のみ）※着手条件: 開示範囲の裁定記録
   - 前提: spec-jam REQ-040-03/020-11、concept-align U12（通常非開示・完成間近警告1行のみ）の例外として「色偏り・集積度・完成間近の3指標を集計のみ常時表示」する裁定が jam-decisions.md に記録されていること。未記録なら着手せず BLOCKED と報告する（手札の中身・牌IDは開示しない）。

@@ -941,10 +941,16 @@ int main(int argc, char **argv) {
     bool shotMode = false;
     bool testForms = false;
     bool videoMode = false;
+    // SG-4基盤(REQ-120-06): --auto N --seed S。shotModeとは別flag（SaveShotはshotModeのみ）。AI自動化・高速化は別チケット
+    bool autoMode = false;
+    int autoN = 0;
+    uint32_t seedVal = 12345;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--shot") == 0) shotMode = true;
         if (strcmp(argv[i], "--test-forms") == 0) testForms = true;
         if (strcmp(argv[i], "--video") == 0) { videoMode = true; shotMode = true; }
+        if (strcmp(argv[i], "--auto") == 0 && i + 1 < argc) { autoMode = true; autoN = atoi(argv[++i]); if (autoN < 0) autoN = 0; }
+        if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) { seedVal = (uint32_t)strtoul(argv[++i], nullptr, 10); }
     }
     if (testForms) {
         // I-1回帰: 判定のみ検証 (窓なし)。既存5陣形を壊さないこと
@@ -973,9 +979,17 @@ int main(int argc, char **argv) {
         check("I4-honitsu", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
         // 回帰: 散開未完成
         check("reg-sankai", {0,4,9}, "散開陣形", 0);
-        check("reg-pinfu-terminals", {0,1,2, 3,4,5, 12,13,14, 15,16,17, 4,4}, "連鎖連結陣", 2);
+        // REQ-120-01: 端牌入り全順子を許容するか (連鎖連結陣 role2)
+        check("reg-pinfu-terminal", {0,1,2, 6,7,8, 9,10,11, 21,22,23, 17,17}, "連鎖連結陣", 2);
         check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
         check("reg-kokushi-13", {0,8,9,17,18,26,27,28,29,30,31,32,33}, "散開陣形", 0);
+        // REQ-120-01補足: 国士13種+対子1つは天元一撃陣(role5)かつkp13/kokPair。新規1件
+        {
+          FormResult kr = EvalForm({0,8,9,17,18,26,27,28,29,30,31,32,33,0});
+          bool ok = (kr.name == "天元一撃陣" && kr.role == 5 && kr.kokProgress == 13 && kr.kokPair);
+          printf("reg-kokushi-pair: got %s(role %d kp %d kokPair %d) want 天元一撃陣(role 5 kp 13 kokPair 1) %s\n", kr.name.c_str(), kr.role, kr.kokProgress, kr.kokPair ? 1 : 0, ok ? "OK" : "NG");
+          if (!ok) fails++;
+        }
         check("reg-chiitoitsu-none", {0,0,2,2,4,4,9,9,11,11,18,18,27,27}, "散開陣形", 0);
         // TEST-1: Stage1 drawWall検証。本番drawWall/badStage1はmainスコープのラムダでtest-formsからは届かないため、
         // 同一方式(136枚山をシャッフル→後端抽選、数牌2〜8以外は退避再抽選・上限400)をここで再現し200回検証する
@@ -1029,10 +1043,11 @@ int main(int argc, char **argv) {
           if (!ok) fails++;
         }
         {
-          FormResult a = EvalForm({0,4,9});
-          FormResult b = EvalForm({0,4,9});
+          // REQ-120-01: 面子2同士の別手引き分け (A/Bとも面子2・対子0・タンヤオ0)
+          FormResult a = EvalForm({0,1,2, 9,10,11});
+          FormResult b = EvalForm({6,7,8, 15,16,17});
           bool ok = (CompareForm(a,b)==0);
-          printf("reg-incomplete-tie: %s\n", ok?"OK":"NG");
+          printf("reg-incomplete-draw: A=%s B=%s %s\n", a.name.c_str(), b.name.c_str(), ok?"OK":"NG");
           if(!ok) fails++;
         }
         printf(fails == 0 ? "ALL OK\n" : "FAIL %d\n", fails);
@@ -1204,7 +1219,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    std::mt19937 rng(12345);
+    std::mt19937 rng(seedVal); // SG-4基盤: --seed S（既定12345）。per-run変化はautoRun機でS+runIndexにreseedする
     std::vector<Star> stars;
     for (int i = 0; i < 150; i++) stars.push_back({(float)(rng() % W), (float)(rng() % H), (float)(1 + rng() % 3), (int)(rng() % 3)});
     std::vector<Bullet> bullets;
@@ -1286,6 +1301,7 @@ int main(int argc, char **argv) {
     bool shotTitle = false, shotDraft = false, shotAction = false, shotShow = false;
     bool shotStory1 = false, shotStory2 = false, shotStory3 = false, shotDebrief = false;
     bool shotBossStg = false;
+    bool shotEnding = false, shotGameover = false; // REQ-120-04/05 台帳12-13枚
     bool shotDiscard1 = false, shotDiscard2 = false;
     int endWin = 0; // 1勝 0負
     // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
@@ -1293,8 +1309,60 @@ int main(int argc, char **argv) {
     // H: 図鑑前面モード土台。既定チップ・クリア後アンロック・保存復帰。判定は触らず描画分岐のみ
     bool catalogFront = false;
     bool catalogUnlocked = false;
-    { FILE *f = fopen("catalog.dat", "r"); if (f) { int a = 0, b = 0; if (fscanf(f, "%d %d", &a, &b) == 2) { catalogFront = (a != 0); catalogUnlocked = (b != 0); } fclose(f); } }
-    auto saveCatalog = [&]() { FILE *f = fopen("catalog.dat", "w"); if (f) { fprintf(f, "%d %d\n", catalogFront ? 1 : 0, catalogUnlocked ? 1 : 0); fclose(f); } };
+    int discoveredMask = 0; // REQ-100-02: 11bit bit0-9=role1-10, bit10=統制陣形
+    // REQ-100-03: v1（2整数のみ）はmask=0で移行、v2（1行目2、2行目3整数）/書込は常にv2。失敗時は初期値で継続
+    { FILE *f = fopen("catalog.dat", "r"); if (f) { int a = 0, b = 0, ver = 0; if (fscanf(f, "%d", &ver) == 1 && ver == 2) { int m = 0; if (fscanf(f, "%d %d %d", &a, &b, &m) == 3) { catalogFront = (a != 0); catalogUnlocked = (b != 0); discoveredMask = m & 0x7FF; } } else if (fseek(f, 0, SEEK_SET) == 0) { if (fscanf(f, "%d %d", &a, &b) == 2) { catalogFront = (a != 0); catalogUnlocked = (b != 0); discoveredMask = 0; } } fclose(f); } }
+    auto saveCatalog = [&]() { FILE *f = fopen("catalog.dat", "w"); if (f) { fprintf(f, "2\n%d %d %d\n", catalogFront ? 1 : 0, catalogUnlocked ? 1 : 0, discoveredMask & 0x7FF); fclose(f); } };
+
+    // SG-4基盤(REQ-120-06): --auto集計器。stageWins[1..3]=Debrief到達で自軍勝利、ending[code]=myForm.score/rank集計
+    // rescue=Stage2救済発動回数、death[1..3]=gameOverReason別、clearTimeSum/count=Ending到達時のtimeAcc平均
+    int autoStageSeen[4] = {0,0,0,0}, autoStageWin[4] = {0,0,0,0};
+    int autoEnding[5] = {0,0,0,0,0}; // 0=fail 1=B 2=C 3=A 4=S 相当（END画rank判定の近似: score/hp）
+    int autoRescue = 0, autoDeath[4] = {0,0,0,0};
+    double autoClearSum = 0.0; int autoClearCount = 0;
+    int autoRun = 0; bool autoCountedStage[4] = {false,false,false,false}; bool autoCountedEnd = false;
+    auto autoTick = [&]() {
+        if (!autoMode) return;
+        if (stageNo >= 1 && stageNo <= 3 && !autoCountedStage[stageNo] && (st == ST_DEBRIEF || st == ST_ENDING || st == ST_GAMEOVER)) {
+            autoCountedStage[stageNo] = true; autoStageSeen[stageNo]++;
+            if (showWin) autoStageWin[stageNo]++;
+            if (rescueUsed) autoRescue++;
+        }
+    };
+    auto autoFinishRun = [&]() {
+        if (!autoMode || autoCountedEnd) return;
+        autoCountedEnd = true;
+        int code = 0;
+        if (st == ST_ENDING && endWin == 1) {
+            code = 1;
+            if (myForm.score >= 3000 && hp >= 50) code = 4;
+            else if (hp >= 70 || myForm.score >= 1000) code = 3;
+            else { int gc = 0; for (int t : myTiles) if (TileColor(t) == 2) gc++; if (gc >= 6) code = 2; else code = 1; }
+            if (rescueUsed) code = 1;
+        }
+        autoEnding[code]++;
+        if (gameOverReason >= 1 && gameOverReason <= 3) autoDeath[gameOverReason]++;
+        if (st == ST_ENDING) { autoClearSum += timeAcc; autoClearCount++; }
+    };
+    auto restartAutoRun = [&]() {
+        // SG-4基盤: N回を単一窓ループで回す。失敗/終了→新run、seedはS+runIndexでper-run変化（再現可能）
+        autoRun++;
+        for (int k = 0; k < 4; k++) autoCountedStage[k] = false;
+        autoCountedEnd = false;
+        rng.seed(seedVal + (uint32_t)autoRun);
+        stageNo = 1; stgFree = false; mahjongFree = false; titleCursor = 0;
+        hp = 100; score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false;
+        st = ST_TITLE; stateT = 0; frame = 50;
+    };
+    auto autoPrintSummary = [&]() {
+        if (!autoMode) return;
+        printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun, seedVal);
+        for (int s = 1; s <= 3; s++) printf(" stage%d seen=%d win=%d rate=%.1f%%\n", s, autoStageSeen[s], autoStageWin[s], autoStageSeen[s] ? 100.0 * autoStageWin[s] / autoStageSeen[s] : 0.0);
+        printf(" ending fail=%d B=%d C=%d A=%d S=%d\n", autoEnding[0], autoEnding[1], autoEnding[2], autoEnding[3], autoEnding[4]);
+        printf(" rescue=%d death hit=%d supply=%d boss=%d\n", autoRescue, autoDeath[1], autoDeath[2], autoDeath[3]);
+        printf(" clearAvgSec=%s\n", autoClearCount ? TextFormat("%.2f", autoClearSum / autoClearCount) : "n/a");
+        fflush(stdout);
+    };
 
     auto burst = [&](float x, float y, Color c, int n, float spd) {
         for (int i = 0; i < n && (int)parts.size() < 590; i++) {
@@ -1387,7 +1455,7 @@ int main(int argc, char **argv) {
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
-        stateT = 0; flyDur = shotMode ? 0.8f : 14.0f;
+        stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 14.0f;
         lastMsg = "";
         st = ST_FLY;
     };
@@ -1489,6 +1557,14 @@ int main(int argc, char **argv) {
       else { gameOverReason = 3; }
       endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
       myForm = EvalForm(myTiles); bossForm = EvalForm(bossTiles);
+      // REQ-100-04: 初めて成立した役だけbitを立てて保存（敗北時も記録）。FormResultにcompleted欄は無いため
+      // role!=0=完成役、role==0は統制陣形(name=="統制陣形"・mentsu==4)だけbit10。散開陣形(role0未完成)は記録しない
+      {
+        int bit = -1;
+        if (myForm.role >= 1 && myForm.role <= 10) bit = myForm.role - 1;
+        else if (myForm.role == 0 && myForm.name == "統制陣形" && myForm.mentsu >= 4) bit = 10;
+        if (bit >= 0 && !(discoveredMask & (1 << bit))) { discoveredMask |= (1 << bit); saveCatalog(); }
+      }
       allyForm = EvalForm(allyTiles);
       specialT = 0; stateT = 0; st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
@@ -1519,7 +1595,7 @@ int main(int argc, char **argv) {
             if (s.x < 0) { s.x = W + 4; s.y = (float)(rng() % H); }
         }
 
-        if (shotMode && st == ST_TITLE && frame >= 50) { stageNo = 1; storyT = 0; stateT = 0; st = ST_STORY; }
+        if ((shotMode || autoMode) && st == ST_TITLE && frame >= 50) { stageNo = 1; storyT = 0; stateT = 0; st = ST_STORY; }
 
         // ===== 更新 =====
         if (st == ST_TITLE) {
@@ -1527,7 +1603,7 @@ int main(int argc, char **argv) {
             py = 360 + sinf(titleT * 1.6f) * 40;
             px = 240 + sinf(titleT * 0.9f) * 20;
             // ST-4: TITLEメニュー選択。上下で0=出撃/1=フリー/2=前面切替、決定で分岐
-            if (!shotMode) {
+            if (!shotMode && !autoMode) {
                 pad::Move tm = pad::Get();
                 bool tU = (tm.y < -0.5f) || IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W);
                 bool tD = (tm.y > 0.5f) || IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S);
@@ -1537,7 +1613,7 @@ int main(int argc, char **argv) {
                 }
             }
             // ST-1: TITLE→STORY導入（Stage1から）。決定でSTORYへ
-            if (!shotMode && pad::Decide()) {
+            if (!shotMode && !autoMode && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
                 if (titleCursor == 0) { stageNo = 1; stgFree = false; mahjongFree = false; startRun(); }
                 else if (titleCursor == 1) { stageNo = 1; stgFree = true; mahjongFree = true; startRun(); }
@@ -1546,13 +1622,13 @@ int main(int argc, char **argv) {
         } else if (st == ST_STORY) {
             // FB対応: ブリーフィング往復3ページ（目的→駆け引き→操作）。決定でページ送り→出撃
             storyT += rawDt;
-            if (!shotMode && storyT > 0.5f && pad::Decide()) {
+            if (!shotMode && !autoMode && storyT > 0.5f && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
                 if (storyPage < 2) { storyPage++; storyT = 0; stateT = 0; }
                 else startStage();
             }
             // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→出撃（2/3・3/3のPNGを残す）
-            if (shotMode && storyT > 1.2f) {
+            if ((shotMode || autoMode) && storyT > 1.2f) {
                 if (storyPage < 2) { storyPage++; storyT = 0; stateT = 0; }
                 else startStage();
             }
@@ -1560,7 +1636,7 @@ int main(int argc, char **argv) {
             xpTickT += rawDt; if (xpTickT >= 5.0f) { xp++; xpTickT -= 5.0f; }
             // STG-5: DRAFT復帰後の自動移動(線形補間 retPx/retPy)を廃止。入力のみで移動、無入力なら位置維持。
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
-            if (!shotMode) {
+            if (!shotMode && !autoMode) {
                 pad::Move mm = pad::Get();
                 px += mm.x * 460 * rawDt;
                 py += mm.y * 460 * rawDt;
@@ -1661,11 +1737,13 @@ int main(int argc, char **argv) {
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
+            // SG-4基盤: autoはxp不足で詰まるため残りxpを最小限補う（AI自動化・高速化の本編は別チケット。shotは不変）
+            if (autoMode && draftIdx < kDrafts && xp < kXpNeed) xp = kXpNeed;
             if (draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
         } else if (st == ST_DRAFT) {
             draftT += rawDt;
             if (!confirmed) {
-                if (!shotMode) {
+                if (!shotMode && !autoMode) {
                     pad::Move m = pad::Get();
                     bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
                     bool R = (m.x > 0.5f) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
@@ -1708,26 +1786,26 @@ int main(int argc, char **argv) {
                     if (allKey && skillFull > 0) { if (hasSeDraft) PlaySound(seDraft); skillFull--; for (int i = 0; i < 9; i++) { offer[i] = drawOfferDistinct(i); picked[i] = false; } pickCount = 0; fullT = 0; draftT = 0; }
                 } else {
                     if (draftT > 1.0f && pickCount < 2) {
-                        // shot: 0と4を自動取得
+                        // shot/auto基盤: 0と4を自動取得（--autoのBestPair自動化は別チケット）
                         int want[2] = {0, 4};
                         for (int k = 0; k < 2; k++) if (!picked[want[k]]) { picked[want[k]] = true; pickCount++; }
                         cursor = 4;
                     }
                 }
                 if (pickCount >= 2) {
-                    // MJ-3: shotModeのみ自動確定（撮影完走のため）。通常プレイは決定入力で確定。
-                    if (shotMode) { if (draftT > 0.6f) confirmDraft(); }
+                    // MJ-3: shot/auto基盤のみ自動確定（撮影完走のため）。通常プレイは決定入力で確定。
+                    if (shotMode || autoMode) { if (draftT > 0.6f) confirmDraft(); }
                     else { fullT = 0; }
                 } else fullT = 0;
             } else {
                 confirmT += rawDt;
-                float wait = shotMode ? 0.5f : 3.0f;
+                float wait = (shotMode || autoMode) ? 0.5f : 3.0f;
                 if (confirmT >= wait) {
                     if (hp <= 0) { gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                     else {
                         st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
-                        actionDurNow = shotMode ? 0.5f : actionDur;
+                        actionDurNow = (shotMode || autoMode) ? 0.5f : actionDur;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
                         bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                         // G: 必殺の当て先を用意。kind0のみ、弾幕なし
@@ -1756,7 +1834,7 @@ int main(int argc, char **argv) {
                 enemies.push_back({(float)W + 40, ay, -120, 20, 20, 0});
                 enemies.push_back({(float)W + 110, ay + 44, -120, 20, 20, 0});
             }
-            if (!shotMode) {
+            if (!shotMode && !autoMode) {
                 // 実機: 必殺中も上下に誘導できる (弾幕回避の主体性)
                 pad::Move mm2 = pad::Get();
                 px += mm2.x * 300 * rawDt;
@@ -1794,19 +1872,19 @@ int main(int argc, char **argv) {
                     bossHP = bossMaxHP;
                     enemies.clear();
                     bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
-                    bossDurNow = shotMode ? 1.0f : 8.0f;
+                    bossDurNow = (shotMode || autoMode) ? 1.0f : 8.0f;
                     stateT = 0; st = ST_BOSS;
                     if (hasSeShow) PlaySound(seShow);
                 }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
-                    st = ST_FLY; stateT = 0; flyDur = shotMode ? 0.8f : 14.0f; lastMsgT = 3.0f; // GF-3: 復帰後3秒HUDに残す
+                    st = ST_FLY; stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 14.0f; lastMsgT = 3.0f; // GF-3: 復帰後3秒HUDに残す
                 }
             }
         } else if (st == ST_BOSS) {
             // BOSS-1専用STG:雑魚なし/戦闘ボス本体(boss_battle)のみ。N=3循環のSTG部分
             // 時間切れ→DISCARD(1枚捨て→1枚引き)を繰り返す。自機HPは100+被弾-6/-2体系と整合
-            if (!shotMode) {
+            if (!shotMode && !autoMode) {
                 pad::Move mmb = pad::Get();
                 px += mmb.x * 460 * rawDt;
                 py += mmb.y * 460 * rawDt;
@@ -1916,7 +1994,7 @@ int main(int argc, char **argv) {
               bullets.clear(); caps.clear(); enemies.clear();
             };
             discardT += rawDt;
-            if (!shotMode) {
+            if (!shotMode && !autoMode) {
                 pad::Move m = pad::Get();
                 bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
                 bool R = (m.x > 0.5f) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
@@ -1943,7 +2021,7 @@ int main(int argc, char **argv) {
                 if (pad::Decide()) doDiscard();
             } else {
                 // FB対応レビュー指摘: shot時はDISCARD短縮（1.5s→0.5s）
-                // MJ-2/MJ-3: shotModeのみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる
+                // MJ-2/MJ-3: shot/auto基盤のみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる（最良捨てAIは別チケット）
                 if (discardT > 0.5f) {
                     if (!myTiles.empty()) myTiles.erase(myTiles.begin());
                     // T2: shot時も捨て→引き
@@ -1964,15 +2042,15 @@ int main(int argc, char **argv) {
             // DRAMA-1 R1差し替え点（既定=シーン単位送り）: ページ境界をJSONのdebriefingシーン数へ一般化。JSON無効時は従来通り2ページ固定。STORY更新部の<2はSlice2まで不変。
             int debPages = 2;
             if (stageNo >= 1 && stageNo <= 3) { int dc = DramaCountPhase(gDramaStages[stageNo - 1], "debriefing"); if (dc > 0) debPages = dc; }
-            if (!shotMode && debriefT > 0.5f && pad::Decide()) {
+            if (!shotMode && !autoMode && debriefT > 0.5f && pad::Decide()) {
                 if (hasSeDecide) PlaySound(seDecide);
                 if (debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
                 else if (goGameOver) { if (gameOverReason == 0) gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                 else if (stageNo >= 3) { st = ST_ENDING; stateT = 0; }
                 else { stageNo++; stateT = 0; storyT = 0; storyPage = 0; st = ST_STORY; }
             }
-            if (shotMode && debriefT > 0.8f) {
-                // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）
+            if ((shotMode || autoMode) && debriefT > 0.8f) {
+                // FB対応レビュー指摘: shot時は各ページ1.2s滞在で往復→1話で打ち切りENDING（3話分の長時間化を避ける）。auto基盤も同様に進める
                 if (debriefPage < debPages - 1) { debriefPage++; debriefT = 0; stateT = 0; }
                 else { st = ST_ENDING; stateT = 0; }
             }
@@ -1981,9 +2059,9 @@ int main(int argc, char **argv) {
             if (frame % 6 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
             // H: クリアで図鑑アンロック。次回から前面切替可。保存復帰する
             if (!catalogUnlocked) { catalogUnlocked = true; saveCatalog(); }
-            if (!shotMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
+            if (!shotMode && !autoMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
         } else if (st == ST_GAMEOVER) {
-            if (!shotMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
+            if (!shotMode && !autoMode && stateT > 1.0f && pad::Decide()) { st = ST_TITLE; stateT = 0; }
         }
 
         // 共通ワールド更新
@@ -2036,7 +2114,7 @@ int main(int argc, char **argv) {
             }
             bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
             // AE: 被弾ゲート緩和。!shotMode分離、FLY/ACTIONで被弾。DRAFT/SPECIALは安全
-            if (!shotMode && hitSlowT <= 0 && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
+            if (!shotMode && !autoMode && hitSlowT <= 0 && (st == ST_FLY || st == ST_ACTION || st == ST_BOSS)) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
@@ -2572,6 +2650,7 @@ int main(int argc, char **argv) {
                 // H: ENDING通算1行。図鑑の答え合わせは1行のみ
                 if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 412, 16, GOLD);
                 else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 412, 16, GRAY);
+                { int pop = 0, mm = discoveredMask; while (mm) { pop += mm & 1; mm >>= 1; } jp::TextC(font, TextFormat("図鑑 %d/11", pop), W / 2, 458, 18, GOLD); }
                 if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 436, 22, SKYBLUE);
             } else {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
@@ -2606,12 +2685,26 @@ int main(int argc, char **argv) {
             if (st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
             if (st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
             if (st == ST_SPECIAL && !shotShow && specialT > 0.5f) { SaveShot("g1_special.png"); shotShow = true; }
+            // REQ-120-04: ENDING/GAMEOVER台帳は自動終了breakより前に保存（breakにスキップされないように）
+            if (st == ST_ENDING && !shotEnding && stateT > 0.5f) { SaveShot("g1_ending.png"); shotEnding = true; }
+            if (st == ST_GAMEOVER && !shotGameover) { SaveShot("g1_gameover.png"); shotGameover = true; }
             if (shotDebrief && (st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.5f) break;
             // FB対応レビュー指摘: デブリーフ到達のため上限延長（往復3P×3話分を吸収）
             if (frame > 9000) break;
         }
+        // SG-4基盤: --autoはSaveShotせずN周したら集計出力して終了。autoTickはDEBRIEF到達でstage集計
+        if (autoMode) {
+            autoTick();
+            if ((st == ST_ENDING || st == ST_GAMEOVER) && stateT > 1.0f) {
+                autoFinishRun();
+                if (autoRun + 1 >= autoN) { autoPrintSummary(); break; }
+                restartAutoRun();
+            }
+            if (frame > 9000) { autoFinishRun(); autoPrintSummary(); break; } // 安全打切り（基盤の無限ループ回避）。高速化は別チケット
+        }
     }
 
+    if (autoMode) autoPrintSummary();
     if (hasBg) UnloadTexture(texBg);
     if (hasLogo) UnloadTexture(texLogo);
     if (hasBoss) UnloadTexture(texBoss);
