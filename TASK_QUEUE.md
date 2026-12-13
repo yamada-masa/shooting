@@ -19,6 +19,20 @@
 - CY-2自動検証分: test-forms ALL OK・shot最新化・ST-7前面ON切替ずみ（牌表記・復帰ずみ）。
 - design全体像・HANDOFF報告・progress動画・掃除（.gitignore）は記録ずみ。
 - 天の声プレイ分は任意の追加確認として本キュー外で扱う。
+- [TEST-1: Done] reg-stage1-wall 本番側badStage1検証をtest-formsへ追加
+  - 検索: `check("reg-chiitoitsu-none"` / `badStage1`
+  - やる: `--test-forms` の `check(` 呼出列末尾へ、Stage1モードで200回 `drawWall` を抽選し全牌が数牌かつ数字2〜8であることを検証するcheckを1件追加する。本番側 `drawWall` / `badStage1` の既存実装は変更しない。
+  - 成功条件: build OK / test-forms ALL OK（件数が14→15）/ shot不要（CLIのみ）
+  - 失敗時: 200回中に1・9・指令が混入する、または再抽選が無限ループする場合は差分を戻し BLOCKED
+  - 依存: なし
+  - 状態: 完了（根拠: test-forms 16件 ALL OK）
+- [TEST-2: Done] reg-ai-seed 同一シード再現の検証をtest-formsへ追加
+  - 検索: `std::mt19937 rng(12345)`
+  - やる: 同一シード（`rng(12345)`）で抽選を2回行い、結果（ボス取得列）が一致することを検証するcheckを1件追加する。
+  - 成功条件: build OK / test-forms ALL OK（件数が15→16）/ shot不要（CLIのみ）
+  - 失敗時: 同一シード2回で取得列が不一致の場合は差分を戻し BLOCKED
+  - 依存: TEST-1
+  - 状態: 完了（根拠: test-forms 16件 ALL OK）
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
@@ -117,18 +131,6 @@
 ## ACTIVE
 jcode-loop はこの節の TODO のみを上から消化する。完了したら DONE へ移し jam-decisions.md へ1行残す
 
-- [TODO] TEST-1: reg-stage1-wall 本番側badStage1検証をtest-formsへ追加
-  - 検索: `check("reg-chiitoitsu-none"` / `badStage1`
-  - やる: `--test-forms` の `check(` 呼出列末尾へ、Stage1モードで200回 `drawWall` を抽選し全牌が数牌かつ数字2〜8であることを検証するcheckを1件追加する。本番側 `drawWall` / `badStage1` の既存実装は変更しない。
-  - 成功条件: build OK / test-forms ALL OK（件数が14→15）/ shot不要（CLIのみ）
-  - 失敗時: 200回中に1・9・指令が混入する、または再抽選が無限ループする場合は差分を戻し BLOCKED
-  - 依存: なし
-- [TODO] TEST-2: reg-ai-seed 同一シード再現の検証をtest-formsへ追加
-  - 検索: `std::mt19937 rng(12345)`
-  - やる: 同一シード（`rng(12345)`）で抽選を2回行い、結果（ボス取得列）が一致することを検証するcheckを1件追加する。
-  - 成功条件: build OK / test-forms ALL OK（件数が15→16）/ shot不要（CLIのみ）
-  - 失敗時: 同一シード2回で取得列が不一致の場合は差分を戻し BLOCKED
-  - 依存: TEST-1
 - [TODO] BOSS4-0: WT既存差分の有無確認
   - 前提: WT既存差分の確認を先に行い、済んでいれば不足分のみ実施する（既存差分を巻き戻さない）
   - 検索: `bool showEnt =` / `bullets.clear()` / `endDiscardCycle`

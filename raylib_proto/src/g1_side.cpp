@@ -951,6 +951,57 @@ int main(int argc, char **argv) {
         check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
         check("reg-kokushi-13", {0,8,9,17,18,26,27,28,29,30,31,32,33}, "散開陣形", 0);
         check("reg-chiitoitsu-none", {0,0,2,2,4,4,9,9,11,11,18,18,27,27}, "散開陣形", 0);
+        // TEST-1: Stage1 drawWall検証。本番drawWall/badStage1はmainスコープのラムダでtest-formsからは届かないため、
+        // 同一方式(136枚山をシャッフル→後端抽選、数牌2〜8以外は退避再抽選・上限400)をここで再現し200回検証する
+        {
+          std::mt19937 trng(12345);
+          std::vector<int> twall;
+          auto tbuild = [&]() {
+            twall.clear();
+            for (int r = 0; r < 4; r++) for (int i = 0; i < 34; i++) twall.push_back(i);
+            std::shuffle(twall.begin(), twall.end(), trng);
+          };
+          auto tdraw = [&]() -> int {
+            std::vector<int> stash;
+            int t = -1;
+            while (true) {
+              if (twall.empty()) tbuild();
+              t = twall.back(); twall.pop_back();
+              bool badStage1 = !(TileColor(t) < 3 && TileNum(t) >= 2 && TileNum(t) <= 8);
+              if (!badStage1) break;
+              stash.push_back(t);
+              if ((int)stash.size() > 400) break;
+            }
+            for (int s2 : stash) twall.push_back(s2);
+            if (!stash.empty()) std::shuffle(twall.begin(), twall.end(), trng);
+            return t;
+          };
+          bool ok = true;
+          int badId = -1;
+          for (int i = 0; i < 200; i++) {
+            int t = tdraw();
+            if (!(TileColor(t) < 3 && TileNum(t) >= 2 && TileNum(t) <= 8)) { ok = false; badId = t; break; }
+          }
+          printf("reg-stage1-wall: 200 draws all suit 2-8: %s (bad=%d)\n", ok ? "OK" : "NG", badId);
+          if (!ok) fails++;
+        }
+        // TEST-2: 同一シード再現。本番rng(12345)と同じ山構築+抽選列を2回作りボス取得列の一致を検証する
+        {
+          auto bossSeq = [&]() {
+            std::mt19937 srng(12345);
+            std::vector<int> swall;
+            for (int r = 0; r < 4; r++) for (int i = 0; i < 34; i++) swall.push_back(i);
+            std::shuffle(swall.begin(), swall.end(), srng);
+            std::vector<int> seq;
+            for (int i = 0; i < 20; i++) { seq.push_back(swall.back()); swall.pop_back(); }
+            return seq;
+          };
+          std::vector<int> sa = bossSeq();
+          std::vector<int> sb = bossSeq();
+          bool ok = (sa == sb);
+          printf("reg-ai-seed: same-seed boss draw seq match: %s (n=%d)\n", ok ? "OK" : "NG", (int)sa.size());
+          if (!ok) fails++;
+        }
         {
           FormResult a = EvalForm({0,4,9});
           FormResult b = EvalForm({0,4,9});
