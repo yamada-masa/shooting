@@ -9,6 +9,7 @@
 #include "forms.hpp"
 #include "texdraw.hpp"
 #include "assets.hpp"
+#include "gamestate.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -38,7 +39,7 @@ enum State { ST_TITLE, ST_STORY, ST_FLY, ST_DRAFT, ST_ACTION, ST_BOSS, ST_SPECIA
 // 道中=雑魚のみ/旗艦は予告小影。ボス=雑魚なし/戦闘本体のみ。
 // 循環: ST_BOSS(専用STG)→ST_DISCARD(捨て→引き→陣形判定)を繰り返し、先に完成した側の必殺技で決着。
 // EvalForm不変。決着はresolveBattle経由(ST_SPECIAL)。
-struct GameState { int hp = 100; int score = 0; int draftIdx = 0; std::vector<int> wall; std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles; };
+// Step5a: struct GameState moved to gamestate.hpp (no behavior change).
 
 
 
