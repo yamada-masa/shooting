@@ -125,7 +125,7 @@ int main(int argc, char **argv) {
     bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
     ScreenInit("game_command: 白黒切替×OVERDRIVE");
     SetTargetFPS(60);
-    Font font = jp::Load(30);
+    Font font = jp::Load(96);
     if (!DirectoryExists("shots")) MakeDirectory("shots");
 
     State st = State::TITLE;

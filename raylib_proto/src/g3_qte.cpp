@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
     ScreenInit("game_qte: 3Dレール×OVERDRIVE");
     SetTargetFPS(60);
-    Font font = jp::Load(30);
+    Font font = jp::Load(96);
     if (!DirectoryExists("shots")) MakeDirectory("shots");
 
     Image chk = GenImageChecked(256, 256, 32, 32, {24, 40, 70, 255}, {14, 22, 44, 255});
