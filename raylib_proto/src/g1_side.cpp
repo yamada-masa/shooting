@@ -1067,6 +1067,16 @@ int main(int argc, char **argv) {
         };
         for (auto p : cands) if (FileExists((char *)p)) { texBg = LoadTexture(p); hasBg = (texBg.id != 0); break; }
     }
+    Texture2D texBgVoidCore = {0};
+    bool hasBgVoidCore = false;
+    {
+        const char *candsVC[] = {
+            "raylib_proto/assets/img/bg_void_core.png",
+            "assets/img/bg_void_core.png",
+            "img/bg_void_core.png",
+        };
+        for (auto p : candsVC) if (FileExists((char *)p)) { texBgVoidCore = LoadTexture(p); hasBgVoidCore = (texBgVoidCore.id != 0); break; }
+    }
     // 受入アセット2: タイトルロゴ (無ければ文字タイトル既存のまま)
     Texture2D texLogo = {0};
     bool hasLogo = false;
@@ -1100,9 +1110,19 @@ int main(int argc, char **argv) {
         };
         for (auto p : candsB) if (FileExists((char *)p)) { texBossBattle = LoadTexture(p); hasBossBattle = (texBossBattle.id != 0); break; }
     }
+    Texture2D texCgSink = {0};
+    bool hasCgSink = false;
+    {
+        const char *candsS[] = {
+            "raylib_proto/assets/img/cg_s1_flagship_sink.png",
+            "assets/img/cg_s1_flagship_sink.png",
+            "img/cg_s1_flagship_sink.png",
+        };
+        for (auto p : candsS) if (FileExists((char *)p)) { texCgSink = LoadTexture(p); hasCgSink = (texCgSink.id != 0); break; }
+    }
     // FB対応: 生成アセットの顔グラ結線（STORYブリーフィング／DEBRIEFデブリーフィング用）。無ければ文字のみ既存のまま
-    Texture2D texRina = {0}, texRival = {0}, texRinaSmile = {0}, texRinaAngry = {0}, texRinaSad = {0}, texRivalAngry = {0};
-    bool hasRina = false, hasRival = false, hasRinaSmile = false, hasRinaAngry = false, hasRinaSad = false, hasRivalAngry = false;
+    Texture2D texRina = {0}, texRival = {0}, texRinaSmile = {0}, texRinaAngry = {0}, texRinaSad = {0}, texRivalAngry = {0}, texRivalSmile = {0}, texRinaSerious = {0};
+    bool hasRina = false, hasRival = false, hasRinaSmile = false, hasRinaAngry = false, hasRinaSad = false, hasRivalAngry = false, hasRivalSmile = false, hasRinaSerious = false;
     {
         const char *candsR[] = {"raylib_proto/assets/img/op_rina_normal.png", "assets/img/op_rina_normal.png", "img/op_rina_normal.png"};
         for (auto p : candsR) if (FileExists((char *)p)) { texRina = LoadTexture(p); hasRina = (texRina.id != 0); break; }
@@ -1112,10 +1132,14 @@ int main(int argc, char **argv) {
         for (auto p : cRS) if (FileExists((char *)p)) { texRinaSmile = LoadTexture(p); hasRinaSmile = (texRinaSmile.id != 0); break; }
         const char *cRA[] = {"raylib_proto/assets/img/op_rina_angry.png", "assets/img/op_rina_angry.png", "img/op_rina_angry.png"};
         for (auto p : cRA) if (FileExists((char *)p)) { texRinaAngry = LoadTexture(p); hasRinaAngry = (texRinaAngry.id != 0); break; }
+        const char *cRSe[] = {"raylib_proto/assets/img/rina_serious.png", "assets/img/rina_serious.png", "img/rina_serious.png"};
+        for (auto p : cRSe) if (FileExists((char *)p)) { texRinaSerious = LoadTexture(p); hasRinaSerious = (texRinaSerious.id != 0); break; }
         const char *cRSd[] = {"raylib_proto/assets/img/op_rina_sad.png", "assets/img/op_rina_sad.png", "img/op_rina_sad.png"};
         for (auto p : cRSd) if (FileExists((char *)p)) { texRinaSad = LoadTexture(p); hasRinaSad = (texRinaSad.id != 0); break; }
         const char *cVA[] = {"raylib_proto/assets/img/rival_angry.png", "assets/img/rival_angry.png", "img/rival_angry.png"};
         for (auto p : cVA) if (FileExists((char *)p)) { texRivalAngry = LoadTexture(p); hasRivalAngry = (texRivalAngry.id != 0); break; }
+        const char *cVS[] = {"raylib_proto/assets/img/rival_smile.png", "assets/img/rival_smile.png", "img/rival_smile.png"};
+        for (auto p : cVS) if (FileExists((char *)p)) { texRivalSmile = LoadTexture(p); hasRivalSmile = (texRivalSmile.id != 0); break; }
     }
     // DRAMA-1 R3差し替え点: JSON優先既定。bg_nebulaを3候補ロード（bg_space_richは既存texBgを流用）。解放は顔6枚の隣にあるUnloadTexture群へ。
     Texture2D texNebula = {0};
@@ -1570,6 +1594,7 @@ int main(int argc, char **argv) {
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
       bullets.clear(); enemies.clear(); caps.clear();
       if (hasSeShow) PlaySound(seShow);
+      if (hasSeLaser) PlaySound(seLaser);
     };
 
     while (!WindowShouldClose()) {
@@ -1956,6 +1981,7 @@ int main(int argc, char **argv) {
                         if (bossHP <= 0) {
                             bossKo = true; bossActive = false;
                             burst(bossX, bossY, WHITE, 60, 450);
+                            if (hasSeBomb) PlaySound(seBomb);
                             shake = 14; flash = 1.0f; score += 300;
                             resolveBattle(3);
                             break;
@@ -2090,6 +2116,7 @@ int main(int argc, char **argv) {
                             killCount++; xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
                             if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
+                            if (hasSeBomb) PlaySound(seBomb);
                             if (rng() % 3 == 0) caps.push_back({e.x, e.y});
                             ftexts.push_back({e.x, e.y, 0.8f, "+100", YELLOW});
                         }
@@ -2166,7 +2193,7 @@ int main(int argc, char **argv) {
         if (shake > 0) { shx = (float)((rng() % 100) / 100.0 - 0.5) * shake; shy = (float)((rng() % 100) / 100.0 - 0.5) * shake; }
         BeginDrawing();
         ClearBackground({4, 7, 20, 255});
-        if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
+        if (stageNo == 3 && hasBgVoidCore) DrawTexture(texBgVoidCore, 0, 0, WHITE); else if (hasBg) DrawTexture(texBg, 0, 0, {255, 255, 255, 255});
         Color top = {14, 22, 52, 255}, bot = {5, 9, 26, 255};
         // STG監査反映: Stage進行で色替え（draftIdx分岐は維持・判定不変）
         if (stageNo == 2) top = {28, 30, 58, 255};
@@ -2283,6 +2310,7 @@ int main(int argc, char **argv) {
         if (st == ST_SPECIAL) {
           bool win = (battleResult == 1 || battleResult == 3 || battleResult == 5);
           if (gT_Beam.id != 0) TexSolid(0, 0, W, H, {0, 0, 0, 120}); else DrawRectangle(0, 0, W, H, {0, 0, 0, 120});
+          if (stageNo == 1 && hasCgSink) DrawTexture(texCgSink, 0, 0, WHITE);
           if (win) {
             TexSolid((int)px, (int)py - 8, W - (int)px, 16, WHITE);
             const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
@@ -2382,10 +2410,12 @@ int main(int argc, char **argv) {
             const char *stageName = (stageNo == 1) ? "1話:前衛艦隊突破" : (stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (stageNo == 1) ? "巡洋艦長" : (stageNo == 2) ? "双子管制AI" : "中枢人格";
             Texture2D rinaFace = texRina; bool hrFace = hasRina;
-            if (storyPage == 1 && hasRinaAngry) { rinaFace = texRinaAngry; hrFace = true; }
+            if (storyPage == 1 && hasRinaSerious) { rinaFace = texRinaSerious; hrFace = true; }
+            else if (storyPage == 1 && hasRinaAngry) { rinaFace = texRinaAngry; hrFace = true; }
             else if (storyPage == 2 && hasRinaSmile) { rinaFace = texRinaSmile; hrFace = true; }
             Texture2D rivalFace = texRival; bool hrFaceV = hasRival;
-            if (stageNo >= 3 && hasRivalAngry) { rivalFace = texRivalAngry; hrFaceV = true; }
+            if (stageNo >= 3 && hasRivalSmile) { rivalFace = texRivalSmile; hrFaceV = true; }
+            else if (stageNo >= 3 && hasRivalAngry) { rivalFace = texRivalAngry; hrFaceV = true; }
             if (hrFace) { float rh = 220; float rw = rh * rinaFace.width / (float)rinaFace.height; DrawTexturePro(rinaFace, {0, 0, (float)rinaFace.width, (float)rinaFace.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
             if (hrFaceV) { float vh = 220; float vw = vh * rivalFace.width / (float)rivalFace.height; DrawTexturePro(rivalFace, {0, 0, (float)rivalFace.width, (float)rivalFace.height}, {W - 60 - vw, 180, vw, vh}, {0, 0}, 0, WHITE); }
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
@@ -2706,15 +2736,19 @@ int main(int argc, char **argv) {
 
     if (autoMode) autoPrintSummary();
     if (hasBg) UnloadTexture(texBg);
+    if (hasBgVoidCore) UnloadTexture(texBgVoidCore);
     if (hasLogo) UnloadTexture(texLogo);
     if (hasBoss) UnloadTexture(texBoss);
     if (hasBossBattle) UnloadTexture(texBossBattle);
+    if (hasCgSink) UnloadTexture(texCgSink);
     if (hasRina) UnloadTexture(texRina);
     if (hasRival) UnloadTexture(texRival);
     if (hasRinaSmile) UnloadTexture(texRinaSmile);
     if (hasRinaAngry) UnloadTexture(texRinaAngry);
+    if (hasRinaSerious) UnloadTexture(texRinaSerious);
     if (hasRinaSad) UnloadTexture(texRinaSad);
     if (hasRivalAngry) UnloadTexture(texRivalAngry);
+    if (hasRivalSmile) UnloadTexture(texRivalSmile);
     if (hasNebula) UnloadTexture(texNebula);
     if (hasTileR) UnloadTexture(texTileR);
     if (hasTileB) UnloadTexture(texTileB);
