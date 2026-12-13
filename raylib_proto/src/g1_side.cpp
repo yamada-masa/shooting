@@ -279,7 +279,7 @@ int main(int argc, char **argv) {
     float flash = 0, shake = 0, titleT = 0;
     float hitSlowT = 0, hitSrcX = 0, hitSrcY = 0; int hitSrcKind = 0; // GF-4: 1=敵接触 2=敵弾
     int frame = 0;
-    GameState gs; // Step5b: gs.hp/gs.score/gs.draftIdx/wall/tiles aggregated
+    GameState gs; // Step5b: gs.hp/gs.score/gs.draftIdx/gs.wall/tiles aggregated
     int gameOverReason = 0; // 1=hit 2=supply
     int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
     int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0; bool rearReady = false; // STG9-2: rearSpawnTは最低間隔、満了後保持(rearReady)し前方スポーン時に抽選
@@ -306,8 +306,6 @@ int main(int argc, char **argv) {
     bool mahjongFree = false;
     // ST-4: TITLEメニュー選択。0=出撃 1=フリー一局 2=前面麻雀切替
     int titleCursor = 0;
-    std::vector<int> wall;
-    std::vector<int> myTiles, bossTiles, thirdTiles, allyTiles;
     int offer[9] = {0};
     bool picked[9] = {false};
     int pickCount = 0, cursor = 4;
@@ -330,7 +328,7 @@ int main(int argc, char **argv) {
     float cmd1T = 0; int markedIdx = -1; // 指令1標識: クールダウン3.0秒＋標識済み敵index(-1=無し)
     bool mineActive = false; float mineX = 0, mineY = 0, mineT = 0; // 指令2設置雷: 設置1個＋再設置CD4.0秒
     float cmd3T = 0; // 指令3追尾弾: クールダウン2.5秒（対象indexはBullet.homeに保持）
-    auto ownCmd = [&](int num) { for (int t : myTiles) if (TileColor(t) == 3 && TileNum(t) == num) return true; return false; }; // 指令所持判定: tile id 27+num-1
+    auto ownCmd = [&](int num) { for (int t : gs.myTiles) if (TileColor(t) == 3 && TileNum(t) == num) return true; return false; }; // 指令所持判定: tile id 27+num-1
     int rerollStock = 0; // 敵破壊で得るリロール権 (次ドラフト1枚交換)
     int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
     int skillFull = 0, skillOne = 0; // 全体と個別
@@ -386,7 +384,7 @@ int main(int argc, char **argv) {
             code = 1;
             if (myForm.score >= 3000 && gs.hp >= 50) code = 4;
             else if (gs.hp >= 70 || myForm.score >= 1000) code = 3;
-            else { int gc = 0; for (int t : myTiles) if (TileColor(t) == 2) gc++; if (gc >= 6) code = 2; else code = 1; }
+            else { int gc = 0; for (int t : gs.myTiles) if (TileColor(t) == 2) gc++; if (gc >= 6) code = 2; else code = 1; }
             if (rescueUsed) code = 1;
         }
         autoEnding[code]++;
@@ -423,24 +421,24 @@ int main(int argc, char **argv) {
     };
 
     auto buildWall = [&]() {
-        wall.clear();
-        for (int r = 0; r < 4; r++) for (int i = 0; i < 34; i++) wall.push_back(i);
-        std::shuffle(wall.begin(), wall.end(), rng);
+        gs.wall.clear();
+        for (int r = 0; r < 4; r++) for (int i = 0; i < 34; i++) gs.wall.push_back(i);
+        std::shuffle(gs.wall.begin(), gs.wall.end(), rng);
     };
     auto drawWall = [&]() -> int {
         std::vector<int> stash;
         int t = -1;
         while (true) {
-            if (wall.empty()) buildWall();
-            t = wall.back(); wall.pop_back();
+            if (gs.wall.empty()) buildWall();
+            t = gs.wall.back(); gs.wall.pop_back();
             // MJ-5: Stage1 normal only: restrict to tanyao-eligible tiles (suits 2-8), no 1/9/honor.
             bool badStage1 = (stageNo == 1 && !mahjongFree) && !(TileColor(t) < 3 && TileNum(t) >= 2 && TileNum(t) <= 8);
             if (!badStage1) break;
             stash.push_back(t);
             if ((int)stash.size() > 400) break;
         }
-        for (int s2 : stash) wall.push_back(s2);
-        if (!stash.empty()) std::shuffle(wall.begin(), wall.end(), rng);
+        for (int s2 : stash) gs.wall.push_back(s2);
+        if (!stash.empty()) std::shuffle(gs.wall.begin(), gs.wall.end(), rng);
         return t;
     };
     // 9枚内重複禁止: 既出と同牌は一時退避→山に戻して再抽選
@@ -455,8 +453,8 @@ int main(int argc, char **argv) {
             stash.push_back(t);
             if ((int)stash.size() > 400) break;
         }
-        for (int s2 : stash) wall.push_back(s2);
-        if (!stash.empty()) std::shuffle(wall.begin(), wall.end(), rng);
+        for (int s2 : stash) gs.wall.push_back(s2);
+        if (!stash.empty()) std::shuffle(gs.wall.begin(), gs.wall.end(), rng);
         return t;
     };
 
@@ -480,18 +478,18 @@ int main(int argc, char **argv) {
         if (!mahjongFree && freshRun) {
             // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
             auto takeFixed = [&](int id) -> int {
-                auto it = std::find(wall.begin(), wall.end(), id);
-                if (it != wall.end()) { wall.erase(it); return id; }
+                auto it = std::find(gs.wall.begin(), gs.wall.end(), id);
+                if (it != gs.wall.end()) { gs.wall.erase(it); return id; }
                 return drawWall();
             };
-            myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
-            myTiles.push_back(takeFixed(4));
-            myTiles.push_back(takeFixed(13));
-            for (int i = 0; i < 2; i++) { bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+            gs.myTiles.clear(); gs.bossTiles.clear(); gs.thirdTiles.clear(); gs.allyTiles.clear();
+            gs.myTiles.push_back(takeFixed(4));
+            gs.myTiles.push_back(takeFixed(13));
+            for (int i = 0; i < 2; i++) { gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         } else {
             // 2話以降・フリー時: 完全配り直し（教材なし・育成なし持越しなし）
-            myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
-            for (int i = 0; i < 2; i++) { myTiles.push_back(drawWall()); bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+            gs.myTiles.clear(); gs.bossTiles.clear(); gs.thirdTiles.clear(); gs.allyTiles.clear();
+            for (int i = 0; i < 2; i++) { gs.myTiles.push_back(drawWall()); gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         }
         atkBoost = 0; shieldT = 0; dodgeT = 0;
         // T2: ボス循環の初期化。Stage開始時は非循環
@@ -518,14 +516,14 @@ int main(int argc, char **argv) {
         buildWall();
         // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
         auto takeFixed = [&](int id) -> int {
-            auto it = std::find(wall.begin(), wall.end(), id);
-            if (it != wall.end()) { wall.erase(it); return id; }
+            auto it = std::find(gs.wall.begin(), gs.wall.end(), id);
+            if (it != gs.wall.end()) { gs.wall.erase(it); return id; }
             return drawWall();
         };
-        myTiles.clear(); bossTiles.clear(); thirdTiles.clear(); allyTiles.clear();
-        myTiles.push_back(takeFixed(4));
-        myTiles.push_back(takeFixed(13));
-        for (int i = 0; i < 2; i++) { bossTiles.push_back(drawWall()); thirdTiles.push_back(drawWall()); allyTiles.push_back(drawWall()); }
+        gs.myTiles.clear(); gs.bossTiles.clear(); gs.thirdTiles.clear(); gs.allyTiles.clear();
+        gs.myTiles.push_back(takeFixed(4));
+        gs.myTiles.push_back(takeFixed(13));
+        for (int i = 0; i < 2; i++) { gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
@@ -548,13 +546,13 @@ int main(int argc, char **argv) {
         // 自軍2枚確定, 残りを敵2・第三2・友軍2・流し1に振り分け (見た目吸収)
         std::vector<int> rest;
         for (int i = 0; i < 9; i++) {
-            if (picked[i]) { myTiles.push_back(offer[i]); offerOwner[i] = 1; }
+            if (picked[i]) { gs.myTiles.push_back(offer[i]); offerOwner[i] = 1; }
             else rest.push_back(i);
         }
         int hbi = -1, hbj = -1;
-        BestPair(myTiles, offer, hbi, hbj);
-        int bcnt[34] = {0}; for (int t : bossTiles) bcnt[t]++;
-        int bcol[3] = {0,0,0}; for (int t : bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
+        BestPair(gs.myTiles, offer, hbi, hbj);
+        int bcnt[34] = {0}; for (int t : gs.bossTiles) bcnt[t]++;
+        int bcol[3] = {0,0,0}; for (int t : gs.bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
         auto bscore = [&](int t) -> int {
           int c = TileColor(t), n = TileNum(t), s = 0;
           if (bcnt[t] >= 1) s += 3;
@@ -569,10 +567,10 @@ int main(int argc, char **argv) {
         };
         std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(offer[a]) > bscore(offer[b]); });
         // rest: 7枚 → 敵2 第三2 友軍2 流し1
-        for (int k = 0; k < 2 && k < (int)rest.size(); k++) { bossTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 2; }
-        for (int k = 2; k < 4 && k < (int)rest.size(); k++) { thirdTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 3; }
+        for (int k = 0; k < 2 && k < (int)rest.size(); k++) { gs.bossTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 2; }
+        for (int k = 2; k < 4 && k < (int)rest.size(); k++) { gs.thirdTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 3; }
         // 通常時は味方取得を流し扱いで隠す。裏ボス時のみ開示
-        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { allyTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 5; }
+        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { gs.allyTiles.push_back(offer[rest[k]]); offerOwner[rest[k]] = 5; }
         if ((int)rest.size() >= 7) offerOwner[rest[6]] = 5;
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
@@ -594,7 +592,7 @@ int main(int argc, char **argv) {
         else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
         else lastMsg = "布陣片を2枚確保！";
         gs.score += 100;
-        { bool seenB[9] = {false}; int blueKinds = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
+        { bool seenB[9] = {false}; int blueKinds = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
         burst(px, py, WHITE, 30, 320);
         flash = 0.8f;
         confirmed = true; confirmT = 0;
@@ -607,7 +605,7 @@ int main(int argc, char **argv) {
       if (win) { gs.score += 1000; gs.hp = std::min(100, gs.hp + 10); }
       else { gameOverReason = 3; }
       endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
-      myForm = EvalForm(myTiles); bossForm = EvalForm(bossTiles);
+      myForm = EvalForm(gs.myTiles); bossForm = EvalForm(gs.bossTiles);
       // REQ-100-04: 初めて成立した役だけbitを立てて保存（敗北時も記録）。FormResultにcompleted欄は無いため
       // role!=0=完成役、role==0は統制陣形(name=="統制陣形"・mentsu==4)だけbit10。散開陣形(role0未完成)は記録しない
       {
@@ -616,7 +614,7 @@ int main(int argc, char **argv) {
         else if (myForm.role == 0 && myForm.name == "統制陣形" && myForm.mentsu >= 4) bit = 10;
         if (bit >= 0 && !(discoveredMask & (1 << bit))) { discoveredMask |= (1 << bit); saveCatalog(); }
       }
-      allyForm = EvalForm(allyTiles);
+      allyForm = EvalForm(gs.allyTiles);
       specialT = 0; stateT = 0; st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
       bullets.clear(); enemies.clear(); caps.clear();
@@ -706,9 +704,9 @@ int main(int argc, char **argv) {
                 shootT = 0.12f;
                 // 紅=火力: 弾数と弾速が上がる 碧=磁力で回収寄せは別処理
                 int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(myTiles.begin(), myTiles.end(), 4) != myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({px + 10, py - 14, 700, -40});
-                if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
+                if ((int)gs.myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
                 if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
                 if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
                 // 指令=ボム: たまに全体攻撃 (所持数に応じて)
@@ -724,7 +722,7 @@ int main(int argc, char **argv) {
               if (turretT <= 0) {
                 turretT = 0.35f;
                 bool seen[9] = {false};
-                for (int t : myTiles) {
+                for (int t : gs.myTiles) {
                   if (TileColor(t) != 0) continue;
                   int n = TileNum(t);
                   if (n == 5 || seen[n-1]) continue;
@@ -735,7 +733,7 @@ int main(int argc, char **argv) {
               }
             }
             shieldRegenT += rawDt;
-            { bool seenS[9] = {false}; int capB = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
+            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
             spawnT -= dt;
             // BOSS-1:道中FLYは雑魚のみ。ボス本体は出さない(予告小影は描画側・旗艦tex)。専用STG=ST_BOSSに分離
             if (spawnT <= 0) {
@@ -916,7 +914,7 @@ int main(int argc, char **argv) {
                         int wantCursor = 4;
                         if (autoMode) {
                             int abi = -1, abj = -1;
-                            BestPair(myTiles, offer, abi, abj);
+                            BestPair(gs.myTiles, offer, abi, abj);
                             if (abi >= 0 && abi < 9 && abj >= 0 && abj < 9) { want[0] = abi; want[1] = abj; wantCursor = abj; }
                         }
                         for (int k = 0; k < 2; k++) if (!picked[want[k]]) { picked[want[k]] = true; pickCount++; }
@@ -1031,9 +1029,9 @@ int main(int argc, char **argv) {
             if (shootT <= 0 && (int)bullets.size() < 280) {
                 shootT = 0.12f;
                 int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(myTiles.begin(), myTiles.end(), 4) != myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({px + 10, py - 14, 700, -40});
-                if ((int)myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
+                if ((int)gs.myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
                 if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
                 if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
                 // 指令=ボム:専用STGではボス直撃(所持数に応じて)
@@ -1050,7 +1048,7 @@ int main(int argc, char **argv) {
               if (turretT <= 0) {
                 turretT = 0.35f;
                 bool seen[9] = {false};
-                for (int t : myTiles) {
+                for (int t : gs.myTiles) {
                   if (TileColor(t) != 0) continue;
                   int n = TileNum(t);
                   if (n == 5 || seen[n-1]) continue;
@@ -1061,7 +1059,7 @@ int main(int argc, char **argv) {
               }
             }
             shieldRegenT += rawDt;
-            { bool seenS[9] = {false}; int capB = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
+            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
             // ボス接近→停滞。KO後は弾幕なし(撃破→比べ有利へ)
             if (bossActive) {
                 if (bossX > 950) bossX -= 220 * rawDt;
@@ -1109,18 +1107,18 @@ int main(int argc, char **argv) {
               discardTurnsLeft = 0;
               if (shotMode && shotFirstCycle) {
                 shotFirstCycle = false;
-                myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // shot hook
+                gs.myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // shot hook
               }
-              if (!bossTiles.empty()) {
-                bossTiles.erase(bossTiles.begin() + (rng() % bossTiles.size()));
-                if (wall.empty()) buildWall();
-                bossTiles.push_back(drawWall());
+              if (!gs.bossTiles.empty()) {
+                gs.bossTiles.erase(gs.bossTiles.begin() + (rng() % gs.bossTiles.size()));
+                if (gs.wall.empty()) buildWall();
+                gs.bossTiles.push_back(drawWall());
               }
               if (stageNo == 2) {
-                int hon = 0; for (int t : bossTiles) if (t >= 27) hon++;
-                if (hon >= 6) bossTiles = {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13};
+                int hon = 0; for (int t : gs.bossTiles) if (t >= 27) hon++;
+                if (hon >= 6) gs.bossTiles = {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13};
               }
-              FormResult pm = EvalForm(myTiles), bm = EvalForm(bossTiles);
+              FormResult pm = EvalForm(gs.myTiles), bm = EvalForm(gs.bossTiles);
               if (pm.role != 0) resolveBattle(1);
               else if (bm.role != 0) resolveBattle(2);
               // SG-4 Part2.5: autoMode専用の上限決着。両者未完成では循環が続いて決着に到達しないため、30サイクルで陣形比較により決着させる。
@@ -1135,19 +1133,19 @@ int main(int argc, char **argv) {
                 bool L = (m.x < -0.5f) || IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
                 bool R = (m.x > 0.5f) || IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
                 if (moveCool <= 0 && (L || R)) {
-                    int n = (int)myTiles.size();
+                    int n = (int)gs.myTiles.size();
                     if (n > 0) discardCursor = (discardCursor + (R ? 1 : n - 1)) % n;
                     moveCool = 10;
                 }
                 auto doDiscard = [&]() {
-                    if (!myTiles.empty()) {
-                        int n = (int)myTiles.size();
+                    if (!gs.myTiles.empty()) {
+                        int n = (int)gs.myTiles.size();
                         int k = discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
-                        myTiles.erase(myTiles.begin() + k);
+                        gs.myTiles.erase(gs.myTiles.begin() + k);
                     }
                     // T2/MJ-2: 捨て→引き。山から1枚引いて14枚維持。残り手数があれば続行
-                    if (wall.empty()) buildWall();
-                    myTiles.push_back(drawWall());
+                    if (gs.wall.empty()) buildWall();
+                    gs.myTiles.push_back(drawWall());
                     discardCursor = 0;
                     discardT = 0;
                     if (discardTurnsLeft > 1) { discardTurnsLeft--; }
@@ -1160,11 +1158,11 @@ int main(int argc, char **argv) {
                 // MJ-2/MJ-3: shot/auto基盤のみ自動捨て（撮影完走のため）。複数回回して手牌変化を見せる（最良捨てAIは別チケット）
                 if (discardT > 0.5f) {
                     // SG-4 Part2: autoModeのみ最良捨てを選択する。shotModeは従来の先頭捨てを維持（台帳再現性）。
-                    int dk = autoMode ? BestDiscardIdx(myTiles) : 0;
-                    if (dk >= 0 && dk < (int)myTiles.size()) myTiles.erase(myTiles.begin() + dk);
+                    int dk = autoMode ? BestDiscardIdx(gs.myTiles) : 0;
+                    if (dk >= 0 && dk < (int)gs.myTiles.size()) gs.myTiles.erase(gs.myTiles.begin() + dk);
                     // T2: shot時も捨て→引き
-                    if (wall.empty()) buildWall();
-                    myTiles.push_back(drawWall());
+                    if (gs.wall.empty()) buildWall();
+                    gs.myTiles.push_back(drawWall());
                     discardCursor = 0;
                     discardT = 0;
                     if (discardTurnsLeft > 1) { discardTurnsLeft--; }
@@ -1352,7 +1350,7 @@ int main(int argc, char **argv) {
 
         // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
         const char *gauge[5] = {"SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION"};
-        bool litG[5] = {dodgeT > 0, atkBoost >= 1, (int)myTiles.size() >= 6, cmdStock > 0, shieldT > 0};
+        bool litG[5] = {dodgeT > 0, atkBoost >= 1, (int)gs.myTiles.size() >= 6, cmdStock > 0, shieldT > 0};
         for (int i = 0; i < 5; i++) {
             // 実機の見た目: 効果連動で段階点灯
             bool lit = litG[i];
@@ -1443,7 +1441,7 @@ int main(int argc, char **argv) {
             {
               bool near = false;
               for (int t = 0; t < 34 && !near; t++) {
-                std::vector<int> b = bossTiles; b.push_back(t);
+                std::vector<int> b = gs.bossTiles; b.push_back(t);
                 if (EvalForm(b).role != 0) near = true;
               }
               if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 154, 18, RED);
@@ -1519,7 +1517,7 @@ int main(int argc, char **argv) {
         TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
         TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,gs.hp) / 100.0f, 12, WHITE);
         {
-            std::vector<int> s = SortedTiles(myTiles);
+            std::vector<int> s = SortedTiles(gs.myTiles);
             float hx = 270;
             // RETREAT-1: 麻雀画面(DRAFT/DISCARD)では共通HUDの手札ミニチュアを描かない
             bool isMahjong = (st == ST_DRAFT || st == ST_DISCARD);
@@ -1647,13 +1645,13 @@ int main(int argc, char **argv) {
             jp::TextC(font, TextFormat("%d/6", gs.draftIdx + 1), W / 2, 100, 24, GOLD);
             jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 128, 18, GOLD);
             int bbi = -1, bbj = -1;
-            BestPair(myTiles, offer, bbi, bbj);
+            BestPair(gs.myTiles, offer, bbi, bbj);
             std::vector<int> cand;
             for (int i = 0; i < 9; i++) if (picked[i]) cand.push_back(offer[i]);
-            std::vector<int> preview = myTiles;
+            std::vector<int> preview = gs.myTiles;
             if ((int)cand.size() == 1 && !confirmed) preview.push_back(offer[cursor]);
             else for (int c : cand) preview.push_back(c);
-            FormResult cur = EvalForm(myTiles);
+            FormResult cur = EvalForm(gs.myTiles);
             FormResult prv = EvalForm(preview);
             float cw2 = 132, ch2 = 94;
             float ox = W / 2 - (cw2 * 3 + 32) / 2, oy = 170;
@@ -1686,7 +1684,7 @@ int main(int argc, char **argv) {
             // UI-1: 下部ゲージ帯(y=620-)と手札/プレビューが被らないよう少し上へ詰める
             TexDarkPanel(0, 512, (float)W, 138, WHITE);
             {
-                std::vector<int> s = SortedTiles(myTiles);
+                std::vector<int> s = SortedTiles(gs.myTiles);
                 float hx = 60;
                 for (size_t i = 0; i < s.size() && hx < 900; i++) {
                     // ST-7: 前面時は牌表記
@@ -1710,7 +1708,7 @@ int main(int argc, char **argv) {
             // GF-1+UI3-1: 陣形帯(501-530)へ進捗3要素。配置変更せず候補牌3行目とパネルの間(開始y505)に2行固定
             // 警告(u)がある場合は進捗行を優先し、警告は下部手牌列の上余白(531-545)へ退避する
             {
-                int bc = 0; if (gs.draftIdx >= 3) for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
+                int bc = 0; if (gs.draftIdx >= 3) for (int t : gs.bossTiles) if (t >= 27 && t < 34) bc++;
                 bool warnOn = (bc >= 2); bool uraOn = catalogFront && !cur.ura.empty();
                 char prog[3][128]; DraftProgress(cur, prv, prog);
                 std::string line1 = std::string(prog[0]) + " | " + prog[1];
@@ -1731,7 +1729,7 @@ int main(int argc, char **argv) {
             if (!confirmed) {
                 if (!btnShow) {
                     const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
-                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(myTiles, offer).c_str()), W / 2, 657, 18, GOLD);
+                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, offer).c_str()), W / 2, 657, 18, GOLD);
                 }
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 18, YELLOW);
@@ -1757,7 +1755,7 @@ int main(int argc, char **argv) {
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 160});
             // UI3-2: 見出し4行は帯(93-186)内に固定間隔28pxで収める
             jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 100, 24, GOLD);
-            FormResult cur = EvalForm(myTiles);
+            FormResult cur = EvalForm(gs.myTiles);
             jp::TextC(font, cur.name.c_str(), W / 2, 128, 20, LIGHTGRAY);
             // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
             {
@@ -1766,23 +1764,23 @@ int main(int argc, char **argv) {
             }
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
             {
-                int n = (int)myTiles.size();
+                int n = (int)gs.myTiles.size();
                 int k = (n > 0) ? std::clamp(discardCursor, 0, n - 1) : 0;
                 if (n > 0) {
-                    std::vector<int> after13 = HandAfterDiscard(myTiles, k);
+                    std::vector<int> after13 = HandAfterDiscard(gs.myTiles, k);
                     FormResult after = EvalForm(after13);
                     const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
                     jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 176, 16, YELLOW);
                 }
             }
             {
-                int n = (int)myTiles.size();
+                int n = (int)gs.myTiles.size();
                 float cw2 = 76, ch2 = 108;
                 float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 210;
                 for (int i = 0; i < n; i++) {
                     int col = i % 7, row = i / 7;
                     float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
-                    DrawChipTile(font, myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
+                    DrawChipTile(font, gs.myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
                     if (i == discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                     // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
                     if (i == discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
@@ -1841,7 +1839,7 @@ int main(int argc, char **argv) {
             const char *endRank = "作戦成功！";
             if (endWin == 1) {
                 bool hasTen = (myForm.score >= 3000);
-                int greenCnt = 0; for (int t : myTiles) if (TileColor(t) == 2) greenCnt++;
+                int greenCnt = 0; for (int t : gs.myTiles) if (TileColor(t) == 2) greenCnt++;
                 if (hasTen && gs.hp >= 50) endRank = "伝説の編隊！ (S)";
                 else if (gs.hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
                 else if (greenCnt >= 6) endRank = "影の暗殺者！ (C)";
