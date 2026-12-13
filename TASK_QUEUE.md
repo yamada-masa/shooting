@@ -184,6 +184,12 @@
   - Part1（高速化）: 完了。描画スキップ＋dt固定1/60＋FPS解除（autoMode限定）＋DEBRIEF auto分岐の通常分岐同順進行（敗北→GAMEOVER / stage<3勝利→次話STORY / stage3勝利→ENDING、shotModeは従来通りENDING）＋SUMMARY runs=是正（autoRun+1）。実測: --auto 3 --seed 42 約2秒で完了・決定的（旧: 149秒打切り）
   - Part2+Part2.5+frame予算: 完了。BestPairドラフト配線（autoMode限定、shotMode {0,4}固定維持）＋BestDiscardIdx最良捨て、Part2.5 autoCycle閾値30で決着（CompareForm比較、同点→自軍勝ちのバイアスを受容）、frame予算9000→25000（autoMode限定、shotMode閾値不変）。実測: --auto 3 --seed 42 runs=3・全Stage見/勝3・Ending B=3・救済6（決定的）、--auto 10 runs=10・B=9 A=1。
   - 残件: SG-4 Part3 被弾有効化ベースライン（--auto 100 REQ-120-07判定）、rescueUsedのstage遷移リセット偏り（記録済み）
+- [FONT-OUTLINE-1+draft-confirm-fix: Done] 全画面文字縁取り＋96px焼き込み＋BILINEAR、g1安全底上げ19箇所、decKey単発化＋クリック確定ボタン
+  - 根因: 30pxフォント焼き込みをDrawTextExで拡大描画したため字形がジャギーになった（縁取り以前の問題）
+  - やる: jp.hppのText/TextCのみ（2箇所・署名不変）へ8方向暗色縁取り {30,30,40,235} ＋Load既定96px焼き込み＋BILINEARフィルタを追加。g1_side.cppはjp::Load(30)→Load(96)と安全な底上げ19箇所（16→18×12、18→20×7）のみ。帯制約のある箇所は不変
+  - draft停滞是正: マウスクリック側ハンドラとpad::Decideのマウス判定が同一フレームに二重発火したのが停滞の根因。決定的キーはキーボード/ゲームパッド専用decKeyで置き換え単発化し、通常プレイ時のみクリック可能な確定ボタン（x=W/2-110, y=656, w=220, h=44）を追加。ボタン表示時は重なるドット/Hint・ガイド行を描画抑制する（btnShow・描画のみ）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 17件 ALL OK / shot EXIT0 / --auto 3 runs=3決定的。独立検証員whale・lizard・orangutan PASS）
+  - 残件: g2/g3のjp::Load(30)追随は次チケット（本件スコープ外）、実マウスの単発性はヘッドレス未検証のためユーザー実機プレイテストで確認
 - [AW-1: Done] se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
@@ -369,10 +375,12 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 裁定記録が無い、または1周尺が5〜7分帯を外れる場合は変更せず BLOCKED
   - 依存: GF-3B（ACTION秒数と同時に変えないこと。片方ずつ裁定・実施する）
   - 要裁定: STG時間枠（XP20/上限6回・1周5〜7分との一体裁定）。裁定後に実施条件を確定する
-- [TODO] FONT-OUTLINE-1: 全画面文字へのアウトライン（縁取り）追加とフォントサイズ底上げ
-  - 前提: 背景テクスチャ上で文字が埋もれて視認できない問題の解消。サイズだけを上げるのではなく、縁取りを付けて視認性を確保する。
-  - 検索: `jp::Text(` / `jp::TextC(` / `DrawTextEx`（jp.hpp:80-86）
-  - やる: jp.hpp の Text / TextC にアウトライン描画を追加する。文字色の背後に黒系の縁取り色を上下左右＋斜めの8方向（最低でも上下左右4方向）へオフセット描画してから本体を描く。サイズはガイド行・ラベルを18〜20px以上、見出しを24px以上を目安に底上げし、GF-1/UI3系の帯規則（重なり禁止）を壊さないこと。DrawTextEx の直接呼び出し箇所があれば jp::Text 経由へ揃える。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_draft / g1_action / g1_bossstg（背景上で文字の縁が判読でき、帯と重なっていないこと）
-  - 失敗時: 縁取りで文字が太くなりすぎて判読性が落ちる場合は、オフセット1pxへ戻して BLOCKED と報告する
-  - 依存: なし（GF-2より先に実施してよい）
+- [TODO] RES-FHD-1: FHD(1920x1080)表示対応（論理1280x720レンダリングのまま拡大表示）
+  - 前提: ユーザー「FHDに対応するタスクも積んでおいてー」（FHDモニタでUIフォントが小さく読めない旨の従来の不満の解消）。現行は3exeとも1280x720固定（g1_side.cpp:19、g2_command.cpp:13、g3_qte.cpp:14）。
+  - 検索: `static const int W = 1280` / `InitWindow(W, H` / `jp::Load(` / `GetMousePosition()` / `LoadImageFromScreen`
+  - やる: (1)論理解像度1280x720は不変のまま、描画を論理1280x720のレンダーテクスチャへ分離し、1920x1080窓へレター/ピラーボックス寄せで拡大表示する（アスペクト維持の全面フィット。窓は1920x1080固定）。(2)マウス座標は表示座標→論理座標へ `(mp - offset) / scale` で変換してから既存の矩判定に渡す（変換は3exe共通ヘルパ1箇所に集約）。(3)shot保存は論理画像のまま1280x720で保存する（台帳サイズを変えない。FHDでの目視確認は実機プレイで別途行う）。(4)g2/g3も論理RT分離＋拡大に揃える（jp::Load(30)の焼き込みは本件では触らない。g1の96と揃えるかは別途裁定）。
+  - 成功条件: build OK / test-forms ALL OK / shot全11枚が従来どおり1280x720で生成され内容回帰なし / FHD実機（または1920x1080窓）でガイド行・ラベル・見出しが縁取りつきで判読でき、マウスクリック選択が拡大後もずれないことを目視確認する
+  - 失敗時: マウス変換で選択矩形がずれる、またはshot保存が黒帯込みになる場合は、窓拡大を戻し論理RT分離のみ残して BLOCKED と報告する（帯規則・レイアウト・牌サイズは触らないため、失敗時はRES-FHD-1自体を保留へ回す）
+  - 依存: FONT-OUTLINE-1（縁取り＋96px焼き込み＋BILINEARが先行して着地していること。本件はその見た目を拡大で活かすのみで、フォントサイズ数値は変更しない）
+  - 非スコープ: ゲームプレイロジック・rng・EvalForm判定・帯規則（docs/ui-layout.md §2）・牌サイズ・敵/自機の速度(px/s)は一切変更しない。ネイティブ1920x1080レイアウト再設計（Option A）とbg_nebula等の1920x1080再生成は別チケットの射程とし本件では行わない。spec-jam REQ-110-01「1280x720固定」は論理解像度として維持する解釈を採るため正本改訂は不要（表示解像度のみ変更）。jcode-loop（skills/jcode-loop/SKILL.md「1280x720・60fpsを超えるな」）への例外明記は実施時に1行追記すること
+  - 要裁定（既定値つき）: 既定=Option B（論理拡大）。ユーザーがネイティブ1920x1080画質（Option A）を望む場合は本チケットを止めてA向けに書き直す。要裁定は「拡大ブレ許容（B）か／ネイティブ再設計（A）か」の二択のみで、実装は既定Bで進行可

@@ -25,6 +25,7 @@ DRAMA Slice2 / 2026-12-13完了。STORY描画へJSON分岐（briefingゲート�
 SG-4 Part1 / 2026-12-13完了。auto高速化（描画skip・dt固定1/60・FPS解除・autoMode限定）＋DEBRIEF自動分岐のステージ進行＋SUMMARY runs=是正 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0 / --auto 3 --seed 42 約2秒で完全一致（決定的）。残件: auto戦闘が自然終了せず9000F打切り（runs=1 seen=0、既存挙動）→Part2で決着担保。描画内RNG消費変化は裁定通り受容
 GF-7 bg_nebula全面結線 / 2026-12-13完了。既定背景分岐へhasNebula追加（stage3 void_core優先不変・Drama経路不変・原寸DrawTexture・tint{150,150,160,255}開始値維持、再生成アセット後の1値調整は残件） / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（検証員が全面nebulaと視認性を自前再現、stage3優先とDrama面はコード経路証拠のみ）
 SG-4 Part2+2.5 / 2026-12-13完了。auto AI配線（BestPairドラフト・BestDiscardIdx最良捨て、autoMode限定でshotMode不変）＋Part2.5上限決着（autoCycle30・同点自軍勝ちバイアス受容）＋frame予算9000→25000（autoMode限定） / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0 / --auto 3 --seed 42 runs=3・全stage見/勝3・B=3・救済6（2回一致）・--auto 10 runs=10 B=9 A=1（独立検証snailがfresh再現）。残件: Part3被弾有効化ベースライン（--auto 100 REQ-120-07判定）、rescueUsedのstage遷移リセット偏り
+FONT-OUTLINE-1+draft-confirm-fix / 2026-12-13完了。jp.hpp縁取り8方向＋96px焼き込み＋BILINEAR（根因は30px焼き込みの拡大描画）で視認性是正、g1のみ安全な19箇所底上げ、decKey単発化＋クリック確定ボタン（重なりは描画抑制で解消） / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0 / --auto 3 runs=3決定的一致（独立検証whale・lizard・orangutan PASS）。残件: g2/g3のjp::Load(96)追随は次チケット、実マウス単発性はユーザー実機プレイテストで確認
 
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 

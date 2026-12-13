@@ -57,7 +57,7 @@ inline std::vector<int> Codepoints() {
     return cps;
 }
 
-inline Font Load(int fontSize = 30) {
+inline Font Load(int fontSize = 96) {
     // 同梱TTFを最優先 (TTCはraylibのLoadFontExで読めないため)。実行場所に合わせて複数候補を見る。
     const char *paths[] = {
         "assets/fonts/MPLUSRounded1c-Bold.ttf",
@@ -72,16 +72,23 @@ inline Font Load(int fontSize = 30) {
     for (auto p : paths) {
         if (!FileExists((char *)p)) continue;
         Font f = LoadFontEx(p, fontSize, cps.data(), (int)cps.size());
-        if (f.texture.id != 0 && f.glyphCount > 100) return f;
+        if (f.texture.id != 0 && f.glyphCount > 100) { SetTextureFilter(f.texture, TEXTURE_FILTER_BILINEAR); return f; }
     }
     return GetFontDefault();
 }
 
 inline void Text(Font f, const char *s, float x, float y, float size, Color c) {
+    const Color oc = {30, 30, 40, 235};
+    const int off[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+    for (auto &o : off) DrawTextEx(f, s, {x + (float)o[0], y + (float)o[1]}, size, 1.0f, oc);
     DrawTextEx(f, s, {x, y}, size, 1.0f, c);
 }
 inline void TextC(Font f, const char *s, float cx, float y, float size, Color c) {
     Vector2 m = MeasureTextEx(f, s, size, 1.0f);
-    DrawTextEx(f, s, {cx - m.x / 2, y}, size, 1.0f, c);
+    float x = cx - m.x / 2;
+    const Color oc = {30, 30, 40, 235};
+    const int off[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+    for (auto &o : off) DrawTextEx(f, s, {x + (float)o[0], y + (float)o[1]}, size, 1.0f, oc);
+    DrawTextEx(f, s, {x, y}, size, 1.0f, c);
 }
 } // namespace jp
