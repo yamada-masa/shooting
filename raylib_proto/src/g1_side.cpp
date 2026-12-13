@@ -272,14 +272,12 @@ int main(int argc, char **argv) {
     std::vector<FloatText> ftexts;
 
     float scroll = 0;
-    float px = 240, py = 360, shootT = 0, spawnT = 0, capT = 3;
     // STG-5: 自動移動(復帰補間/レールブレンド)を廃止したため専用変数は不要
     float flash = 0, shake = 0, titleT = 0;
     float hitSlowT = 0, hitSrcX = 0, hitSrcY = 0; int hitSrcKind = 0; // GF-4: 1=敵接触 2=敵弾
     GameState gs; // Step5b: gs.hp/gs.score/gs.draftIdx/gs.wall/tiles aggregated
     int gameOverReason = 0; // 1=hit 2=supply
-    int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
-    int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0; bool rearReady = false; // STG9-2: rearSpawnTは最低間隔、満了後保持(rearReady)し前方スポーン時に抽選
+    const int kXpNeed = 20; // Step5f: gs.xp/gs.xpTickT moved to GameState
     const int kDrafts = 6;
     bool bossLoopActive = false;
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
@@ -308,9 +306,6 @@ int main(int argc, char **argv) {
     std::string lastMsg;
     float lastMsgT = 0; // GF-3: ST_FLY復帰後のHUD残存タイマ
     int offerOwner[9] = {0}; // 0未定 1自軍 2敵軍 3第三 4友軍 5流し
-    int atkBoost = 0; // 紅: 次FLY攻撃強化
-    float shieldT = 0, dodgeT = 0; // 蒼障壁 碧機動の残り時間
-    int cmdStock = 0; // 指令=ボムの備蓄 (取った指令数)
     // WPN-3: 指令1-3の常設最小形の状態（各1グループまで）
     float cmd1T = 0; int markedIdx = -1; // 指令1標識: クールダウン3.0秒＋標識済み敵index(-1=無し)
     bool mineActive = false; float mineX = 0, mineY = 0, mineT = 0; // 指令2設置雷: 設置1個＋再設置CD4.0秒
@@ -320,8 +315,6 @@ int main(int argc, char **argv) {
     int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
     int skillFull = 0, skillOne = 0; // 全体と個別
     int skillFreeze = 0, skillCall = 0, skillWall = 0; // 凍結 色呼び 障壁
-    float freezeT = 0; // 時間凍結の残り
-    int barrierStock = 0; // 障壁の備蓄
     float actionT = 0;
     const float actionDur = 1.0f;
     float actionDurNow = 1.0f;
@@ -458,8 +451,8 @@ int main(int argc, char **argv) {
         bool freshRun = (gs.stageNo == 1);
         if (freshRun) {
             gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false;
-            killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
-            skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
+            killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
+            skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
         }
         buildWall();
         if (!mahjongFree && freshRun) {
@@ -478,18 +471,18 @@ int main(int argc, char **argv) {
             gs.myTiles.clear(); gs.bossTiles.clear(); gs.thirdTiles.clear(); gs.allyTiles.clear();
             for (int i = 0; i < 2; i++) { gs.myTiles.push_back(drawWall()); gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         }
-        atkBoost = 0; shieldT = 0; dodgeT = 0;
+        gs.atkBoost = 0; gs.shieldT = 0; gs.dodgeT = 0;
         // T2: ボス循環の初期化。Stage開始時は非循環
         bossLoopActive = false; bossKo = false;
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + gs.stageNo * 30);
         gs.draftIdx = 0;
-        xp = 0; xpTickT = 0;
-        shieldCharges = 0; shieldRegenT = 0; turretT = 0; rearSpawnT = 6.0f; rearWarnT = 0; rearReady = false;
+        gs.xp = 0; gs.xpTickT = 0;
+        gs.shieldCharges = 0; gs.shieldRegenT = 0; gs.turretT = 0; gs.rearSpawnT = 6.0f; gs.rearWarnT = 0; gs.rearReady = false;
         cmd1T = 0; markedIdx = -1; mineActive = false; mineT = 0; cmd3T = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
-        px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
+        gs.px = 240; gs.py = 360; scroll = 0; gs.shootT = 0; gs.spawnT = 0; gs.capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
         gs.stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 14.0f;
         lastMsg = "";
@@ -498,8 +491,8 @@ int main(int argc, char **argv) {
 
     auto startRunOld = [&]() {
         gs.hp = 100; gs.score = 0; gs.draftIdx = 0;
-        killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
-        skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
+        killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
+        skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
         buildWall();
         // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
         auto takeFixed = [&](int id) -> int {
@@ -512,11 +505,11 @@ int main(int argc, char **argv) {
         gs.myTiles.push_back(takeFixed(13));
         for (int i = 0; i < 2; i++) { gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
-        px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
+        gs.px = 240; gs.py = 360; scroll = 0; gs.shootT = 0; gs.spawnT = 0; gs.capT = 3; flash = 0; shake = 0;
         gs.stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
         lastMsg = "";
         // STG長め: 開始時リセット (12-18秒の間で調整、実機は14秒)
-        atkBoost = 0; shieldT = 0; dodgeT = 0;
+        gs.atkBoost = 0; gs.shieldT = 0; gs.dodgeT = 0;
         gs.st = ST_FLY;
     };
 
@@ -569,18 +562,18 @@ int main(int argc, char **argv) {
         }
         lastExtra = 0;
         // 相互干渉: 取った色で次のSTG挙動を変える (見た目だけでなく戦果に効く)
-        atkBoost = reds;      // 紅: 次FLYの攻撃強化
-        shieldT = 6.0f + blus * 2.0f;   // 蒼: 障壁で被弾軽減タイマ (STG中持続)
-        dodgeT = 6.0f + grns * 2.0f;    // 碧: 回避と回収率上昇タイマ
-        cmdStock += cmds; // 指令はボム備蓄
+        gs.atkBoost = reds;      // 紅: 次FLYの攻撃強化
+        gs.shieldT = 6.0f + blus * 2.0f;   // 蒼: 障壁で被弾軽減タイマ (STG中持続)
+        gs.dodgeT = 6.0f + grns * 2.0f;    // 碧: 回避と回収率上昇タイマ
+        gs.cmdStock += cmds; // 指令はボム備蓄
         if (reds >= 2) { lastExtra = 4; gs.hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！攻撃強化！"; }
         else if (blus >= 2) { gs.hp = std::min(100, gs.hp + 8); lastMsg = "蒼連動で障壁展開！小回復！"; }
         else if (grns >= 2) { lastMsg = "碧連動で機動上昇！回収率上昇！"; }
         else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
         else lastMsg = "布陣片を2枚確保！";
         gs.score += 100;
-        { bool seenB[9] = {false}; int blueKinds = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
-        burst(px, py, WHITE, 30, 320);
+        { bool seenB[9] = {false}; int blueKinds = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } gs.shieldCharges = blueKinds < 9 ? blueKinds : 9; }
+        burst(gs.px, gs.py, WHITE, 30, 320);
         flash = 0.8f;
         gs.confirmed = true; gs.confirmT = 0;
     };
@@ -639,8 +632,8 @@ int main(int argc, char **argv) {
         // ===== 更新 =====
         if (gs.st == ST_TITLE) {
             titleT += rawDt;
-            py = 360 + sinf(titleT * 1.6f) * 40;
-            px = 240 + sinf(titleT * 0.9f) * 20;
+            gs.py = 360 + sinf(titleT * 1.6f) * 40;
+            gs.px = 240 + sinf(titleT * 0.9f) * 20;
             // ST-4: TITLEメニュー選択。上下で0=出撃/1=フリー/2=前面切替、決定で分岐
             if (!shotMode && !autoMode) {
                 pad::Move tm = pad::Get();
@@ -672,42 +665,42 @@ int main(int argc, char **argv) {
                 else startStage();
             }
         } else if (gs.st == ST_FLY) {
-            xpTickT += rawDt; if (xpTickT >= 5.0f) { xp++; xpTickT -= 5.0f; }
+            gs.xpTickT += rawDt; if (gs.xpTickT >= 5.0f) { gs.xp++; gs.xpTickT -= 5.0f; }
             // STG-5: DRAFT復帰後の自動移動(線形補間 retPx/retPy)を廃止。入力のみで移動、無入力なら位置維持。
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode && !autoMode) {
                 pad::Move mm = pad::Get();
-                px += mm.x * 460 * rawDt;
-                py += mm.y * 460 * rawDt;
-                if (px < 60) px = 60; if (px > W - 120) px = W - 120;
-                if (py < 80) py = 80; if (py > H - 60) py = H - 60;
+                gs.px += mm.x * 460 * rawDt;
+                gs.py += mm.y * 460 * rawDt;
+                if (gs.px < 60) gs.px = 60; if (gs.px > W - 120) gs.px = W - 120;
+                if (gs.py < 80) gs.py = 80; if (gs.py > H - 60) gs.py = H - 60;
             } else {
                 float at = gs.timeAcc * 1.4f + gs.draftIdx * 1.7f;
-                px = 240 + sinf(at * 0.7f) * 70;
-                py = 360 + sinf(at) * 190;
+                gs.px = 240 + sinf(at * 0.7f) * 70;
+                gs.py = 360 + sinf(at) * 190;
             }
-            shootT -= dt;
-            if (shootT <= 0 && (int)bullets.size() < 280) {
-                shootT = 0.12f;
+            gs.shootT -= dt;
+            if (gs.shootT <= 0 && (int)bullets.size() < 280) {
+                gs.shootT = 0.12f;
                 // 紅=火力: 弾数と弾速が上がる 碧=磁力で回収寄せは別処理
-                int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
-                bullets.push_back({px + 10, py - 14, 700, -40});
-                if ((int)gs.myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
-                if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
-                if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
+                int extra = std::min(gs.atkBoost, 2);
+                bullets.push_back({gs.px + 30, gs.py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({gs.px + 10, gs.py - 14, 700, -40});
+                if ((int)gs.myTiles.size() >= 6) bullets.push_back({gs.px + 10, gs.py + 12, 700, 40});
+                if (extra >= 1) bullets.push_back({gs.px + 30, gs.py + 2, 820, 0});
+                if (extra >= 2) bullets.push_back({gs.px + 10, gs.py - 24, 720, -60});
                 // 指令=ボム: たまに全体攻撃 (所持数に応じて)
-                if (cmdStock > 0 && gs.frame % 240 == 0) {
-                    cmdStock--;
+                if (gs.cmdStock > 0 && gs.frame % 240 == 0) {
+                    gs.cmdStock--;
                     for (auto &e : enemies) { e.hp -= 2; }
-                    burst(px + 100, py, WHITE, 30, 400);
-                    ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
+                    burst(gs.px + 100, gs.py, WHITE, 30, 400);
+                    ftexts.push_back({gs.px, gs.py - 30, 1.0f, "指令ボム!", WHITE});
                 }
             }
             {
-              turretT -= rawDt;
-              if (turretT <= 0) {
-                turretT = 0.35f;
+              gs.turretT -= rawDt;
+              if (gs.turretT <= 0) {
+                gs.turretT = 0.35f;
                 bool seen[9] = {false};
                 for (int t : gs.myTiles) {
                   if (TileColor(t) != 0) continue;
@@ -715,17 +708,17 @@ int main(int argc, char **argv) {
                   if (n == 5 || seen[n-1]) continue;
                   seen[n-1] = true;
                   if ((int)bullets.size() < 280)
-                    bullets.push_back({px, py, DIRX[n-1]*600, DIRY[n-1]*600});
+                    bullets.push_back({gs.px, gs.py, DIRX[n-1]*600, DIRY[n-1]*600});
                 }
               }
             }
-            shieldRegenT += rawDt;
-            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
-            spawnT -= dt;
+            gs.shieldRegenT += rawDt;
+            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (gs.shieldRegenT >= 6 && gs.shieldCharges < capB) { gs.shieldCharges++; gs.shieldRegenT = 0; } }
+            gs.spawnT -= dt;
             // BOSS-1:道中FLYは雑魚のみ。ボス本体は出さない(予告小影は描画側・旗艦tex)。専用STG=ST_BOSSに分離
-            if (spawnT <= 0) {
+            if (gs.spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
-                spawnT = 1.6f;
+                gs.spawnT = 1.6f;
                 int wave = stgFree ? (int)(rng() % 4) : (int)((gs.frame / 100 + gs.draftIdx * 2) % 4); // ST-5
                 float ey = (float)(150 + rng() % (H - 300));
                 if (ey < 140) ey = 140;
@@ -750,18 +743,18 @@ int main(int argc, char **argv) {
                     if (rng() % 2 == 0) enemies.push_back({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
                     else enemies.push_back({(float)W + 40, 140, -190, 1, 1, 0, 0, false, 134.3f});
                 }
-                // STG9-2: 背後抽選（前方スポーン時刻に実施）。rearReady=最低間隔6秒満了の保持状態。
+                // STG9-2: 背後抽選（前方スポーン時刻に実施）。gs.rearReady=最低間隔6秒満了の保持状態。
                 // 段階→確率: gs.stageNo==2 -> E3 tier 10% / gs.stageNo==3 -> E4 tier 20% / gs.stageNo>=4(以降含む) -> E5 tier 30%（clamp）。
                 // 落選時はrearReadyを保持しタイマをリセットせず次回前方スポーンで再抽選。強化9種条件は付けない（STG9-2裁定）。
-                if (gs.stageNo >= 2 && rearReady && rearWarnT <= 0) {
+                if (gs.stageNo >= 2 && gs.rearReady && gs.rearWarnT <= 0) {
                     int tierPct = (gs.stageNo <= 2) ? 10 : (gs.stageNo == 3) ? 20 : 30;
-                    if ((int)(rng() % 100) < tierPct) { rearReady = false; rearSpawnT = 6.0f; rearWarnT = 0.4f; }
+                    if ((int)(rng() % 100) < tierPct) { gs.rearReady = false; gs.rearSpawnT = 6.0f; gs.rearWarnT = 0.4f; }
                 }
             }
             if (gs.stageNo >= 2) {
-              if (rearWarnT > 0) {
-                rearWarnT -= rawDt;
-                if (rearWarnT <= 0) {
+              if (gs.rearWarnT > 0) {
+                gs.rearWarnT -= rawDt;
+                if (gs.rearWarnT <= 0) {
                   int front = 0, rear = 0;
                   for (auto& e : enemies) { if (e.vx > 0) rear++; else front++; }
                   if (rear < std::max(1, front/2)) {
@@ -776,13 +769,13 @@ int main(int argc, char **argv) {
                     if (ownCmd(4) && (int)bullets.size() < 280) bullets.push_back({10.0f, ey, -600.0f, 0.0f});
                   }
                 }
-              } else if (!rearReady) {
-                rearSpawnT -= rawDt;
-                if (rearSpawnT <= 0) { rearSpawnT = 6.0f; rearReady = true; } // STG9-2: 満了を保持し、前方スポーン時に抽選（落選でもリセットしない）
+              } else if (!gs.rearReady) {
+                gs.rearSpawnT -= rawDt;
+                if (gs.rearSpawnT <= 0) { gs.rearSpawnT = 6.0f; gs.rearReady = true; } // STG9-2: 満了を保持し、前方スポーン時に抽選（落選でもリセットしない）
               }
             }
-            if (shieldT > 0) shieldT -= rawDt;
-            if (dodgeT > 0) dodgeT -= rawDt;
+            if (gs.shieldT > 0) gs.shieldT -= rawDt;
+            if (gs.dodgeT > 0) gs.dodgeT -= rawDt;
             // WPN-3A/3B/3C: 指令1-3所持時の常設最小形（FLYのみ・cmdStockボムは不変）
             {
                 auto hasCmd1 = [&]() { return ownCmd(1); };
@@ -792,17 +785,17 @@ int main(int argc, char **argv) {
                 // 指令1 左下標識（CD3.0秒・標識は同時1個）: 左下象限の敵へ標識弾を出し、標識済み敵への次命中で+1追加
                 if (hasCmd1() && cmd1T <= 0 && markedIdx < 0 && (int)bullets.size() < 280) {
                     int best = -1; float bd = 1e18f;
-                    for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x < px && e.y > py)) continue; float d = (e.x-px)*(e.x-px) + (e.y-py)*(e.y-py); if (d < bd) { bd = d; best = i; } }
+                    for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x < gs.px && e.y > gs.py)) continue; float d = (e.x-gs.px)*(e.x-gs.px) + (e.y-gs.py)*(e.y-gs.py); if (d < bd) { bd = d; best = i; } }
                     if (best >= 0) {
                         auto &e = enemies[best];
-                        float dx = e.x - px, dy = e.y - py, dl = sqrtf(dx*dx + dy*dy) + 1;
-                        bullets.push_back({px + 10, py, dx/dl*600, dy/dl*600, false, false, true, best});
+                        float dx = e.x - gs.px, dy = e.y - gs.py, dl = sqrtf(dx*dx + dy*dy) + 1;
+                        bullets.push_back({gs.px + 10, gs.py, dx/dl*600, dy/dl*600, false, false, true, best});
                         cmd1T = 3.0f;
                     }
                 }
-                // 指令2 設置雷（設置1個・消滅後CD4.0秒）: 自機真下レーン(px, H-60)に置き、半径60の敵で起爆
+                // 指令2 設置雷（設置1個・消滅後CD4.0秒）: 自機真下レーン(gs.px, H-60)に置き、半径60の敵で起爆
                 if (mineT > 0) mineT -= dt;
-                if (hasCmd2() && !mineActive && mineT <= 0) { mineActive = true; mineX = px; mineY = (float)H - 60; }
+                if (hasCmd2() && !mineActive && mineT <= 0) { mineActive = true; mineX = gs.px; mineY = (float)H - 60; }
                 if (mineActive) {
                     bool trig = false;
                     for (auto &e : enemies) { if (e.dead) continue; float dx = e.x - mineX, dy = e.y - mineY; if (dx*dx + dy*dy < 60*60) { trig = true; break; } }
@@ -819,24 +812,24 @@ int main(int argc, char **argv) {
                     for (auto &b : bullets) if (!b.dead && !b.foe && b.home >= 0 && b.home < (int)enemies.size() && !enemies[b.home].dead) { liveHome = true; break; }
                     if (!liveHome) {
                         int best = -1; float bd = 1e18f;
-                        for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x > px && e.y > py)) continue; float d = (e.x-px)*(e.x-px) + (e.y-py)*(e.y-py); if (d < bd) { bd = d; best = i; } }
+                        for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x > gs.px && e.y > gs.py)) continue; float d = (e.x-gs.px)*(e.x-gs.px) + (e.y-gs.py)*(e.y-gs.py); if (d < bd) { bd = d; best = i; } }
                         if (best >= 0) {
                             auto &e = enemies[best];
-                            float dx = e.x - px, dy = e.y - py, dl = sqrtf(dx*dx + dy*dy) + 1;
-                            bullets.push_back({px + 10, py, dx/dl*380, dy/dl*380, false, false, false, best});
+                            float dx = e.x - gs.px, dy = e.y - gs.py, dl = sqrtf(dx*dx + dy*dy) + 1;
+                            bullets.push_back({gs.px + 10, gs.py, dx/dl*380, dy/dl*380, false, false, false, best});
                             cmd3T = 2.5f;
                         }
                     }
                 }
             }
             // 蒼障壁: 被弾軽減表示 碧機動: 敵弾が当たりにくく補給が出やすく
-            capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
-            if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
+            gs.capT -= dt * (gs.dodgeT > 0 ? 1.5f : 1.0f);
+            if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
             // SG-4基盤: autoはxp不足で詰まるため残りxpを最小限補う（AI自動化・高速化の本編は別チケット。shotは不変）
-            if (autoMode && gs.draftIdx < kDrafts && xp < kXpNeed) xp = kXpNeed;
-            if (gs.draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
+            if (autoMode && gs.draftIdx < kDrafts && gs.xp < kXpNeed) gs.xp = kXpNeed;
+            if (gs.draftIdx < kDrafts && gs.xp >= kXpNeed) { gs.xp -= kXpNeed; setupDraft(); }
         } else if (gs.st == ST_DRAFT) {
             gs.draftT += rawDt;
             if (!gs.confirmed) {
@@ -919,7 +912,7 @@ int main(int argc, char **argv) {
                 if (gs.confirmT >= wait) {
                     if (gs.hp <= 0) { gameOverReason = 2; gs.st = ST_GAMEOVER; gs.stateT = 0; }
                     else {
-                        gs.st = ST_ACTION; gs.stateT = 0; actionT = 0; actionFx = gs.draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        gs.st = ST_ACTION; gs.stateT = 0; actionT = 0; actionFx = gs.draftIdx % 4; flash = 1.2f; shake = 14; burst(gs.px, gs.py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
                         actionDurNow = (shotMode || autoMode) ? 0.5f : actionDur;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
@@ -934,16 +927,16 @@ int main(int argc, char **argv) {
                             enemies.push_back({(float)W - 80, ay + 110, -40, 30, 30, 0});
                         }
                         // AF(3): spawnT初期化で1周目/2周目の出現差を閉じる。loop側0.9fは維持
-                        spawnT = 0.6f;
+                        gs.spawnT = 0.6f;
                     }
                 }
             }
         } else if (gs.st == ST_ACTION) {
             actionT += rawDt;
             // STG-5: ACTION中のレール自動移動(絶対代入/ブレンド)を廃止。入力のみで移動、無入力なら位置維持。
-            spawnT -= rawDt;
-            if (spawnT <= 0) {
-                spawnT = 0.9f;
+            gs.spawnT -= rawDt;
+            if (gs.spawnT <= 0) {
+                gs.spawnT = 0.9f;
                 float ay = (float)(150 + rng() % (H - 300));
                 if (ay < 140) ay = 140;
                 if (ay > H - 140) ay = (float)(H - 140);
@@ -953,23 +946,23 @@ int main(int argc, char **argv) {
             if (!shotMode && !autoMode) {
                 // 実機: 必殺中も上下に誘導できる (弾幕回避の主体性)
                 pad::Move mm2 = pad::Get();
-                px += mm2.x * 300 * rawDt;
-                py += mm2.y * 300 * rawDt;
-                if (px < 60) px = 60; if (px > W - 120) px = W - 120;
-                if (py < 120) py = 120; if (py > H - 60) py = H - 60;
+                gs.px += mm2.x * 300 * rawDt;
+                gs.py += mm2.y * 300 * rawDt;
+                if (gs.px < 60) gs.px = 60; if (gs.px > W - 120) gs.px = W - 120;
+                if (gs.py < 120) gs.py = 120; if (gs.py > H - 60) gs.py = H - 60;
             }
             if ((int)bullets.size() < 280 && gs.frame % 3 == 0) {
                 if (actionFx % 2 == 0) {
-                    bullets.push_back({px + 30, py, 1100, 0});
-                    bullets.push_back({px + 30, py - 6, 1100, 0});
-                    bullets.push_back({px + 30, py + 6, 1100, 0});
+                    bullets.push_back({gs.px + 30, gs.py, 1100, 0});
+                    bullets.push_back({gs.px + 30, gs.py - 6, 1100, 0});
+                    bullets.push_back({gs.px + 30, gs.py + 6, 1100, 0});
                 } else {
-                    for (int i = -2; i <= 2; i++) bullets.push_back({px, py, 620, (float)i * 90});
+                    for (int i = -2; i <= 2; i++) bullets.push_back({gs.px, gs.py, 620, (float)i * 90});
                 }
             }
             if (gs.frame % 4 == 0) {
                 Color cols[4] = {{255, 90, 60, 255}, {90, 200, 255, 255}, {120, 255, 130, 255}, {255, 215, 90, 255}};
-                burst(px + 30, py, cols[actionFx % 4], 8, 380);
+                burst(gs.px + 30, gs.py, cols[actionFx % 4], 8, 380);
                 if (gs.frame % 8 == 0) burst(640, 360, cols[actionFx % 4], 10, 500);
             }
             for (auto &e : enemies) {
@@ -1003,37 +996,37 @@ int main(int argc, char **argv) {
             // 時間切れ→DISCARD(1枚捨て→1枚引き)を繰り返す。自機HPは100+被弾-6/-2体系と整合
             if (!shotMode && !autoMode) {
                 pad::Move mmb = pad::Get();
-                px += mmb.x * 460 * rawDt;
-                py += mmb.y * 460 * rawDt;
-                if (px < 60) px = 60; if (px > W - 120) px = W - 120;
-                if (py < 80) py = 80; if (py > H - 60) py = H - 60;
+                gs.px += mmb.x * 460 * rawDt;
+                gs.py += mmb.y * 460 * rawDt;
+                if (gs.px < 60) gs.px = 60; if (gs.px > W - 120) gs.px = W - 120;
+                if (gs.py < 80) gs.py = 80; if (gs.py > H - 60) gs.py = H - 60;
             } else {
                 float atb = gs.timeAcc * 1.4f;
-                px = 240 + sinf(atb * 0.7f) * 70;
-                py = 360 + sinf(atb) * 190;
+                gs.px = 240 + sinf(atb * 0.7f) * 70;
+                gs.py = 360 + sinf(atb) * 190;
             }
-            shootT -= dt;
-            if (shootT <= 0 && (int)bullets.size() < 280) {
-                shootT = 0.12f;
-                int extra = std::min(atkBoost, 2);
-                bullets.push_back({px + 30, py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
-                bullets.push_back({px + 10, py - 14, 700, -40});
-                if ((int)gs.myTiles.size() >= 6) bullets.push_back({px + 10, py + 12, 700, 40});
-                if (extra >= 1) bullets.push_back({px + 30, py + 2, 820, 0});
-                if (extra >= 2) bullets.push_back({px + 10, py - 24, 720, -60});
+            gs.shootT -= dt;
+            if (gs.shootT <= 0 && (int)bullets.size() < 280) {
+                gs.shootT = 0.12f;
+                int extra = std::min(gs.atkBoost, 2);
+                bullets.push_back({gs.px + 30, gs.py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({gs.px + 10, gs.py - 14, 700, -40});
+                if ((int)gs.myTiles.size() >= 6) bullets.push_back({gs.px + 10, gs.py + 12, 700, 40});
+                if (extra >= 1) bullets.push_back({gs.px + 30, gs.py + 2, 820, 0});
+                if (extra >= 2) bullets.push_back({gs.px + 10, gs.py - 24, 720, -60});
                 // 指令=ボム:専用STGではボス直撃(所持数に応じて)
-                if (cmdStock > 0 && gs.frame % 240 == 0) {
-                    cmdStock -= 5;
-                    if (cmdStock < 0) cmdStock = 0;
+                if (gs.cmdStock > 0 && gs.frame % 240 == 0) {
+                    gs.cmdStock -= 5;
+                    if (gs.cmdStock < 0) gs.cmdStock = 0;
                     bossHP -= 5;
                     burst(bossX, bossY, WHITE, 30, 400);
-                    ftexts.push_back({px, py - 30, 1.0f, "指令ボム!", WHITE});
+                    ftexts.push_back({gs.px, gs.py - 30, 1.0f, "指令ボム!", WHITE});
                 }
             }
             {
-              turretT -= rawDt;
-              if (turretT <= 0) {
-                turretT = 0.35f;
+              gs.turretT -= rawDt;
+              if (gs.turretT <= 0) {
+                gs.turretT = 0.35f;
                 bool seen[9] = {false};
                 for (int t : gs.myTiles) {
                   if (TileColor(t) != 0) continue;
@@ -1041,12 +1034,12 @@ int main(int argc, char **argv) {
                   if (n == 5 || seen[n-1]) continue;
                   seen[n-1] = true;
                   if ((int)bullets.size() < 280)
-                    bullets.push_back({px, py, DIRX[n-1]*600, DIRY[n-1]*600});
+                    bullets.push_back({gs.px, gs.py, DIRX[n-1]*600, DIRY[n-1]*600});
                 }
               }
             }
-            shieldRegenT += rawDt;
-            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (shieldRegenT >= 6 && shieldCharges < capB) { shieldCharges++; shieldRegenT = 0; } }
+            gs.shieldRegenT += rawDt;
+            { bool seenS[9] = {false}; int capB = 0; for (int t : gs.myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenS[n-1]) { seenS[n-1] = true; capB++; } } if (gs.shieldRegenT >= 6 && gs.shieldCharges < capB) { gs.shieldCharges++; gs.shieldRegenT = 0; } }
             // ボス接近→停滞。KO後は弾幕なし(撃破→比べ有利へ)
             if (bossActive) {
                 if (bossX > 950) bossX -= 220 * rawDt;
@@ -1054,7 +1047,7 @@ int main(int argc, char **argv) {
                 bossY = 300 + sinf(gs.timeAcc * 1.2f) * 60;
                 // ボス弾幕:50F毎に自機狙い3連＋110F毎に5方向ばらまき
                 if (gs.frame % 50 == 0 && (int)bullets.size() < 270) {
-                    float dx = px - bossX, dy = py - bossY;
+                    float dx = gs.px - bossX, dy = gs.py - bossY;
                     float d = sqrtf(dx * dx + dy * dy) + 1;
                     for (int k = -1; k <= 1; k++)
                         bullets.push_back({bossX - 80, bossY + k * 24, dx / d * 280, (dy / d * 280) + k * 40, false, true});
@@ -1081,10 +1074,10 @@ int main(int argc, char **argv) {
                     }
                 }
             }
-            if (shieldT > 0) shieldT -= rawDt;
-            if (dodgeT > 0) dodgeT -= rawDt;
-            capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
-            if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
+            if (gs.shieldT > 0) gs.shieldT -= rawDt;
+            if (gs.dodgeT > 0) gs.dodgeT -= rawDt;
+            gs.capT -= dt * (gs.dodgeT > 0 ? 1.5f : 1.0f);
+            if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
             if (gs.stateT >= bossDurNow) { autoCycle += 1; gs.discardCursor = 0; gs.discardT = 0; gs.discardTurnsLeft = 3; gs.stateT = 0; gs.st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
@@ -1182,7 +1175,7 @@ int main(int argc, char **argv) {
                 else { gs.st = ST_ENDING; gs.stateT = 0; }
             }
         } else if (gs.st == ST_ENDING) {
-            px = 300 + sinf(gs.timeAcc) * 10; py = 360 + sinf(gs.timeAcc * 1.3f) * 20;
+            gs.px = 300 + sinf(gs.timeAcc) * 10; gs.py = 360 + sinf(gs.timeAcc * 1.3f) * 20;
             if (gs.frame % 6 == 0) burst((float)(rng() % W), (float)(rng() % H), GOLD, 4, 120);
             // H: クリアで図鑑アンロック。次回から前面切替可。保存復帰する
             if (!catalogUnlocked) { catalogUnlocked = true; saveCatalog(); }
@@ -1206,7 +1199,7 @@ int main(int argc, char **argv) {
                 if (e.x > W + 70) e.dead = true;
                 // AE: 敵弾存在保証。kind0/1、FLY/ACTION。式は既存流用、新規絵なし
                 if ((e.kind == 0 || e.kind == 1) && gs.frame % 70 == 0 && (int)bullets.size() < 280 && (gs.st == ST_FLY || gs.st == ST_ACTION || gs.st == ST_BOSS)) {
-                    float dx = px - e.x, dy = py - e.y;
+                    float dx = gs.px - e.x, dy = gs.py - e.y;
                     float d = sqrtf(dx * dx + dy * dy) + 1;
                     bullets.push_back({e.x - 20, e.y, dx / d * 240, dy / d * 240, false, true});
                 }
@@ -1223,7 +1216,7 @@ int main(int argc, char **argv) {
                         }
                         if (e.hp <= 0) {
                             e.dead = true; gs.score += e.kind == 1 ? 150 : 100;
-                            killCount++; xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
+                            killCount++; gs.xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
                             if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
                             if (hasSeBomb) PlaySound(seBomb);
@@ -1252,10 +1245,10 @@ int main(int argc, char **argv) {
             for (auto &c : caps) {
                 c.x -= 130 * dt;
                 if (c.x < -30) c.dead = true;
-                float dx = c.x - px, dy = c.y - py;
+                float dx = c.x - gs.px, dy = c.y - gs.py;
                 if (!c.dead && dx * dx + dy * dy < 38 * 38) {
                     c.dead = true; gs.score += 50;
-                    gs.hp += 4; if (gs.hp > 100) gs.hp = 100; xp += 1; // 補給で体力回復 (「補給に注意」の実体)
+                    gs.hp += 4; if (gs.hp > 100) gs.hp = 100; gs.xp += 1; // 補給で体力回復 (「補給に注意」の実体)
                     burst(c.x, c.y, GOLD, 10, 220);
                     ftexts.push_back({c.x, c.y - 16, 0.9f, "補給+4", GOLD});
                 }
@@ -1266,27 +1259,27 @@ int main(int argc, char **argv) {
                 // AE: 実機のみ: 敵接触-6 / 敵弾-2 (自動飛行中も回避に意味を持たせる。ACTION中も被弾あり)
                 for (auto &e : enemies) {
                     if (e.dead) continue;
-                    float dx = e.x - px, dy = e.y - py;
+                    float dx = e.x - gs.px, dy = e.y - gs.py;
                     if (dx * dx + dy * dy < 30 * 30) {
                         e.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
+                        if (gs.shieldCharges > 0) { gs.shieldCharges--; flash = 0.4f; ftexts.push_back({gs.px, gs.py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
                         flash = 0.9f; shake = 10;
-                        burst(px, py, RED, 16, 300);
-                        ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
+                        burst(gs.px, gs.py, RED, 16, 300);
+                        ftexts.push_back({gs.px, gs.py - 24, 0.9f, "被弾", RED});
                         hitSrcX = e.x; hitSrcY = e.y; hitSrcKind = 1; hitSlowT = 0.5f; } // GF-4: 即時GAMEOVERをやめ0.5秒遅延
                     }
                 }
                 for (auto &b : bullets) {
                     if (b.dead || !b.foe) continue;
-                    float dx = b.x - px, dy = b.y - py;
+                    float dx = b.x - gs.px, dy = b.y - gs.py;
                     if (dx * dx + dy * dy < 24 * 24) {
                         b.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
+                        if (gs.shieldCharges > 0) { gs.shieldCharges--; flash = 0.4f; ftexts.push_back({gs.px, gs.py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
                         flash = 0.5f;
-                        burst(px, py, RED, 8, 220);
-                        ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
+                        burst(gs.px, gs.py, RED, 8, 220);
+                        ftexts.push_back({gs.px, gs.py - 24, 0.8f, "被弾", RED});
                         hitSrcX = b.x; hitSrcY = b.y; hitSrcKind = 2; hitSlowT = 0.5f; } // GF-4: 即時GAMEOVERをやめ0.5秒遅延
                     }
                 }
@@ -1303,7 +1296,7 @@ int main(int argc, char **argv) {
             for (auto &f : ftexts) { f.y -= 40 * rawDt; f.life -= rawDt; }
             ftexts.erase(std::remove_if(ftexts.begin(), ftexts.end(), [](auto &f) { return f.life <= 0; }), ftexts.end());
             if ((int)parts.size() < 580 && gs.frame % 3 == 0 && gs.st != ST_DRAFT)
-                parts.push_back({px - 28, py + (float)((rng() % 9) - 4), -180, (float)((rng() % 40) - 20), 0.3f, 0.3f, {255, 150, 60, 255}, 3});
+                parts.push_back({gs.px - 28, gs.py + (float)((rng() % 9) - 4), -180, (float)((rng() % 40) - 20), 0.3f, 0.3f, {255, 150, 60, 255}, 3});
         } else if (gs.st == ST_SPECIAL || gs.st == ST_ENDING || gs.st == ST_STORY || gs.st == ST_DISCARD || gs.st == ST_DEBRIEF) {
             for (auto &p : parts) { p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.life -= rawDt; }
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
@@ -1337,7 +1330,7 @@ int main(int argc, char **argv) {
 
         // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
         const char *gauge[5] = {"SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION"};
-        bool litG[5] = {dodgeT > 0, atkBoost >= 1, (int)gs.myTiles.size() >= 6, cmdStock > 0, shieldT > 0};
+        bool litG[5] = {gs.dodgeT > 0, gs.atkBoost >= 1, (int)gs.myTiles.size() >= 6, gs.cmdStock > 0, gs.shieldT > 0};
         for (int i = 0; i < 5; i++) {
             // 実機の見た目: 効果連動で段階点灯
             bool lit = litG[i];
@@ -1439,12 +1432,12 @@ int main(int argc, char **argv) {
           if (gT_Beam.id != 0) TexSolid(0, 0, W, H, {0, 0, 0, 120}); else DrawRectangle(0, 0, W, H, {0, 0, 0, 120});
           if (gs.stageNo == 1 && hasCgSink) DrawTexture(texCgSink, 0, 0, WHITE);
           if (win) {
-            TexSolid((int)px, (int)py - 8, W - (int)px, 16, WHITE);
+            TexSolid((int)gs.px, (int)gs.py - 8, W - (int)gs.px, 16, WHITE);
             const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
             jp::TextC(font, t, W/2, 300, 40, GOLD);
             jp::TextC(font, myForm.name.c_str(), W/2, 360, 30, YELLOW);
           } else {
-            TexSolid(0, (int)py - 8, (int)px, 16, RED);
+            TexSolid(0, (int)gs.py - 8, (int)gs.px, 16, RED);
             jp::TextC(font, "ボス必殺技… 敗北", W/2, 300, 40, RED);
             jp::TextC(font, bossForm.name.c_str(), W/2, 360, 30, RED);
           }
@@ -1454,23 +1447,23 @@ int main(int argc, char **argv) {
             bool sprited = false;
             if (hasSelf) {
                 float sw = 120, sh = sw * texSelf.height / (float)texSelf.width;
-                TexGlow((int)(px + shx), (int)py, 70, Fade(SKYBLUE, 0.6f));
-                DrawTexturePro(texSelf, {0, 0, (float)texSelf.width, (float)texSelf.height}, {(int)(px + shx - sw / 2), (int)(py - sh / 2), sw, sh}, {0, 0}, 0, WHITE);
+                TexGlow((int)(gs.px + shx), (int)gs.py, 70, Fade(SKYBLUE, 0.6f));
+                DrawTexturePro(texSelf, {0, 0, (float)texSelf.width, (float)texSelf.height}, {(int)(gs.px + shx - sw / 2), (int)(gs.py - sh / 2), sw, sh}, {0, 0}, 0, WHITE);
                 sprited = true;
             } else if (hasTileB) {
                 float tw = 84, th = 84 * texTileB.height / (float)texTileB.width;
-                DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(int)(px + shx - tw / 2), (int)(py - th / 2), tw, th}, {0, 0}, 0, WHITE);
+                DrawTexturePro(texTileB, {0, 0, (float)texTileB.width, (float)texTileB.height}, {(int)(gs.px + shx - tw / 2), (int)(gs.py - th / 2), tw, th}, {0, 0}, 0, WHITE);
                 sprited = true;
             }
-            TexGlow((int)(px + shx), (int)py, sprited ? 60 : 44, Fade(SKYBLUE, 0.55f));
+            TexGlow((int)(gs.px + shx), (int)gs.py, sprited ? 60 : 44, Fade(SKYBLUE, 0.55f));
             if (!sprited) {
                 float fl = 12 + 6 * sinf(gs.timeAcc * 40);
-                TexTri(px - 26 + shx, py - 5, px - 26 - fl + shx, py, px - 26 + shx, py + 5, ORANGE);
-                TexSolid((float)((int)(px + shx - 28)), (float)((int)(py - 9)), 36, 18, WHITE);
-                TexSolid((float)((int)(px + shx + 2)), (float)((int)(py - 12)), 12, 24, {140, 190, 255, 255});
-                TexSolid((float)((int)(px + shx + 12)), (float)((int)(py - 3)), 14, 6, {255, 90, 60, 255});
+                TexTri(gs.px - 26 + shx, gs.py - 5, gs.px - 26 - fl + shx, gs.py, gs.px - 26 + shx, gs.py + 5, ORANGE);
+                TexSolid((float)((int)(gs.px + shx - 28)), (float)((int)(gs.py - 9)), 36, 18, WHITE);
+                TexSolid((float)((int)(gs.px + shx + 2)), (float)((int)(gs.py - 12)), 12, 24, {140, 190, 255, 255});
+                TexSolid((float)((int)(gs.px + shx + 12)), (float)((int)(gs.py - 3)), 14, 6, {255, 90, 60, 255});
             }
-            if (gs.st == ST_ACTION || gs.st == ST_BOSS) TexRing((int)(px + shx), (int)py, 34 + (int)(4 * sinf(gs.timeAcc * 10)), GOLD);
+            if (gs.st == ST_ACTION || gs.st == ST_BOSS) TexRing((int)(gs.px + shx), (int)gs.py, 34 + (int)(4 * sinf(gs.timeAcc * 10)), GOLD);
         }
         for (auto &p : parts) {
             float a = p.life / p.maxLife;
@@ -1481,8 +1474,8 @@ int main(int argc, char **argv) {
             Color bc = cols[actionFx % 4];
             float k = actionT / actionDur;
             float wdt = 30 + 40 * sinf(k * 20);
-            TexSolid((int)(px + shx), (int)(py - wdt / 2), W - (int)px, (int)wdt, WHITE);
-            TexSolid((int)(px + shx), (int)(py - 3), W - (int)px, 6, WHITE);
+            TexSolid((int)(gs.px + shx), (int)(gs.py - wdt / 2), W - (int)gs.px, (int)wdt, WHITE);
+            TexSolid((int)(gs.px + shx), (int)(gs.py - 3), W - (int)gs.px, 6, WHITE);
             if (flash > 0) TexSolid(0, 0, W, H, Fade(WHITE, fminf(flash * 0.35f, 0.35f)));
             TexDarkPanel(0, 120, (float)W, 70, {0, 0, 0, 150});
             jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(gs.draftIdx + 1, 6)), W / 2, 128, 34, GOLD);
@@ -1492,7 +1485,7 @@ int main(int argc, char **argv) {
         for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
         if (hitSlowT > 0) { // GF-4: 被弾源ハイライト（枠＋点滅）＋自機周囲フラッシュ
             if (gs.frame % 20 < 14) TexFrame(hitSrcX + shx - 26, hitSrcY - 26, 52, 52, hitSrcKind == 1 ? RED : ORANGE);
-            if (flash > 0) TexRing((int)(px + shx), (int)py, 44, RED);
+            if (flash > 0) TexRing((int)(gs.px + shx), (int)gs.py, 44, RED);
         }
 
         // P0 outfit: HUD hide during STORY/DEBRIEF/TITLE/ENDING/GAMEOVER
@@ -1521,8 +1514,8 @@ int main(int argc, char **argv) {
         if (lastMsgT > 0 && !lastMsg.empty()) jp::Text(font, lastMsg.c_str(), W - 470, 8, 18, WHITE); // GF-3: HUD帯右寄せ1行（手札列・ドット群と重ならない位置）
         } // P0 HUD gate end
         if (gs.st == ST_FLY) {
-            TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, xp / (float)kXpNeed))), 4, WHITE);
-            if (rearWarnT > 0) jp::Text(font, "背後敵!", 8, H/2, 22, RED);
+            TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, gs.xp / (float)kXpNeed))), 4, WHITE);
+            if (gs.rearWarnT > 0) jp::Text(font, "背後敵!", 8, H/2, 22, RED);
         } else if (gs.st == ST_BOSS) {
             float k = 1 - gs.stateT / bossDurNow; if (k < 0) k = 0;
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * (1 - k))), 4, WHITE);

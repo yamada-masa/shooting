@@ -29,4 +29,17 @@ struct GameState {
     float discardT = 0;
     int discardCursor = 0;
     int discardTurnsLeft = 0;
+
+    // Step5f: STG combat / supply state (video static locals and shot flags excluded)
+    float px = 240, py = 360;
+    float shootT = 0, spawnT = 0, capT = 3;
+    int xp = 0; float xpTickT = 0;
+    int shieldCharges = 0; float shieldRegenT = 0;
+    float turretT = 0;
+    float rearSpawnT = 6.0f, rearWarnT = 0; bool rearReady = false;
+    int atkBoost = 0;
+    float shieldT = 0, dodgeT = 0;
+    int cmdStock = 0;
+    float freezeT = 0;
+    int barrierStock = 0;
 };
