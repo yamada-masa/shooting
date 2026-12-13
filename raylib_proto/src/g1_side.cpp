@@ -1802,7 +1802,7 @@ int main(int argc, char **argv) {
                     if (pad::Decide() && confirmCool <= 0) {
                         // CY-1(4): パッド対応。クリック時は上で処理済みなのでここはカーソル確定のみ
                         // MJ-3: 2枚選択済みで未選択枠を決定すると明示確定（通常プレイの自動確定タイマは廃止）
-                        if (pickCount >= 2 && !picked[cursor]) { confirmDraft(); confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
+                        if (pickCount >= 2) { confirmDraft(); confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                         else if (!picked[cursor] && pickCount < 2) { picked[cursor] = true; pickCount++; confirmCool = 12; if (hasSeDecide) PlaySound(seDecide); }
                         else if (picked[cursor]) { picked[cursor] = false; pickCount--; confirmCool = 12; }
                     }
@@ -2513,7 +2513,7 @@ int main(int argc, char **argv) {
                 if (isCur) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
                 // UI3-1: カーソル牌の外側(上)の余白に行間20px内へ状態ラベル。牌上には被せない
                 if (isCur) {
-                    const char *lab = picked[i] ? "決定で解除" : (pickCount >= 2 ? "決定で確定" : (pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
+                    const char *lab = (pickCount >= 2) ? "決定で確定" : (picked[i] ? "決定で解除" : (pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
                     jp::Text(font, lab, (int)x0, (int)y0 - 17, 14, WHITE);
                 }
                 if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
@@ -2574,7 +2574,8 @@ int main(int argc, char **argv) {
             } else {
                 jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 16, YELLOW);
             }
-            if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 680, 16, WHITE);
+            if (pickCount >= 2 && !confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 680, 16, GOLD);
+            else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 680, 16, WHITE);
             else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 680, 16, WHITE);
         }
 
