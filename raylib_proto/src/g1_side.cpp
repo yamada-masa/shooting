@@ -853,6 +853,22 @@ static std::string HintOneLine(const std::vector<int> &mine, const int offer[9])
     snprintf(b, sizeof(b), "%sまであと2枚！", target);
     return std::string(b);
 }
+// GF-1: DRAFT陣形行の進捗3要素（探索なし・構造名のみ・数値スコアなし）。
+// 1:現在陣形(完成時cur.name／未完成は「散開陣形」) 2:面子・対子の進み(面子N・対子N) 3:次目標までの不足構造
+static void DraftProgress(const FormResult &cur, const FormResult &prv, char out3[3][128]) {
+    const char *curName = (cur.role != 0) ? cur.name.c_str() : "散開陣形";
+    snprintf(out3[0], 128, "現在:%s", curName);
+    snprintf(out3[1], 128, "面子%d・対子%d", cur.mentsu, cur.pairs);
+    if (cur.role == 5) snprintf(out3[2], 128, "次目標:完成維持");
+    else if (cur.kokProgress >= 11 && !cur.kokPair) snprintf(out3[2], 128, "天元一撃まであと対子");
+    else if (cur.kokProgress >= 11 && cur.kokPair) snprintf(out3[2], 128, "天元一撃まであと種");
+    else if (cur.role >= 1 && cur.role < 3 && !cur.tanyao) snprintf(out3[2], 128, "次目標:完全連動まであと中堅");
+    else if (cur.role >= 1 && cur.role < 3) snprintf(out3[2], 128, "次目標:完全連動まであと面子");
+    else if (prv.role > cur.role) snprintf(out3[2], 128, "あと2枚で%s", prv.name.c_str());
+    else if (cur.mentsu < 4) snprintf(out3[2], 128, "次目標:%sまであと面子", cur.role >= 2 ? "完全連動" : (cur.role >= 1 ? "連鎖連結" : "中堅集結"));
+    else if (cur.pairs < 1) snprintf(out3[2], 128, "次目標:連鎖連結まであと対子");
+    else snprintf(out3[2], 128, "次目標:完成形維持");
+}
 
 static void SaveShot(const char *name) {
     Image img = LoadImageFromScreen();
@@ -2173,16 +2189,17 @@ int main(int argc, char **argv) {
         // BOSS-1:専用STG帯。決着方針と警告を表示。boss_battle=戦闘本体・boss_flagship=予告用に分離ずみ
         // UI-1: LASERゲージ(y=66-92, x=740-930帯)と重なるため帯/文字を下へ退避
         if (st == ST_BOSS) {
-            TexSolid(0, 96, W, 84, {40, 6, 10, 190});
-            jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 104, 22, GOLD);
-            jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 130, 18, WHITE);
+            // RETREAT-2: ゲージ帯(61-92)と分離。帯開始yを93以降へ下げ、テキスト3行を帯内に収める
+            TexSolid(0, 99, W, 78, {40, 6, 10, 190});
+            jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 106, 22, GOLD);
+            jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 132, 18, WHITE);
             {
               bool near = false;
               for (int t = 0; t < 34 && !near; t++) {
                 std::vector<int> b = bossTiles; b.push_back(t);
                 if (EvalForm(b).role != 0) near = true;
               }
-              if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 156, 18, RED);
+              if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 154, 18, RED);
             }
         }
         if (st == ST_SPECIAL) {
@@ -2256,8 +2273,10 @@ int main(int argc, char **argv) {
         {
             std::vector<int> s = SortedTiles(myTiles);
             float hx = 270;
+            // RETREAT-1: 麻雀画面(DRAFT/DISCARD)では共通HUDの手札ミニチュアを描かない
+            bool isMahjong = (st == ST_DRAFT || st == ST_DISCARD);
             for (size_t i = 0; i < s.size() && hx < W - 120; i++) {
-                DrawChipTile(font, s[i], hx, 6, 26, 48, false);
+                if (!isMahjong) DrawChipTile(font, s[i], hx, 6, 26, 48, false);
                 hx += 29;
             }
             for (int d = 0; d < 6; d++) {
@@ -2308,9 +2327,10 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "捨て1枚→引き1枚で手を整える", W / 2, 308, 18, LIGHTGRAY);
                 jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 18, WHITE);
             }
-            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 395, 16, GRAY);
-            // UI-1: パネル下線(y=457)と重ならないよう上げる
-            jp::TextC(font, "決定で次へ", W / 2, 414, 22, GREEN);
+            // UI3-3: ページ番号と決定行を帯線(y=457)の外、下部ガイドレーンへ統一
+            TexSolid(0, 653, W, 67, {0, 0, 0, 160});
+            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 660, 16, GRAY);
+            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
         }
 
         if (st == ST_TITLE) {
@@ -2354,12 +2374,12 @@ int main(int argc, char **argv) {
 
         if (st == ST_DRAFT) {
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 20, 130});
-            TexDarkPanel(0, 90, (float)W, 560, WHITE);
-            TexSolid(0, 90, W, 3, GOLD);
-            TexSolid(0, 647, W, 3, GOLD);
-            // UI-1: 1/6(28px@100)と説明文(18px@122)の縦重なりを解消
-            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 96, 24, GOLD);
-            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 124, 16, GOLD);
+            // UI3-1/RETREAT-1: 帯93-650に収め、下線650とガイドレーン(651-720)を分離
+            TexDarkPanel(0, 93, (float)W, 557, WHITE);
+            TexSolid(0, 93, W, 3, GOLD);
+            TexSolid(0, 650, W, 3, GOLD);
+            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 24, GOLD);
+            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 128, 16, GOLD);
             int bbi = -1, bbj = -1;
             BestPair(myTiles, offer, bbi, bbj);
             std::vector<int> cand;
@@ -2369,11 +2389,11 @@ int main(int argc, char **argv) {
             else for (int c : cand) preview.push_back(c);
             FormResult cur = EvalForm(myTiles);
             FormResult prv = EvalForm(preview);
-            float cw2 = 132, ch2 = 112;
-            float ox = W / 2 - (cw2 * 3 + 32) / 2, oy = 148;
+            float cw2 = 132, ch2 = 94;
+            float ox = W / 2 - (cw2 * 3 + 32) / 2, oy = 170;
             for (int i = 0; i < 9; i++) {
                 int col = i % 3, row = i / 3;
-                float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 12);
+                float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 20);
                 bool isCur = (i == cursor) && !confirmed;
                 bool isPk = picked[i];
                 bool isBest = (i == bbi || i == bbj) && !confirmed;
@@ -2383,6 +2403,11 @@ int main(int argc, char **argv) {
                 else DrawChipTile(font, offer[i], x0, y0, cw2, ch2, false);
                 if (isPk) TexSolid((int)x0, (int)y0 + (int)ch2 - 14, (int)cw2, 14, GOLD);
                 if (isCur) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, WHITE);
+                // UI3-1: カーソル牌の外側(上)の余白に行間20px内へ状態ラベル。牌上には被せない
+                if (isCur) {
+                    const char *lab = picked[i] ? "決定で解除" : (pickCount >= 2 ? "決定で確定" : (pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
+                    jp::Text(font, lab, (int)x0, (int)y0 - 17, 14, WHITE);
+                }
                 if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
                 if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
                 if (isPk) TexDot((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
@@ -2416,30 +2441,46 @@ int main(int argc, char **argv) {
                     TexFrame((int)px2 - 2, 544, 48, 72, Fade(WHITE, 0.7f));
                 }
             }
-            { int bc = 0; if (draftIdx >= 3) for (int t : bossTiles) if (t >= 27 && t < 34) bc++; bool warnOn = (bc >= 2); bool uraOn = catalogFront && !cur.ura.empty(); if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 518, 18, RED); } else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 518, 18, GOLD); else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 518, 18, GOLD); else jp::TextC(font, cur.name.c_str(), W / 2, 518, 18, GOLD); }
+            // GF-1+UI3-1: 陣形帯(501-530)へ進捗3要素。配置変更せず候補牌3行目とパネルの間(開始y505)に2行固定
+            // 警告(u)がある場合は進捗行を優先し、警告は下部手牌列の上余白(531-545)へ退避する
+            {
+                int bc = 0; if (draftIdx >= 3) for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
+                bool warnOn = (bc >= 2); bool uraOn = catalogFront && !cur.ura.empty();
+                char prog[3][128]; DraftProgress(cur, prv, prog);
+                std::string line1 = std::string(prog[0]) + " | " + prog[1];
+                char lb[256]; snprintf(lb, sizeof(lb), "%s | %s", line1.c_str(), prog[2]);
+                jp::TextC(font, line1.c_str(), W / 2, 504, 14, GOLD);
+                jp::TextC(font, prog[2], W / 2, 521, 14, WHITE);
+                (void)lb;
+                if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 531, 14, RED); }
+                else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 531, 14, GOLD);
+                else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 531, 14, GOLD);
+            }
             // ST-7: 前面モード時は裏役名（タンヤオ等）をそのまま出す。クリア後アンロック維持
             // U: 警告1行。2周目以降(draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
+            // UI3-1: ガイド専用レーン(651-720)へ常時1行固定。帯線(650)の下に置かない
+            TexSolid(0, 653, W, 67, {0, 0, 0, 160});
             if (!confirmed) {
                 const char *dots = pickCount == 0 ? "o o" : (pickCount == 1 ? "● o" : "● ●");
-                jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(myTiles, offer).c_str()), W / 2, 634, 14, GOLD);
-                // MJスキル: 全体リロード残数＋チャージ条件を1行で教える（判定不変）
-                if (skillFull > 0) jp::TextC(font, TextFormat("X/B:全体リロード残り%d（9枚引き直し）", skillFull), W / 2, 618, 16, SKYBLUE);
-                else jp::TextC(font, "X/B:全体リロードなし（敵4機で+1）", W / 2, 618, 14, GRAY);
+                jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(myTiles, offer).c_str()), W / 2, 657, 14, GOLD);
             } else {
-                jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 618, 16, YELLOW);
+                jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 16, YELLOW);
             }
+            if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 680, 16, WHITE);
+            else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 680, 16, WHITE);
         }
 
         if (st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。左右で選択・決定で捨てる
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 160});
-            jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 96, 24, GOLD);
+            // UI3-2: 見出し4行は帯(93-186)内に固定間隔28pxで収める
+            jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 100, 24, GOLD);
             FormResult cur = EvalForm(myTiles);
-            jp::TextC(font, cur.name.c_str(), W / 2, 124, 20, LIGHTGRAY);
+            jp::TextC(font, cur.name.c_str(), W / 2, 128, 20, LIGHTGRAY);
             // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
             {
                 const char *waitMsg = (cur.role != 0) ? TextFormat("完成まであと1種: %s", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
-                jp::TextC(font, waitMsg, W / 2, 150, 16, GOLD);
+                jp::TextC(font, waitMsg, W / 2, 154, 16, GOLD);
             }
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
             {
@@ -2449,21 +2490,25 @@ int main(int argc, char **argv) {
                     std::vector<int> after13 = HandAfterDiscard(myTiles, k);
                     FormResult after = EvalForm(after13);
                     const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
-                    jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 170, 16, YELLOW);
+                    jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 176, 16, YELLOW);
                 }
             }
             {
                 int n = (int)myTiles.size();
                 float cw2 = 76, ch2 = 108;
-                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 194;
+                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 210;
                 for (int i = 0; i < n; i++) {
                     int col = i % 7, row = i / 7;
                     float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
                     DrawChipTile(font, myTiles[i], x0, y0, cw2, ch2, i == discardCursor);
                     if (i == discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
+                    // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
+                    if (i == discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
                 }
             }
-            jp::TextC(font, "左右で選択 決定で捨てる", W / 2, 560, 20, WHITE);
+            // UI3-2: 旧プロンプト(y=560)を廃止し下部ガイドレーン(651-720)へ常時表示
+            TexSolid(0, 653, W, 67, {0, 0, 0, 160});
+            jp::TextC(font, "←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）", W / 2, 680, 16, WHITE);
         }
 
 
@@ -2502,9 +2547,10 @@ int main(int argc, char **argv) {
                 jp::TextC(font, TextFormat("補給 %d", hp), W / 2, 320, 20, LIGHTGRAY);
             }
             }
-            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 395, 16, GRAY);
-            // UI-1: パネル下線(y=437)と重ならないよう上げる
-            jp::TextC(font, "決定で次へ", W / 2, 410, 22, GREEN);
+            // UI3-3: ページ番号と決定行を帯線(y=437)の外、下部ガイドレーンへ統一
+            TexSolid(0, 653, W, 67, {0, 0, 0, 160});
+            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 660, 16, GRAY);
+            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
         }
 
         if (st == ST_ENDING) {

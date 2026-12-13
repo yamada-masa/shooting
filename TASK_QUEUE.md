@@ -104,6 +104,48 @@
   - 失敗時: 差分が全て0（同格）で1文を作れない場合は「同格：あと一手届かず」等の固定1行へ落として継続
   - 依存: なし
   - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot debriefは勝利経路のため敗北構造行はコード経路で確認）
+- [UI3-1: Done] ST_DRAFT 常時ガイド行＋牌横ラベル
+  - 検索: `ST_DRAFT` のヒント行 `FL` 描画周辺 / `全体リロード`
+  - やる: ガイドを画面下部専用レーンへ1行固定:「←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残りN/なし）」。カーソル牌の外側に「決定で選択/解除/確定」ラベル（牌上に被せない）。帯線の下に置かない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft
+  - 失敗時: ラベルが牌に被る配置しかできない場合はガイド行のみ入れラベルは保留へ回し継続
+  - 依存: BOSS4-2
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [UI3-2: Done] ST_DISCARD 常時ガイド行＋捨てるラベル
+  - 検索: `ST_DISCARD` の `決定で捨てる` プロンプト行周辺
+  - やる: 既存プロンプトを下部ガイドレーンへ移し「←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）」に置換。カーソル牌の外側へ「決定で捨てる」。見出し4行は帯内に固定間隔で収める。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_discard2
+  - 失敗時: 盤面が帯からはみ出す場合は盤面位置を変更せずガイドのみ移して継続
+  - 依存: UI3-1
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [UI3-3: Done] ST_STORY / ST_DEBRIEF 決定行を帯外下部へ
+  - 検索: `決定で次へ`
+  - やる: 両画面の決定行＋ページ番号を帯線の外、下部ガイドレーンへ統一（「A/Z・決定: 次へ」）。本文帯の高さ・顔グラ帯は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_story2 / g1_debrief
+  - 失敗時: 帯外に置くと本文と重なる場合は DEBRIEF のみ先行し STORY は保留へ
+  - 依存: UI3-2。DL-1/DL-2 と同一バッチに入れない（DL群は裁定待ちのため今回のACTIVEには入れない）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [UI-RETREAT-1: Done] ST_DRAFT/DISCARD 帯の退避（優先度高）
+  - 検索: `TexDarkPanel(0,90` / `DrawChipTile` の候補牌描画周辺
+  - やる: HUD帯(0-60)・ゲージ帯(61-92)にカードを入れない。麻雀画面では共通HUDの手札ミニチュアを描かない。候補牌3行目と下部パネル・陣形行の近接を、行間/開始yの小調整で解消（盤面ロジック不変更）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft / g1_discard1
+  - 失敗時: 1280x720に収まらない場合は盤面縮小をせず保留へ回す
+  - 依存: UI3-2
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [UI-RETREAT-2: Done] ST_BOSS帯とゲージ帯の分離
+  - 検索: `TexSolid(0,96` のボス帯描画周辺 / ゲージ文字列 `SPEED`
+  - やる: ボス帯テキスト3行をゲージ帯(61-92)と重ならない位置へ下げる（帯開始yを93以降に）。HPバー・ボス本体位置は変更しない。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_bossstg
+  - 失敗時: ボス本体と帯が重なる場合は帯のみ下げて本体は不変更とし継続
+  - 依存: UI3-3
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
+- [GF-1: Done] ST_DRAFT 手牌列の常時表示を進捗2〜3行と合わせて固定
+  - 検索: `SortedTiles(myTiles)` の ST_DRAFT 下部描画周辺 / `HintOneLine(myTiles, offer)`
+  - やる: 既存の下部手牌列（y=546, 44x68）は維持し、陣形行（帯501-530）へ「現在陣形名／面子・対子の進み／次目標までの不足構造」を最大3要素で1〜2行に固定表示する。数値スコアは出さず、不足は構造名で書く（例「連鎖連結まであと対子」）。ui-layout.md §2帯規則を厳守: HUD帯0-60・ゲージ帯61-92にカードを入れない（UI-RETREAT-1が共通HUDミニチュア撤去を担当するため本件はDRAFT下部列のみ）、ガイド専用レーン651-720には進捗を置かない（UI3-1がガイド行を担当）。
+  - 成功条件: build OK / test-forms ALL OK / shot g1_draft（手牌列＋進捗行が帯外へはみ出さず読める）
+  - 失敗時: 進捗行が候補牌3行目または下部パネルと重なる場合は配置変更をせず、進捗を1行（現在陣形＋次目標のみ）へ縮小して継続し、残りは保留として報告
+  - 依存: UI3-1、UI-RETREAT-1（ガイド行・HUD退避を先行させる。GF-1は進捗行のみ追加しガイド行は触らない）
+  - 状態: 完了（根拠: build EXIT0 / test-forms 16件 ALL OK / shot EXIT0）
 
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
@@ -202,36 +244,6 @@
 ## ACTIVE
 jcode-loop はこの節の TODO のみを上から消化する。完了したら DONE へ移し jam-decisions.md へ1行残す
 
-- [TODO] UI3-1: ST_DRAFT 常時ガイド行＋牌横ラベル
-  - 検索: `ST_DRAFT` のヒント行 `FL` 描画周辺 / `全体リロード`
-  - やる: ガイドを画面下部専用レーンへ1行固定:「←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残りN/なし）」。カーソル牌の外側に「決定で選択/解除/確定」ラベル（牌上に被せない）。帯線の下に置かない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_draft
-  - 失敗時: ラベルが牌に被る配置しかできない場合はガイド行のみ入れラベルは保留へ回し継続
-  - 依存: BOSS4-2
-- [TODO] UI3-2: ST_DISCARD 常時ガイド行＋捨てるラベル
-  - 検索: `ST_DISCARD` の `決定で捨てる` プロンプト行周辺
-  - やる: 既存プロンプトを下部ガイドレーンへ移し「←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）」に置換。カーソル牌の外側へ「決定で捨てる」。見出し4行は帯内に固定間隔で収める。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_discard1 / g1_discard2
-  - 失敗時: 盤面が帯からはみ出す場合は盤面位置を変更せずガイドのみ移して継続
-  - 依存: UI3-1
-- [TODO] UI3-3: ST_STORY / ST_DEBRIEF 決定行を帯外下部へ
-  - 検索: `決定で次へ`
-  - やる: 両画面の決定行＋ページ番号を帯線の外、下部ガイドレーンへ統一（「A/Z・決定: 次へ」）。本文帯の高さ・顔グラ帯は変更しない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_story2 / g1_debrief
-  - 失敗時: 帯外に置くと本文と重なる場合は DEBRIEF のみ先行し STORY は保留へ
-  - 依存: UI3-2。DL-1/DL-2 と同一バッチに入れない（DL群は裁定待ちのため今回のACTIVEには入れない）
-- [TODO] UI-RETREAT-1: ST_DRAFT/DISCARD 帯の退避（優先度高）
-  - 検索: `TexDarkPanel(0,90` / `DrawChipTile` の候補牌描画周辺
-  - やる: HUD帯(0-60)・ゲージ帯(61-92)にカードを入れない。麻雀画面では共通HUDの手札ミニチュアを描かない。候補牌3行目と下部パネル・陣形行の近接を、行間/開始yの小調整で解消（盤面ロジック不変更）。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_draft / g1_discard1
-  - 失敗時: 1280x720に収まらない場合は盤面縮小をせず保留へ回す
-  - 依存: UI3-2
-- [TODO] UI-RETREAT-2: ST_BOSS帯とゲージ帯の分離
-  - 検索: `TexSolid(0,96` のボス帯描画周辺 / ゲージ文字列 `SPEED`
-  - やる: ボス帯テキスト3行をゲージ帯(61-92)と重ならない位置へ下げる（帯開始yを93以降に）。HPバー・ボス本体位置は変更しない。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_bossstg
-  - 失敗時: ボス本体と帯が重なる場合は帯のみ下げて本体は不変更とし継続
-  - 依存: UI3-3
 - [TODO] AW-1: se_bomb.wavを敵・ボス撃破時に再生する
   - 検索: `if (hasSeShow) PlaySound(seShow);` と `burst(e.x, e.y, ORANGE, 12, 280);` と `bossKo = true`
   - やる: ロード済み seBomb / hasSeBomb にガード付き再生を追加する（タイミング案の転記: 「敵・ボス撃破時の爆発エフェクト生成箇所で hasSeBomb ガード付き PlaySound(seBomb) を鳴らす案」）。具体的には通常弾で敵が死ぬ箇所の burst 隣と、ボス撃破（bossHP<=0 で bossKo を立てる箇所）の burst 隣に `if (hasSeBomb) PlaySound(seBomb);` を1行ずつ入れる。追加は2箇所まで。新規ファイル・変数は不要
@@ -293,12 +305,6 @@ jcode-loop はこの節の TODO のみを上から消化する。完了したら
   - 失敗時: 100回実行が制限時間内に収まらない場合はフレームスキップ等の高速化を別チケットへ切り出し、本チケットは基盤のみでDONEとする
   - 依存: TEST-2（ACTIVE、同一シード再現の検証が前提）／SG-3（shot台帳の確定後でないと回帰確認の基準が揺れる）
 - 注記: STG9-2 / WPN系（WPN-1〜WPN-3D）は DOC-OP-1/DOC-OP-2 の完了後に別途転記する（今回は転記しない）。
-- [TODO] GF-1: ST_DRAFT 手牌列の常時表示を進捗2〜3行と合わせて固定
-  - 検索: `SortedTiles(myTiles)` の ST_DRAFT 下部描画周辺 / `HintOneLine(myTiles, offer)`
-  - やる: 既存の下部手牌列（y=546, 44x68）は維持し、陣形行（帯501-530）へ「現在陣形名／面子・対子の進み／次目標までの不足構造」を最大3要素で1〜2行に固定表示する。数値スコアは出さず、不足は構造名で書く（例「連鎖連結まであと対子」）。ui-layout.md §2帯規則を厳守: HUD帯0-60・ゲージ帯61-92にカードを入れない（UI-RETREAT-1が共通HUDミニチュア撤去を担当するため本件はDRAFT下部列のみ）、ガイド専用レーン651-720には進捗を置かない（UI3-1がガイド行を担当）。
-  - 成功条件: build OK / test-forms ALL OK / shot g1_draft（手牌列＋進捗行が帯外へはみ出さず読める）
-  - 失敗時: 進捗行が候補牌3行目または下部パネルと重なる場合は配置変更をせず、進捗を1行（現在陣形＋次目標のみ）へ縮小して継続し、残りは保留として報告
-  - 依存: UI3-1、UI-RETREAT-1（ガイド行・HUD退避を先行させる。GF-1は進捗行のみ追加しガイド行は触らない）
 - [TODO] GF-2: ボス取得牌の気配表示（集計指標のみ）※着手条件: 開示範囲の裁定記録
   - 前提: spec-jam REQ-040-03/020-11、concept-align U12（通常非開示・完成間近警告1行のみ）の例外として「色偏り・集積度・完成間近の3指標を集計のみ常時表示」する裁定が jam-decisions.md に記録されていること。未記録なら着手せず BLOCKED と報告する（手札の中身・牌IDは開示しない）。
   - 検索: 「警告：敵陣形 完成間近」描画周辺 / `bossTiles` の集計箇所（confirmDraftの bcnt/bcol L1358-1359）
