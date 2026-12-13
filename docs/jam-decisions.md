@@ -20,6 +20,8 @@ UI3-1/2/3+UI-RETREAT-1/2+GF-1 / 2026-12-13完了。下部ガイド行＋牌横�
 SG-1/2/3+SG-4 foundation / 2026-12-13完了。test-forms spec §12.1是正、catalog v2（discoveredMask 11bit＋v1移行＋図鑑N/11）、shot台帳（g1_ending/g1_gameover追加・重複3面見送り）、--auto基盤を実装 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（g1_ending図鑑1/11。SG-4は基盤のみで--auto全通しとフレームスキップ高速化は別チケットへ残存）
 AW-1〜6 / 2026-12-13完了。seBomb 2箇所・seLaser 1箇所挿入、bg_void_core（stage3優先原寸）・rival_smile（stage>=3優先）・cg_s1_flagship_sink（ST_SPECIAL原寸1回・部分カバー仕様）・rina_serious（page1優先）を結線 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（AW-5/AW-6は画像証拠、AW-3/AW-4はshot到達不可のためコード経路証拠）（AW系画像4枚を同時追跡）
 
+STG9-2/WPN-1〜3D / 2026-12-13完了。背後斜めD1/D7＋rearReady抽選（E3/E4/E5＝stageNo割当10/20/30%）、WPN-1/WPN-2は先行実装を確認のみ（無変更）、指令標識3.0秒・設置雷半径60/4.0秒・追尾380/2.5秒・背後反撃-600を実装 / build EXIT0 / test-forms 17件 ALL OK / shot EXIT0（stageNo=1と指令未所持のため抽選・WPN-3A-Dはコード経路証拠）。WPN-3Aの標識indexずれは残件注記
+
 ## 保留（jcode は質問を書いてよい。答えは待たない）
 
 （Claude Code が後から回答を追記する）

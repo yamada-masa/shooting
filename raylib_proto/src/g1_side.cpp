@@ -20,7 +20,7 @@ static const int W = 1280, H = 720;
 static const float DIRX[9] = {-0.707f, 0, 0.707f, -1, 0, 1, -0.707f, 0, 0.707f};
 static const float DIRY[9] = { 0.707f, 1, 0.707f,  0, 0, 0, -0.707f,-1,-0.707f};
 
-struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; };
+struct Bullet { float x, y, vx, vy; bool dead = false; bool foe = false; bool mark = false; int home = -1; };
 struct Enemy { float x, y, vx, hp, maxHp; int kind; float t = 0; bool dead = false; float vy = 0; };
 struct Particle { float x, y, vx, vy, life, maxLife; Color c; float size = 4; };
 struct Star { float x, y, s; int layer; };
@@ -1263,7 +1263,7 @@ int main(int argc, char **argv) {
     int gameOverReason = 0; // 1=hit 2=supply
     int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
-    int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0;
+    int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0; bool rearReady = false; // STG9-2: rearSpawnTは最低間隔、満了後保持(rearReady)し前方スポーン時に抽選
     const int kDrafts = 6;
     bool bossLoopActive = false;
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
@@ -1306,6 +1306,11 @@ int main(int argc, char **argv) {
     int atkBoost = 0; // 紅: 次FLY攻撃強化
     float shieldT = 0, dodgeT = 0; // 蒼障壁 碧機動の残り時間
     int cmdStock = 0; // 指令=ボムの備蓄 (取った指令数)
+    // WPN-3: 指令1-3の常設最小形の状態（各1グループまで）
+    float cmd1T = 0; int markedIdx = -1; // 指令1標識: クールダウン3.0秒＋標識済み敵index(-1=無し)
+    bool mineActive = false; float mineX = 0, mineY = 0, mineT = 0; // 指令2設置雷: 設置1個＋再設置CD4.0秒
+    float cmd3T = 0; // 指令3追尾弾: クールダウン2.5秒（対象indexはBullet.homeに保持）
+    auto ownCmd = [&](int num) { for (int t : myTiles) if (TileColor(t) == 3 && TileNum(t) == num) return true; return false; }; // 指令所持判定: tile id 27+num-1
     int rerollStock = 0; // 敵破壊で得るリロール権 (次ドラフト1枚交換)
     int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
     int skillFull = 0, skillOne = 0; // 全体と個別
@@ -1475,7 +1480,8 @@ int main(int argc, char **argv) {
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
         draftIdx = 0;
         xp = 0; xpTickT = 0;
-        shieldCharges = 0; shieldRegenT = 0; turretT = 0; rearSpawnT = 6.0f; rearWarnT = 0;
+        shieldCharges = 0; shieldRegenT = 0; turretT = 0; rearSpawnT = 6.0f; rearWarnT = 0; rearReady = false;
+        cmd1T = 0; markedIdx = -1; mineActive = false; mineT = 0; cmd3T = 0;
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         px = 240; py = 360; scroll = 0; shootT = 0; spawnT = 0; capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
@@ -1593,6 +1599,7 @@ int main(int argc, char **argv) {
       specialT = 0; stateT = 0; st = ST_SPECIAL;
       flash = 1.0f; shake = 12; burst(640, 360, GOLD, 60, 420);
       bullets.clear(); enemies.clear(); caps.clear();
+      markedIdx = -1; mineActive = false; // WPN-3: 画面遷移で標識/設置雷の対象indexを失効（タイマはStage継続）
       if (hasSeShow) PlaySound(seShow);
       if (hasSeLaser) PlaySound(seLaser);
     };
@@ -1736,6 +1743,13 @@ int main(int argc, char **argv) {
                     if (rng() % 2 == 0) enemies.push_back({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
                     else enemies.push_back({(float)W + 40, 140, -190, 1, 1, 0, 0, false, 134.3f});
                 }
+                // STG9-2: 背後抽選（前方スポーン時刻に実施）。rearReady=最低間隔6秒満了の保持状態。
+                // 段階→確率: stageNo==2 -> E3 tier 10% / stageNo==3 -> E4 tier 20% / stageNo>=4(以降含む) -> E5 tier 30%（clamp）。
+                // 落選時はrearReadyを保持しタイマをリセットせず次回前方スポーンで再抽選。強化9種条件は付けない（STG9-2裁定）。
+                if (stageNo >= 2 && rearReady && rearWarnT <= 0) {
+                    int tierPct = (stageNo <= 2) ? 10 : (stageNo == 3) ? 20 : 30;
+                    if ((int)(rng() % 100) < tierPct) { rearReady = false; rearSpawnT = 6.0f; rearWarnT = 0.4f; }
+                }
             }
             if (stageNo >= 2) {
               if (rearWarnT > 0) {
@@ -1744,19 +1758,70 @@ int main(int argc, char **argv) {
                   int front = 0, rear = 0;
                   for (auto& e : enemies) { if (e.vx > 0) rear++; else front++; }
                   if (rear < std::max(1, front/2)) {
-                    float ey = (float)(150 + rng() % (H - 300));
+                    // STG9-2: 背後斜め D1/D7（vx=+150は不変）
+                    bool lower = (rng() % 2 == 0);
+                    float ey = lower ? (float)H - 140.0f : 140.0f;
+                    float rvy = lower ? -110.0f : 110.0f;
                     int k = rng() % 3;
                     float hpv = (k==1)?3:(k==2)?2:1;
-                    enemies.push_back({-40.0f, ey, 150.0f, hpv, hpv, k});
+                    enemies.push_back({-40.0f, ey, 150.0f, hpv, hpv, k, 0, false, rvy});
+                    // WPN-3D: 指令4所持時、背後出現の瞬間に反撃弾1発（左端→背後敵へ、vx=-600）。出現1回につき1発、連射なし
+                    if (ownCmd(4) && (int)bullets.size() < 280) bullets.push_back({10.0f, ey, -600.0f, 0.0f});
                   }
                 }
-              } else {
+              } else if (!rearReady) {
                 rearSpawnT -= rawDt;
-                if (rearSpawnT <= 0) { rearSpawnT = 6.0f; rearWarnT = 0.4f; }
+                if (rearSpawnT <= 0) { rearSpawnT = 6.0f; rearReady = true; } // STG9-2: 満了を保持し、前方スポーン時に抽選（落選でもリセットしない）
               }
             }
             if (shieldT > 0) shieldT -= rawDt;
             if (dodgeT > 0) dodgeT -= rawDt;
+            // WPN-3A/3B/3C: 指令1-3所持時の常設最小形（FLYのみ・cmdStockボムは不変）
+            {
+                auto hasCmd1 = [&]() { return ownCmd(1); };
+                auto hasCmd2 = [&]() { return ownCmd(2); };
+                auto hasCmd3 = [&]() { return ownCmd(3); };
+                cmd1T -= dt; cmd3T -= dt;
+                // 指令1 左下標識（CD3.0秒・標識は同時1個）: 左下象限の敵へ標識弾を出し、標識済み敵への次命中で+1追加
+                if (hasCmd1() && cmd1T <= 0 && markedIdx < 0 && (int)bullets.size() < 280) {
+                    int best = -1; float bd = 1e18f;
+                    for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x < px && e.y > py)) continue; float d = (e.x-px)*(e.x-px) + (e.y-py)*(e.y-py); if (d < bd) { bd = d; best = i; } }
+                    if (best >= 0) {
+                        auto &e = enemies[best];
+                        float dx = e.x - px, dy = e.y - py, dl = sqrtf(dx*dx + dy*dy) + 1;
+                        bullets.push_back({px + 10, py, dx/dl*600, dy/dl*600, false, false, true, best});
+                        cmd1T = 3.0f;
+                    }
+                }
+                // 指令2 設置雷（設置1個・消滅後CD4.0秒）: 自機真下レーン(px, H-60)に置き、半径60の敵で起爆
+                if (mineT > 0) mineT -= dt;
+                if (hasCmd2() && !mineActive && mineT <= 0) { mineActive = true; mineX = px; mineY = (float)H - 60; }
+                if (mineActive) {
+                    bool trig = false;
+                    for (auto &e : enemies) { if (e.dead) continue; float dx = e.x - mineX, dy = e.y - mineY; if (dx*dx + dy*dy < 60*60) { trig = true; break; } }
+                    if (trig) {
+                        mineActive = false; mineT = 4.0f;
+                        for (auto &e : enemies) { if (e.dead) continue; float dx = e.x - mineX, dy = e.y - mineY; if (dx*dx + dy*dy < 60*60) e.hp -= 2; }
+                        burst(mineX, mineY, SKYBLUE, 16, 320);
+                        ftexts.push_back({mineX, mineY - 20, 0.8f, "設置雷!", SKYBLUE});
+                    }
+                }
+                // 指令3 前下追尾弾（CD2.5秒・追尾は同時1発）: 前下象限の最接近敵へ半速弱弾。対象indexはBullet.home
+                if (hasCmd3() && cmd3T <= 0 && (int)bullets.size() < 280) {
+                    bool liveHome = false;
+                    for (auto &b : bullets) if (!b.dead && !b.foe && b.home >= 0 && b.home < (int)enemies.size() && !enemies[b.home].dead) { liveHome = true; break; }
+                    if (!liveHome) {
+                        int best = -1; float bd = 1e18f;
+                        for (int i = 0; i < (int)enemies.size(); i++) { auto &e = enemies[i]; if (e.dead || !(e.x > px && e.y > py)) continue; float d = (e.x-px)*(e.x-px) + (e.y-py)*(e.y-py); if (d < bd) { bd = d; best = i; } }
+                        if (best >= 0) {
+                            auto &e = enemies[best];
+                            float dx = e.x - px, dy = e.y - py, dl = sqrtf(dx*dx + dy*dy) + 1;
+                            bullets.push_back({px + 10, py, dx/dl*380, dy/dl*380, false, false, false, best});
+                            cmd3T = 2.5f;
+                        }
+                    }
+                }
+            }
             // 蒼障壁: 被弾軽減表示 碧機動: 敵弾が当たりにくく補給が出やすく
             capT -= dt * (dodgeT > 0 ? 1.5f : 1.0f);
             if (capT <= 0) { capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
@@ -2092,6 +2157,9 @@ int main(int argc, char **argv) {
 
         // 共通ワールド更新
         if (st == ST_FLY || st == ST_ACTION || st == ST_DRAFT || st == ST_BOSS) {
+            // WPN-3: 標識検証。敵vectorの付け替え（erase/clear）でindexがずれた場合は無効化
+            if (markedIdx >= (int)enemies.size()) markedIdx = -1;
+            else if (markedIdx >= 0 && enemies[markedIdx].dead) markedIdx = -1;
             for (auto &e : enemies) {
                 e.t += dt;
                 e.x += e.vx * dt;
@@ -2111,6 +2179,12 @@ int main(int argc, char **argv) {
                     float dx = b.x - e.x, dy = b.y - e.y;
                     if (dx * dx + dy * dy < 30 * 30) {
                         b.dead = true; e.hp -= 1;
+                        // WPN-3A: 標識済み敵への命中で追加+1（合計-2）して標識を消費。標識弾自体の命中でも標識を付ける
+                        {
+                            int ei = (int)(&e - &enemies[0]);
+                            if (ei == markedIdx) { e.hp -= 1; markedIdx = -1; }
+                            else if (b.mark && markedIdx < 0) markedIdx = ei;
+                        }
                         if (e.hp <= 0) {
                             e.dead = true; score += e.kind == 1 ? 150 : 100;
                             killCount++; xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
@@ -2125,6 +2199,17 @@ int main(int argc, char **argv) {
                 }
             }
             for (auto &b : bullets) {
+                // WPN-3C: 追尾弾は対象が生存中のみ緩やかに誘導（速度391維持）。不在/死亡時は直進
+                if (!b.dead && !b.foe && b.home >= 0 && b.home < (int)enemies.size() && !enemies[b.home].dead) {
+                    auto &te = enemies[b.home];
+                    float dx = te.x - b.x, dy = te.y - b.y, dl = sqrtf(dx * dx + dy * dy) + 1;
+                    float spd = sqrtf(b.vx * b.vx + b.vy * b.vy);
+                    if (spd < 1) spd = 380;
+                    b.vx += (dx / dl * spd - b.vx) * 0.08f;
+                    b.vy += (dy / dl * spd - b.vy) * 0.08f;
+                    float nspd = sqrtf(b.vx * b.vx + b.vy * b.vy) + 1;
+                    b.vx = b.vx / nspd * spd; b.vy = b.vy / nspd * spd;
+                }
                 b.x += b.vx * dt; b.y += b.vy * dt;
                 if (b.x > W + 50 || b.x < -50 || b.y < -40 || b.y > H + 40) b.dead = true;
             }
@@ -2252,6 +2337,7 @@ int main(int argc, char **argv) {
                 TexSolid((int)(e.x + shx - sz), (int)(e.y - 12), (int)(sz * 2), 24, body);
             }
             TexFrame((int)(e.x + shx - sz) - 2, (int)(e.y - 14), (int)(sz * 2) + 4, 28, Fade(glow, 0.9f));
+            { int ei = (int)(&e - &enemies[0]); if (ei == markedIdx) { TexFrame((int)(e.x + shx - sz) - 6, (int)(e.y - 18), (int)(sz * 2) + 12, 36, SKYBLUE); TexDot((int)(e.x + shx), (int)(e.y - 26), 4, SKYBLUE); } } // WPN-3A: 標識表示
             if (!het) {
                 TexDot((int)(e.x + shx - 8), (int)e.y, 5, WHITE);
                 TexDot((int)(e.x + shx - 8), (int)e.y, 2, BLACK);
@@ -2263,6 +2349,7 @@ int main(int argc, char **argv) {
                 TexDraw(gT_HpBar, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), (float)((int)(40 * e.hp / e.maxHp)), 5, RED);
             }
         }
+        if (showEnt && mineActive) { DrawCircle((int)(mineX + shx), (int)mineY, 10, SKYBLUE); DrawCircleLines((int)(mineX + shx), (int)mineY, 16, WHITE); DrawCircleLines((int)(mineX + shx), (int)mineY, 60, Fade(SKYBLUE, 0.35f)); jp::Text(font, "雷", (int)(mineX + shx) - 7, (int)mineY - 9, 16, WHITE); } // WPN-3B: 設置雷表示
         if (showEnt) for (auto &b : bullets) {
             // Bullet routing: tile textures are chips/UI only; self/foe bullets and capsule pickups use dedicated v2 textures (bullet_self_v2/bullet_foe_v2/cap_ring_v2).
             if (b.foe) {

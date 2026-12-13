@@ -217,6 +217,15 @@
   - 依存: なし。impl-order 方針どおりバッチ3完了後の独立バッチ（単一ライターのため既存バッチへ混ぜない）
   - 状態: 完了・build EXIT0 / test-forms 17件 ALL OK / shot EXIT0・g1_story2で真剣差分確認（storyPage==1でserious優先、新規ページなし）
 
+- [STG9-2/WPN-1〜3D: Done] docs/jcode-tickets-stg-weapon.md より転記（ACTIVE転記注記に従う）
+  - STG9-2: Done (rear diagonal D1/D7, rearReady lottery E3/E4/E5 by stageNo, verified)
+  - WPN-1: Done verification-only (already implemented in JAM-9 era; constants confirmed) - no code change
+  - WPN-2: Done verification-only (already implemented; cap distinct blue kinds, 6s regen, single pool; legacy shieldT untouched per ruling)
+  - WPN-3A: Done (marker cooldown 3.0s, +1 damage on next hit; residual markedIdx shift after enemy erase recorded)
+  - WPN-3B: Done (mine radius 60, re-place 4.0s)
+  - WPN-3C: Done (homing speed 380 = half of 760, cooldown 2.5s)
+  - WPN-3D: Done (counter shot -600 at rear spawn; ST_BOSS has no rear spawn, code-path evidence)
+
 ## Next（全容レビュー残件・2026-12-06 10:35 JST更新）
 - [MJ-5: Done] 指令チップ大字をA〜G英字化（DrawChipTile＋TilesLine・判定不変）。test-forms ALL OK・shotでDRAFT/SHOWDOWNのA/B/D/E/F確認。DoD達成。
 - [STG-G1: Done] ゲージ5灯を効果連動（SPEED=dodgeT・MISSILE=atkBoost・DOUBLE=6枚・LASER=cmdStock・OPTION=shieldT）。shot ACTIONでSPEED/LASER/OPTION点灯を確認。DoD達成。
@@ -289,7 +298,7 @@
 - [BOSS-4: 完了（dd024f5 showEntガードにDRAFT/DISCARD/SPECIAL除外追加・shotで混入0確認）] ボス麻雀パートへの敵艦混入撤去。担当:jcode ／ DoD:麻雀画面に敵艦スプライトが描画されない ／ 確認手段:shot目視＋Grep ／ 戻し先:HANDOFF末尾BOSS-4節
 - [BG-5: 完了（UI-2レーン同梱・TexFrameガード）] DISCARDカーソル牌（先頭スロット discardCursor=0）の文字化け/ブロック崩れ解消。原因: TexFrame（L146-151）が select_frame_v2（512x384装飾フルフレーム）を TexDraw 全面テクスチャで 82x114 カーソル矩形へ引き伸ばし（HEADの170x140細枠では発生せず GRADIUS結線での回帰）。修正（hibiscus・UI-2レーン Plan B）: TexFrameにサイズゲート w>=200&&h>=120 を追加し小矩形は3px線フォールバックへ。担当:jcode ／ DoD:g1_discard1/2 で先頭カーソル牌が化けず・選択枠が3px枠で読める ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾BG-5節
 - [DRAMA-2: 未着手] ボス撃破後のチャットカットシーン実装（DRAMA-1ローダ）。担当:jcode ／ DoD:撃破後にチャットUIでセリフ＋立ち絵が表示される ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾DRAMA-2節
-- [UI-3: 未着手] 麻雀パートの操作表示（確定方法の明示）。担当:jcode ／ DoD:麻雀画面で確定方法が読める ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾UI-3節
+- [UI-3: superseded] 麻雀パートの操作表示（確定方法の明示）。UI3-1/2/3で実装済みのため本行は superseded。担当:jcode ／ DoD:麻雀画面で確定方法が読める ／ 確認手段:shot目視 ／ 戻し先:HANDOFF末尾UI-3節
 - [STG-8: 完了] 敵の出現方向の仕様検討（前方固定でなくてよい）。方向マトリクス（前方FLY 4wave 1.6s vx-120〜-190／背後STG-7 Stage2+ x=-40 vx+150 6s周期+0.4s警告・front/2ガード／ACTION入場・継続／BOSS追加なし）を docs/design-vs-cycle.md §3.6 に定義。プレイヤー側は主砲前方固定維持・紅数字砲座8方向（背後左含む）・指令ボム全方位。牌色×方向の新規接続はなし（紅砲座が数字→方向を接続済み）。裁定（§3.6を現行正として確定・敵方向メモは拡張案）: 背後上限max2緩和／STG-7のSTG-8吸収は提案側に残す。敵水平反転（vx>0負幅描画）はUI-2レーン実装済み。担当:サブエージェント→jcode ／ DoD:方向の定義が文書化される ／ 確認手段:文書＋shot ／ 戻し先:HANDOFF末尾STG-8節
 
 ※ID改名（2026-12-12）: 新MJ-5（第1話配牌）→`MJ-P1`（Done節L24のMJ-5＝指令英字化と衝突）/ 新BOSS-1（ボス本体）→`BOSS-1b`（Done節L31のBOSS-1＝旗艦存在と衝突）。Done節の旧IDは無変更。
