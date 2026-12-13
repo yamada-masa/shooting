@@ -279,9 +279,8 @@ int main(int argc, char **argv) {
     float flash = 0, shake = 0, titleT = 0;
     float hitSlowT = 0, hitSrcX = 0, hitSrcY = 0; int hitSrcKind = 0; // GF-4: 1=敵接触 2=敵弾
     int frame = 0;
-    int hp = 100, score = 0;
+    GameState gs; // Step5b: gs.hp/gs.score/gs.draftIdx/wall/tiles aggregated
     int gameOverReason = 0; // 1=hit 2=supply
-    int draftIdx = 0; // 0..5 の6回で14枚 (初期2 + 6x2)
     int xp = 0; float xpTickT = 0; const int kXpNeed = 20;
     int shieldCharges = 0; float shieldRegenT = 0; float turretT = 0; float rearSpawnT = 6.0f; float rearWarnT = 0; bool rearReady = false; // STG9-2: rearSpawnTは最低間隔、満了後保持(rearReady)し前方スポーン時に抽選
     const int kDrafts = 6;
@@ -354,7 +353,7 @@ int main(int argc, char **argv) {
     bool shotEnding = false, shotGameover = false; // REQ-120-04/05 台帳12-13枚
     bool shotDiscard1 = false, shotDiscard2 = false;
     int endWin = 0; // 1勝 0負
-    // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(draftIdx>=3)で警告1行。数字スコアは出さない
+    // U: 指令集積カウンタ。Stage2系の三核予兆用。2周目(gs.draftIdx>=3)で警告1行。数字スコアは出さない
     // (警告の集計は描画側で直接数える。ここは将来のリナ無線用に保持)
     // H: 図鑑前面モード土台。既定チップ・クリア後アンロック・保存復帰。判定は触らず描画分岐のみ
     bool catalogFront = false;
@@ -367,7 +366,7 @@ int main(int argc, char **argv) {
     // SG-4基盤(REQ-120-06): --auto集計器。stageWins[1..3]=Debrief到達で自軍勝利、ending[code]=myForm.score/rank集計
     // rescue=Stage2救済発動回数、death[1..3]=gameOverReason別、clearTimeSum/count=Ending到達時のtimeAcc平均
     int autoStageSeen[4] = {0,0,0,0}, autoStageWin[4] = {0,0,0,0};
-    int autoEnding[5] = {0,0,0,0,0}; // 0=fail 1=B 2=C 3=A 4=S 相当（END画rank判定の近似: score/hp）
+    int autoEnding[5] = {0,0,0,0,0}; // 0=fail 1=B 2=C 3=A 4=S 相当（END画rank判定の近似: gs.score/gs.hp）
     int autoRescue = 0, autoDeath[4] = {0,0,0,0};
     double autoClearSum = 0.0; int autoClearCount = 0;
     int autoRun = 0; bool autoCountedStage[4] = {false,false,false,false}; bool autoCountedEnd = false;
@@ -385,8 +384,8 @@ int main(int argc, char **argv) {
         int code = 0;
         if (st == ST_ENDING && endWin == 1) {
             code = 1;
-            if (myForm.score >= 3000 && hp >= 50) code = 4;
-            else if (hp >= 70 || myForm.score >= 1000) code = 3;
+            if (myForm.score >= 3000 && gs.hp >= 50) code = 4;
+            else if (gs.hp >= 70 || myForm.score >= 1000) code = 3;
             else { int gc = 0; for (int t : myTiles) if (TileColor(t) == 2) gc++; if (gc >= 6) code = 2; else code = 1; }
             if (rescueUsed) code = 1;
         }
@@ -401,7 +400,7 @@ int main(int argc, char **argv) {
         autoCountedEnd = false;
         rng.seed(seedVal + (uint32_t)autoRun);
         stageNo = 1; stgFree = false; mahjongFree = false; titleCursor = 0;
-        hp = 100; score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false;
+        gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false;
         st = ST_TITLE; stateT = 0; frame = 50;
     };
     auto autoPrintSummary = [&]() {
@@ -473,7 +472,7 @@ int main(int argc, char **argv) {
         // 初回（stageNo==1）はHP初期化＋Stage1教材。2話以降は手持ちだけ作り直し
         bool freshRun = (stageNo == 1);
         if (freshRun) {
-            hp = 100; score = 0; gameOverReason = 0; goGameOver = false;
+            gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false;
             killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
             skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
         }
@@ -500,7 +499,7 @@ int main(int argc, char **argv) {
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
         bossActive = false; bossX = 1400; bossY = 300;
         bossMaxHP = bossHP = (float)(60 + stageNo * 30);
-        draftIdx = 0;
+        gs.draftIdx = 0;
         xp = 0; xpTickT = 0;
         shieldCharges = 0; shieldRegenT = 0; turretT = 0; rearSpawnT = 6.0f; rearWarnT = 0; rearReady = false;
         cmd1T = 0; markedIdx = -1; mineActive = false; mineT = 0; cmd3T = 0;
@@ -513,7 +512,7 @@ int main(int argc, char **argv) {
     };
 
     auto startRunOld = [&]() {
-        hp = 100; score = 0; draftIdx = 0;
+        gs.hp = 100; gs.score = 0; gs.draftIdx = 0;
         killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; cmdStock = 0;
         skillFreeze = 0; skillCall = 0; skillWall = 0; freezeT = 0; barrierStock = 0;
         buildWall();
@@ -577,7 +576,7 @@ int main(int argc, char **argv) {
         if ((int)rest.size() >= 7) offerOwner[rest[6]] = 5;
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
-        hp -= lastDrain;
+        gs.hp -= lastDrain;
         int reds = 0, blus = 0, grns = 0, cmds = 0;
         for (int i = 0; i < 9; i++) if (picked[i]) {
             int c = TileColor(offer[i]);
@@ -589,12 +588,12 @@ int main(int argc, char **argv) {
         shieldT = 6.0f + blus * 2.0f;   // 蒼: 障壁で被弾軽減タイマ (STG中持続)
         dodgeT = 6.0f + grns * 2.0f;    // 碧: 回避と回収率上昇タイマ
         cmdStock += cmds; // 指令はボム備蓄
-        if (reds >= 2) { lastExtra = 4; hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！攻撃強化！"; }
-        else if (blus >= 2) { hp = std::min(100, hp + 8); lastMsg = "蒼連動で障壁展開！小回復！"; }
+        if (reds >= 2) { lastExtra = 4; gs.hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！攻撃強化！"; }
+        else if (blus >= 2) { gs.hp = std::min(100, gs.hp + 8); lastMsg = "蒼連動で障壁展開！小回復！"; }
         else if (grns >= 2) { lastMsg = "碧連動で機動上昇！回収率上昇！"; }
         else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
         else lastMsg = "布陣片を2枚確保！";
-        score += 100;
+        gs.score += 100;
         { bool seenB[9] = {false}; int blueKinds = 0; for (int t : myTiles) if (TileColor(t) == 1) { int n = TileNum(t); if (n >= 1 && n <= 9 && !seenB[n-1]) { seenB[n-1] = true; blueKinds++; } } shieldCharges = blueKinds < 9 ? blueKinds : 9; }
         burst(px, py, WHITE, 30, 320);
         flash = 0.8f;
@@ -602,10 +601,10 @@ int main(int argc, char **argv) {
     };
 
     auto resolveBattle = [&](int result) {
-      if (result == 2 && stageNo == 2) { rescueUsed = true; hp -= 30; if (hp < 1) hp = 1; result = 5; }
+      if (result == 2 && stageNo == 2) { rescueUsed = true; gs.hp -= 30; if (gs.hp < 1) gs.hp = 1; result = 5; }
       battleResult = result;
       bool win = (result == 1 || result == 3 || result == 5);
-      if (win) { score += 1000; hp = std::min(100, hp + 10); }
+      if (win) { gs.score += 1000; gs.hp = std::min(100, gs.hp + 10); }
       else { gameOverReason = 3; }
       endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
       myForm = EvalForm(myTiles); bossForm = EvalForm(bossTiles);
@@ -643,9 +642,9 @@ int main(int argc, char **argv) {
         if (moveCool > 0) moveCool--;
         if (confirmCool > 0) confirmCool--;
 
-        scroll += dt * 130.0f * (1.0f + draftIdx * 0.15f + (stageNo - 1) * 0.3f);
+        scroll += dt * 130.0f * (1.0f + gs.draftIdx * 0.15f + (stageNo - 1) * 0.3f);
         for (auto &s : stars) {
-            float m = (st == ST_TITLE) ? 0.5f : (1.2f + draftIdx * 0.2f + (stageNo - 1) * 0.3f);
+            float m = (st == ST_TITLE) ? 0.5f : (1.2f + gs.draftIdx * 0.2f + (stageNo - 1) * 0.3f);
             s.x -= (s.layer == 0 ? 26 : (s.layer == 1 ? 70 : 150)) * rawDt * m;
             if (s.x < 0) { s.x = W + 4; s.y = (float)(rng() % H); }
         }
@@ -698,7 +697,7 @@ int main(int argc, char **argv) {
                 if (px < 60) px = 60; if (px > W - 120) px = W - 120;
                 if (py < 80) py = 80; if (py > H - 60) py = H - 60;
             } else {
-                float at = timeAcc * 1.4f + draftIdx * 1.7f;
+                float at = timeAcc * 1.4f + gs.draftIdx * 1.7f;
                 px = 240 + sinf(at * 0.7f) * 70;
                 py = 360 + sinf(at) * 190;
             }
@@ -742,7 +741,7 @@ int main(int argc, char **argv) {
             if (spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
                 spawnT = 1.6f;
-                int wave = stgFree ? (int)(rng() % 4) : (int)((frame / 100 + draftIdx * 2) % 4); // ST-5
+                int wave = stgFree ? (int)(rng() % 4) : (int)((frame / 100 + gs.draftIdx * 2) % 4); // ST-5
                 float ey = (float)(150 + rng() % (H - 300));
                 if (ey < 140) ey = 140;
                 if (ey > H - 180) ey = (float)(H - 180);
@@ -851,8 +850,8 @@ int main(int argc, char **argv) {
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
             // SG-4基盤: autoはxp不足で詰まるため残りxpを最小限補う（AI自動化・高速化の本編は別チケット。shotは不変）
-            if (autoMode && draftIdx < kDrafts && xp < kXpNeed) xp = kXpNeed;
-            if (draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
+            if (autoMode && gs.draftIdx < kDrafts && xp < kXpNeed) xp = kXpNeed;
+            if (gs.draftIdx < kDrafts && xp >= kXpNeed) { xp -= kXpNeed; setupDraft(); }
         } else if (st == ST_DRAFT) {
             draftT += rawDt;
             if (!confirmed) {
@@ -933,9 +932,9 @@ int main(int argc, char **argv) {
                 confirmT += rawDt;
                 float wait = (shotMode || autoMode) ? 0.5f : 3.0f;
                 if (confirmT >= wait) {
-                    if (hp <= 0) { gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
+                    if (gs.hp <= 0) { gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
                     else {
-                        st = ST_ACTION; stateT = 0; actionT = 0; actionFx = draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
+                        st = ST_ACTION; stateT = 0; actionT = 0; actionFx = gs.draftIdx % 4; flash = 1.2f; shake = 14; burst(px, py, WHITE, 40, 340);
                         // FB対応レビュー指摘: shot時はACTION短縮（実機3.6s→shot1.2s・判定不変）
                         actionDurNow = (shotMode || autoMode) ? 0.5f : actionDur;
                         // AF(2): 突入時に敵弾のみ除去。自弾は維持。DRAFT明け不可視被弾を防ぐ
@@ -990,14 +989,14 @@ int main(int argc, char **argv) {
             }
             for (auto &e : enemies) {
                 e.hp -= rawDt * 8.0f;
-                if (e.hp <= 0 && !e.dead) { e.dead = true; score += 200; burst(e.x, e.y, ORANGE, 14, 300); }
+                if (e.hp <= 0 && !e.dead) { e.dead = true; gs.score += 200; burst(e.x, e.y, ORANGE, 14, 300); }
             }
             if (actionT >= actionDurNow) {
                 // CY-1(1): STG連続性。ACTION終了時の全消去をやめ、弱った敵だけ残して次FLYへ持ち越す
                 for (auto &e : enemies) if (!e.dead && e.hp > 5) e.hp = 5;
-                draftIdx++;
+                gs.draftIdx++;
                 // ST-3: 6ドラフト後14枚→不要1枚を捨てて13枚＋待ち表示にする。判定はEvalFormのまま
-                if (draftIdx >= kDrafts) {
+                if (gs.draftIdx >= kDrafts) {
                     // BOSS-1循環開始:ST_BOSS→DISCARD(捨て→引き)を繰り返し、陣形完成で必殺技決着
                     bossLoopActive = true; bossKo = false;
                     autoCycle = 0; // SG-4 Part2.5: リセットはボス戦開始時のみ。endDiscardCycleのST_BOSS復帰はこちらを通らないため毎サイクル0に戻らない
@@ -1090,7 +1089,7 @@ int main(int argc, char **argv) {
                             bossKo = true; bossActive = false;
                             burst(bossX, bossY, WHITE, 60, 450);
                             if (hasSeBomb) PlaySound(seBomb);
-                            shake = 14; flash = 1.0f; score += 300;
+                            shake = 14; flash = 1.0f; gs.score += 300;
                             resolveBattle(3);
                             break;
                         }
@@ -1238,7 +1237,7 @@ int main(int argc, char **argv) {
                             else if (b.mark && markedIdx < 0) markedIdx = ei;
                         }
                         if (e.hp <= 0) {
-                            e.dead = true; score += e.kind == 1 ? 150 : 100;
+                            e.dead = true; gs.score += e.kind == 1 ? 150 : 100;
                             killCount++; xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
                             if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
@@ -1270,8 +1269,8 @@ int main(int argc, char **argv) {
                 if (c.x < -30) c.dead = true;
                 float dx = c.x - px, dy = c.y - py;
                 if (!c.dead && dx * dx + dy * dy < 38 * 38) {
-                    c.dead = true; score += 50;
-                    hp += 4; if (hp > 100) hp = 100; xp += 1; // 補給で体力回復 (「補給に注意」の実体)
+                    c.dead = true; gs.score += 50;
+                    gs.hp += 4; if (gs.hp > 100) gs.hp = 100; xp += 1; // 補給で体力回復 (「補給に注意」の実体)
                     burst(c.x, c.y, GOLD, 10, 220);
                     ftexts.push_back({c.x, c.y - 16, 0.9f, "補給+4", GOLD});
                 }
@@ -1286,7 +1285,7 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 30 * 30) {
                         e.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { hp = 0; gameOverReason = 1;
+                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
                         flash = 0.9f; shake = 10;
                         burst(px, py, RED, 16, 300);
                         ftexts.push_back({px, py - 24, 0.9f, "被弾", RED});
@@ -1299,7 +1298,7 @@ int main(int argc, char **argv) {
                     if (dx * dx + dy * dy < 24 * 24) {
                         b.dead = true;
                         // STG-6: 1被弾でゲームオーバー
-                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { hp = 0; gameOverReason = 1;
+                        if (shieldCharges > 0) { shieldCharges--; flash = 0.4f; ftexts.push_back({px, py-24, 0.9f, "シールド防御", SKYBLUE}); } else { gs.hp = 0; gameOverReason = 1;
                         flash = 0.5f;
                         burst(px, py, RED, 8, 220);
                         ftexts.push_back({px, py - 24, 0.8f, "被弾", RED});
@@ -1308,7 +1307,7 @@ int main(int argc, char **argv) {
                 }
                 bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.dead; }), bullets.end());
                 enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](auto &e) { return e.dead; }), enemies.end());
-                if (hp <= 0 && gameOverReason == 0) { hp = 0; gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
+                if (gs.hp <= 0 && gameOverReason == 0) { gs.hp = 0; gameOverReason = 2; st = ST_GAMEOVER; stateT = 0; }
             }
             if ((int)bullets.size() > 290) bullets.erase(bullets.begin(), bullets.begin() + ((int)bullets.size() - 290));
             enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](auto &e) { return e.dead; }), enemies.end());
@@ -1339,8 +1338,8 @@ int main(int argc, char **argv) {
         // STG監査反映: Stage進行で色替え（draftIdx分岐は維持・判定不変）
         if (stageNo == 2) top = {28, 30, 58, 255};
         if (stageNo == 3) top = {48, 22, 40, 255};
-        if (draftIdx == 1 || draftIdx == 2) top = {30, 24, 50, 255};
-        if (draftIdx >= 3) top = {40, 20, 34, 255};
+        if (gs.draftIdx == 1 || gs.draftIdx == 2) top = {30, 24, 50, 255};
+        if (gs.draftIdx >= 3) top = {40, 20, 34, 255};
         if (st == ST_ENDING) top = {52, 18, 30, 255};
         if (st == ST_BOSS) top = {64, 14, 22, 255}; // BOSS-1専用STGは赤系
         TexGlow(1050, 150, 120, {50, 70, 130, 255});
@@ -1501,7 +1500,7 @@ int main(int argc, char **argv) {
             TexSolid((int)(px + shx), (int)(py - 3), W - (int)px, 6, WHITE);
             if (flash > 0) TexSolid(0, 0, W, H, Fade(WHITE, fminf(flash * 0.35f, 0.35f)));
             TexDarkPanel(0, 120, (float)W, 70, {0, 0, 0, 150});
-            jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(draftIdx + 1, 6)), W / 2, 128, 34, GOLD);
+            jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(gs.draftIdx + 1, 6)), W / 2, 128, 34, GOLD);
             // AH: 因果1行を既存帯に乗せる。紅/蒼/碧/指令のDRAFT→次STG効果。数字なし、新規絵なし
             if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 166, 18, WHITE);
         }
@@ -1516,9 +1515,9 @@ int main(int argc, char **argv) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         TexDarkPanel(0, 0, (float)W, 60, WHITE);
         jp::Text(font, "LIFE 1", 12, 8, 20, WHITE);
-        jp::Text(font, TextFormat("補給 %d", hp), 120, 8, 18, WHITE);
+        jp::Text(font, TextFormat("補給 %d", gs.hp), 120, 8, 18, WHITE);
         TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
-        TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,hp) / 100.0f, 12, WHITE);
+        TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,gs.hp) / 100.0f, 12, WHITE);
         {
             std::vector<int> s = SortedTiles(myTiles);
             float hx = 270;
@@ -1530,7 +1529,7 @@ int main(int argc, char **argv) {
             }
             for (int d = 0; d < 6; d++) {
                 float dx = W - 110 + d * 16;
-                bool done = d < std::min(draftIdx + (st == ST_TITLE ? 0 : 1), 6);
+                bool done = d < std::min(gs.draftIdx + (st == ST_TITLE ? 0 : 1), 6);
                 TexDot((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
@@ -1645,7 +1644,7 @@ int main(int argc, char **argv) {
             TexDarkPanel(0, 93, (float)W, 557, WHITE);
             TexSolid(0, 93, W, 3, GOLD);
             TexSolid(0, 650, W, 3, GOLD);
-            jp::TextC(font, TextFormat("%d/6", draftIdx + 1), W / 2, 100, 24, GOLD);
+            jp::TextC(font, TextFormat("%d/6", gs.draftIdx + 1), W / 2, 100, 24, GOLD);
             jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 128, 18, GOLD);
             int bbi = -1, bbj = -1;
             BestPair(myTiles, offer, bbi, bbj);
@@ -1711,7 +1710,7 @@ int main(int argc, char **argv) {
             // GF-1+UI3-1: 陣形帯(501-530)へ進捗3要素。配置変更せず候補牌3行目とパネルの間(開始y505)に2行固定
             // 警告(u)がある場合は進捗行を優先し、警告は下部手牌列の上余白(531-545)へ退避する
             {
-                int bc = 0; if (draftIdx >= 3) for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
+                int bc = 0; if (gs.draftIdx >= 3) for (int t : bossTiles) if (t >= 27 && t < 34) bc++;
                 bool warnOn = (bc >= 2); bool uraOn = catalogFront && !cur.ura.empty();
                 char prog[3][128]; DraftProgress(cur, prv, prog);
                 std::string line1 = std::string(prog[0]) + " | " + prog[1];
@@ -1724,7 +1723,7 @@ int main(int argc, char **argv) {
                 else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 535, 18, GOLD);
             }
             // ST-7: 前面モード時は裏役名（タンヤオ等）をそのまま出す。クリア後アンロック維持
-            // U: 警告1行。2周目以降(draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
+            // U: 警告1行。2周目以降(gs.draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
             // UI3-1: ガイド専用レーン(651-720)へ常時1行固定。帯線(650)の下に置かない
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
             // 修正(確定ボタン重なり): ボタン表示時(gate同一)は被る2行(dots/Hint y657・ガイドy682)を抑止する
@@ -1827,7 +1826,7 @@ int main(int argc, char **argv) {
                 if (!showWin && battleResult == 2) jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 350, 20, LIGHTGRAY); // GF-5: ボス役完成敗北のみ構造1行
             } else {
                 jp::TextC(font, stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
-                jp::TextC(font, TextFormat("補給 %d", hp), W / 2, 320, 20, LIGHTGRAY);
+                jp::TextC(font, TextFormat("補給 %d", gs.hp), W / 2, 320, 20, LIGHTGRAY);
             }
             }
             // UI3-3: ページ番号と決定行を帯線(y=437)の外、下部ガイドレーンへ統一
@@ -1843,8 +1842,8 @@ int main(int argc, char **argv) {
             if (endWin == 1) {
                 bool hasTen = (myForm.score >= 3000);
                 int greenCnt = 0; for (int t : myTiles) if (TileColor(t) == 2) greenCnt++;
-                if (hasTen && hp >= 50) endRank = "伝説の編隊！ (S)";
-                else if (hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
+                if (hasTen && gs.hp >= 50) endRank = "伝説の編隊！ (S)";
+                else if (gs.hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
                 else if (greenCnt >= 6) endRank = "影の暗殺者！ (C)";
                 else endRank = "満身創痍の英雄！ (B)";
                 if (rescueUsed) endRank = "満身創痍の英雄！ (B)";
@@ -1861,7 +1860,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
                 jp::TextC(font, bossForm.name.c_str(), W / 2, 320, 40, RED);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-                jp::TextC(font, TextFormat("補給 %d で帰還", hp), W / 2, 420, 22, LIGHTGRAY);
+                jp::TextC(font, TextFormat("補給 %d で帰還", gs.hp), W / 2, 420, 22, LIGHTGRAY);
             }
             if (stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, GRAY);
         }
@@ -1869,7 +1868,7 @@ int main(int argc, char **argv) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
             const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : (gameOverReason==3) ? "ボス必殺技…作戦中止" : "補給切れ…作戦中止";
             jp::TextC(font, goMsg, W / 2, 240, 56, RED);
-            jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(draftIdx + 1, 6), score), W / 2, 330, 26, WHITE);
+            jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(gs.draftIdx + 1, 6), gs.score), W / 2, 330, 26, WHITE);
             jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
         }
 
@@ -1885,8 +1884,8 @@ int main(int argc, char **argv) {
             if (st == ST_STORY && storyPage == 1 && storyT > 0.5f && !shotStory2) { SaveShot("g1_story2.png"); shotStory2 = true; }
             if (st == ST_STORY && storyPage == 2 && storyT > 0.5f && !shotStory3) { SaveShot("g1_story3.png"); shotStory3 = true; }
             if (st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { SaveShot("g1_debrief.png"); shotDebrief = true; }
-            if (st == ST_DRAFT && !shotDraft && draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
-            if (st == ST_ACTION && !shotAction && draftIdx == 0 && actionT > 0.2f) { SaveShot("g1_action.png"); shotAction = true; }
+            if (st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && draftT > 1.2f) { SaveShot("g1_draft.png"); shotDraft = true; }
+            if (st == ST_ACTION && !shotAction && gs.draftIdx == 0 && actionT > 0.2f) { SaveShot("g1_action.png"); shotAction = true; }
             if (st == ST_BOSS && !shotBossStg && stateT > 0.5f) { SaveShot("g1_bossstg.png"); shotBossStg = true; }
             if (st == ST_DISCARD && !shotDiscard1 && discardTurnsLeft == 3 && discardT > 0.2f) { SaveShot("g1_discard1.png"); shotDiscard1 = true; }
             if (st == ST_DISCARD && !shotDiscard2 && discardTurnsLeft == 2 && discardT > 0.2f) { SaveShot("g1_discard2.png"); shotDiscard2 = true; }
