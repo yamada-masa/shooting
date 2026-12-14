@@ -101,6 +101,15 @@ inline std::vector<int> Codepoints() {
     for (auto p : srcs) {
         scanFile(p);
     }
+    // C3: drama JSON narration/speech text is drawn but was outside the src scan (e.g. U+6C88 rendered as ?).
+    // Scan the same files DramaReadText can load (exe/drama/, exe/../docs/drama/, CWD docs/drama/, build/drama/ via ../).
+    const char *dramaFiles[] = {"stage1.json", "stage2.json", "stage3.json", "assets.json"};
+    const char *dramaDirs[] = {"drama/", "../docs/drama/", "../drama/"};
+    if (!exe.empty()) {
+        for (auto df : dramaFiles) for (auto dd : dramaDirs) scanFile(exe + "/" + dd + df);
+    }
+    const char *dramaCwd[] = {"docs/drama/stage1.json", "docs/drama/stage2.json", "docs/drama/stage3.json", "docs/drama/assets.json", "drama/stage1.json", "drama/stage2.json", "drama/stage3.json", "drama/assets.json"};
+    for (auto p : dramaCwd) scanFile(p);
 
     // 走査に失敗しても主要語は出るようにフォールバック
     const std::string kanji =
