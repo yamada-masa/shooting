@@ -4,7 +4,7 @@
 - 記録者: jcode（completion-docs-audit レーン／文書レーン・poodle 後継）
 - 対象: `C:\Users\mys05\project\shooting\shooting`
 - 位置付け: 本書は完成判定の正本メモであり、コードの代替ではない。完了後に hash を追記する運用とし、未完了項目を完了扱いにしない。
-- 最新 HEAD（origin/main）: 568850c（M5）。系譜は 568850c M5 > 1212d38 > 440520d S2 > 7a94d7b story > c8cda86 Q-A > b35fdf1 S6 > 1e488f8 > eeaa052 > a1c5580 g3 > f871938 g1 > 2d1bdbc g2。
+- 最新 HEAD（origin/main）: 8cab165（M2）。系譜は 8cab165 M2 > edf4edc > 104666d Quality-B > 568850c M5 > 1212d38 > 440520d S2 > 7a94d7b story > c8cda86 Q-A > b35fdf1 S6 > 1e488f8 > eeaa052 > a1c5580 g3 > f871938 g1 > 2d1bdbc g2。本書の追記対象は 104666d まで（M2 は次回追記範囲）。
 
 ## 最新 HEAD 3本の実測記録（最終値確定済み）
 
@@ -22,6 +22,7 @@ g3 は最終検証レーン（kitten/cat）で同一 seed 連続2回・4枚ハ�
 | g1 story（midbattle＋配布形JSON） | 7a94d7b | chick 実測: build／test-forms／shot12／auto seed42 実測済み（出典レーン実測）。配布形 JSON 読み込み（exe 相対）を含む。本レーンの独立再実測基点は下記 M5（568850c）であり、本行は出典レーン実測の転記 |
 | g1 S2 | 440520d | chick 実測の転記に加え、注記として「shot 10/12 で DEBRIEF 付近ハング、M5 で 12/12 再確認」を記録する。flyDur safety valve（XP 補填で DRAFT 発火）を含む。本レーンの独立再実測基点は下記 M5 |
 | g1 M5 | 568850c | 隔離 worktree（status_m5_wt、detached 568850c）で独立再実測: build 成功（game_side Linking完了・エラーなし）／test-forms ALL OK（EXIT0）／shot seed42 12/12 1280x720（PNG寸法12枚とも確認・export失敗なし）／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=261.20, ending B=3（fail=0, C=0, A=0, S=0）。coordinator 転記の chick 実測（build OK／test-forms ALL OK／shot 12/12／auto3 runs=3 rescue=6 rescueStage2=3 ending B=3）と一致 |
+| g1 Quality-B | 104666d | chick 報告: build OK／test-forms ALL OK／shot 12/12／auto3 seed42 runs=3 rescue=6 rescueStage2=3 ending B=3。隔離 worktree（status_qb_wt、detached 104666d）で独立再実測し再実測一致を確認: build 成功（game_side Linking完了・エラーなし）／test-forms ALL OK（EXIT0）／shot seed42 12枚 1280x720（PNG寸法12枚とも確認・export失敗なし）／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=261.20, ending B=3（fail=0, C=0, A=0, S=0）。不一致・差異なし。残件リスト（品質B2）: タイトル16px GRAY、HUD 18px GRAY、戦闘中設置雷16px、DISCARD 予測16px YELLOW |
 
 ## 完成定義
 
@@ -114,6 +115,8 @@ g3 は最終検証レーン（kitten/cat）で同一 seed 連続2回・4枚ハ�
 - g2 危機ギミック: 同上。旧試作仕様の細部であり、完成必須からは分離する。
 - `.gitignore` への HOLD 群追加: HOLD 未追跡群を ignore へ追加する作業は本件の完成判定から分離する。HOLD 群自体は dolphin #12 で分類 C（人間確認のみ）であり、追加作業の要否も含め完成扱いにしない。
 - g2/g3 の証明手段不足: g2/g3 に --auto／--test-forms が無いことは「証明手段の不足」として残件に残す。合格ライン裁定（g3 --auto 合格ライン含む）が前提のため即実装しない。なお g3 の shot 4枚（1280x720・2回ハッシュ一致）は a1c5580 の flamingo 実測と最終検証（kitten/cat）の最終実測で確定済みである。
+- g1_gameover.png 未生成の留保（568850c 隔離検証・cat）: shot seed42 の12枚は ending 到達の12種（title/story/story2/story3/debrief/draft/action/bossstg/discard1/discard2/special/ending）であり g1_gameover.png は未生成。撮影コードは raylib_proto/src/g1_side.cpp:1946（ST_GAMEOVER→ScreenSaveShot）に存在するが、seed42 shot 経路では ENDING 到達で break し GAMEOVER に到達しなかったため。GAMEOVER 経路の目視確認は残件とし完成断定しない。
+- B棚卸し10項目（bug、要約転記）: (1) S1 は ACTION 廃止／演出形化の別系統であり現行仕様への直接適用は B。(2) S4 は ending/gameover 着地済みで欠落3名のみ B。(3) M1 は表示着地済みで fx 適用のみ B。(4) M4 は dodgeT/cmdStock/共鳴/背後敵の4種固有挙動が B。(5) DRAMA は推奨既定着地で裁定記録が B（地の文3件は正本に定義なし）。(6) g3 分類 B。(7) V/GF/G2 群は B。(8) M2/M3 は数値部分のみ B。(9) SG-4 合格ライン等は既存 B のまま。(10) 品質B2残件（タイトル16px GRAY、HUD 18px GRAY、戦闘中設置雷16px、DISCARD 予測16px YELLOW）は B8cab165 以降の追記範囲に残す。各項目の file:line 根拠は bug 棚卸し報告を正とし、本書では要約のみを残す（既存の残件明記と矛盾しない範囲）。
 
 ## HOLD 未追跡群への非接触
 
@@ -129,6 +132,7 @@ HOLD 未追跡群には接触しない。本書作成にあたってコード編
 - g1 Q-A（牌1行ソート）: c8cda86／隔離実測 build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59
 - g1 story: 7a94d7b／chick 実測 build／test-forms／shot12／auto seed42 実測済み（midbattle＋配布形JSON）。本レーンの独立再実測基点は M5（568850c）
 - g1 S2: 440520d／chick 実測の転記。注記「shot 10/12 で DEBRIEF 付近ハング、M5 で 12/12 再確認」。本レーンの独立再実測基点は M5（568850c）
-- g1 M5: 568850c／隔離再実測 build 成功／test-forms ALL OK（EXIT0）／shot seed42 12/12 1280x720／auto seed42 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% clearAvgSec=261.20 ending B=3（fail=0）
+- g1 M5: 568850c／隔離再実測 build 成功／test-forms ALL OK（EXIT0）／shot seed42 12/12 1280x720／auto seed42 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% clearAvgSec=261.20 ending B=3（fail=0）。cat 隔離検証では build EXIT0 75.3s・test-forms 17件 ALL OK・shot 12枚1280x720・auto SUMMARY原文（runs=3 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% death hit=0 supply=0 boss=0 clearAvgSec=261.20 ending fail=0 B=3 C=0 A=0 S=0）を確認。留保: g1_gameover.png は未生成（撮影コード raylib_proto/src/g1_side.cpp:1946 に存在、seed42経路では到達せず）
+- g1 Quality-B: 104666d／chick報告 build OK／test-forms ALL OK／shot 12/12／auto3 seed42 runs=3 rescue=6 rescueStage2=3 ending B=3。隔離再実測一致（build成功／test-forms ALL OK／shot12枚1280x720／auto seed42 rescue=6 rescueRate100.0% clearAvgSec261.20 ending B=3）。差異なし。残件（品質B2）: タイトル16px GRAY、HUD 18px GRAY、戦闘中設置雷16px、DISCARD予測16px YELLOW
 - SG-4 集計の定義是正（A）: f871938 の auto seed42 集計値（rescueRate=100.0% 等）を記録済み。ただし SG-4 合格ライン自体（B）は残件であり、完成断定しない。
 - 人間裁定必須の残件: SG-4 合格ライン、S3／M1、g3 分類 B、DRAMA R1-R8 等は完成断定せず残件として明記する。
