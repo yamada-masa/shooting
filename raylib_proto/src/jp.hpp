@@ -104,7 +104,7 @@ inline std::vector<int> Codepoints() {
     // C3: drama JSON narration/speech text is drawn but was outside the src scan (e.g. U+6C88 rendered as ?).
     // Scan the same files DramaReadText can load (exe/drama/, exe/../docs/drama/, CWD docs/drama/, build/drama/ via ../).
     const char *dramaFiles[] = {"stage1.json", "stage2.json", "stage3.json", "assets.json"};
-    const char *dramaDirs[] = {"drama/", "../docs/drama/", "../drama/"};
+    const char *dramaDirs[] = {"drama/", "../docs/drama/", "../drama/", "", "../"}; // C3b: last two mirror DramaReadText "" and "../" (exe-direct / exe-parent bare filenames)
     if (!exe.empty()) {
         for (auto df : dramaFiles) for (auto dd : dramaDirs) scanFile(exe + "/" + dd + df);
     }
