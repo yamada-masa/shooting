@@ -1606,7 +1606,7 @@ int main(int argc, char **argv) {
             }
             // UI3-3: ページ番号と決定行を帯線(y=457)の外、下部ガイドレーンへ統一
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
-            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 660, 18, GRAY);
+            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 660, 20, WHITE);
             jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
         }
 
@@ -1726,8 +1726,8 @@ int main(int argc, char **argv) {
                 char prog[3][128]; DraftProgress(cur, prv, prog);
                 std::string line1 = std::string(prog[0]) + " | " + prog[1];
                 char lb[256]; snprintf(lb, sizeof(lb), "%s | %s", line1.c_str(), prog[2]);
-                jp::TextC(font, line1.c_str(), W / 2, 504, 18, GOLD);
-                jp::TextC(font, prog[2], W / 2, 524, 18, WHITE);
+                jp::TextC(font, line1.c_str(), W / 2, 504, 20, GOLD);
+                jp::TextC(font, prog[2], W / 2, 524, 20, WHITE);
                 (void)lb;
                 if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 535, 18, RED); }
                 else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 535, 18, GOLD);
@@ -1745,7 +1745,8 @@ int main(int argc, char **argv) {
                     jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, gs.offer).c_str()), W / 2, 657, 18, GOLD);
                 }
             } else {
-                jp::TextC(font, TextFormat("-%d", lastDrain + lastExtra), W / 2, 657, 18, YELLOW);
+                TexSolid(W / 2 - 110, 653, 220, 30, {0, 0, 0, 160});
+                jp::TextC(font, TextFormat("補給 -%d", lastDrain + lastExtra), W / 2, 657, 20, YELLOW);
             }
             // 修正(確定ボタン): 通常プレイのみ。shot/autoでは出さない（撮影構図を変えない）
             // 矩形は入力側と同一: x=W/2-110, y=656, w=220, h=44（ガイドレーン帯653-720の内側）
@@ -1843,7 +1844,7 @@ int main(int argc, char **argv) {
             }
             // UI3-3: ページ番号と決定行を帯線(y=437)の外、下部ガイドレーンへ統一
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
-            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 660, 18, GRAY);
+            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 660, 20, WHITE);
             jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
         }
 
@@ -1862,10 +1863,11 @@ int main(int argc, char **argv) {
                 jp::TextC(font, endRank, W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-                jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 18, GRAY);
+                TexSolid(W / 2 - 260, 386, 520, 56, {0, 0, 0, 150});
+                jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 20, WHITE);
                 // H: ENDING通算1行。図鑑の答え合わせは1行のみ
-                if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 412, 18, GOLD);
-                else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 412, 18, GRAY);
+                if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 412, 20, GOLD);
+                else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 412, 20, WHITE);
                 { int pop = 0, mm = discoveredMask; while (mm) { pop += mm & 1; mm >>= 1; } jp::TextC(font, TextFormat("図鑑 %d/11", pop), W / 2, 458, 18, GOLD); }
                 if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 436, 22, SKYBLUE);
             } else {
@@ -1874,7 +1876,7 @@ int main(int argc, char **argv) {
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
                 jp::TextC(font, TextFormat("補給 %d で帰還", gs.hp), W / 2, 420, 22, LIGHTGRAY);
             }
-            if (gs.stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, GRAY);
+            if (gs.stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, WHITE);
         }
         if (gs.st == ST_GAMEOVER) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
