@@ -4,7 +4,7 @@
 - 記録者: jcode（completion-docs-audit レーン／文書レーン・poodle 後継）
 - 対象: `C:\Users\mys05\project\shooting\shooting`
 - 位置付け: 本書は完成判定の正本メモであり、コードの代替ではない。完了後に hash を追記する運用とし、未完了項目を完了扱いにしない。
-- 最新 HEAD（origin/main）: a1c5580（g3）。系譜は a1c5580 g3 > f871938 g1 > 2d1bdbc g2（祖先関係を隔離 worktree で確認済み）。
+- 最新 HEAD（origin/main）: 1e488f8（文書）。系譜は 1e488f8 > eeaa052 > a1c5580 g3 > f871938 g1 > 2d1bdbc g2。S6/Q-A 以降は本書の追記コミットで記録する。
 
 ## 最新 HEAD 3本の実測記録（最終値確定済み）
 
@@ -17,6 +17,8 @@ g3 は最終検証レーン（kitten/cat）で同一 seed 連続2回・4枚ハ�
 | g2 | 2d1bdbc | build 成功／shot 4枚 1280x720（seed 12345） |
 | g1 | f871938 | build EXIT0／test-forms 17 ALL OK／shot 12／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=269.59 |
 | g3 | a1c5580 | build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み） |
+| g1 S6 | b35fdf1 | 隔離 worktree（status_qa_wt、detached c8cda86）で独立実測: build 成功（game_side Linking完了・エラーなし）／test-forms 17 ALL OK／shot seed42 12枚 1280x720（g1 台帳12枚）／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=269.59。下記 Q-A と同一基点の実測であり、S6 単独の差分実測ではない（系譜上 S6=b35fdf1 → Q-A=c8cda86） |
+| g1 Q-A（牌1行ソート） | c8cda86 | 上記と同一の隔離実測（build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59）。本レーンの独立実測基点は c8cda86 |
 
 ## 完成定義
 
@@ -120,5 +122,7 @@ HOLD 未追跡群には接触しない。本書作成にあたってコード編
 - g2: 2d1bdbc／build 成功／shot 4枚 1280x720 seed12345
 - README 現行化: 39d3077
 - g3: a1c5580／build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み）。
+- g1 S6: b35fdf1／隔離実測（基点 c8cda86）build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59（Q-A と同一基点の実測。S6 単独差分ではない）
+- g1 Q-A（牌1行ソート）: c8cda86／隔離実測 build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59
 - SG-4 集計の定義是正（A）: f871938 の auto seed42 集計値（rescueRate=100.0% 等）を記録済み。ただし SG-4 合格ライン自体（B）は残件であり、完成断定しない。
 - 人間裁定必須の残件: SG-4 合格ライン、S3／M1、g3 分類 B、DRAMA R1-R8 等は完成断定せず残件として明記する。
