@@ -349,7 +349,7 @@ int main(int argc, char **argv) {
     // rescue=Stage2救済発動回数、death[1..3]=gameOverReason別、clearTimeSum/count=Ending到達時のtimeAcc平均
     int autoStageSeen[4] = {0,0,0,0}, autoStageWin[4] = {0,0,0,0};
     int autoEnding[5] = {0,0,0,0,0}; // 0=fail 1=B 2=C 3=A 4=S 相当（END画rank判定の近似: gs.score/gs.hp）
-    int autoRescue = 0, autoDeath[4] = {0,0,0,0};
+    int autoRescue = 0, autoRescueStage2 = 0, autoDeath[4] = {0,0,0,0}; // SG-4 collect fix: rescueStage2 numerator, denominator=stage2 seen
     double autoClearSum = 0.0; int autoClearCount = 0;
     int autoRun = 0; bool autoCountedStage[4] = {false,false,false,false}; bool autoCountedEnd = false;
     auto autoTick = [&]() {
@@ -357,7 +357,7 @@ int main(int argc, char **argv) {
         if (gs.stageNo >= 1 && gs.stageNo <= 3 && !autoCountedStage[gs.stageNo] && (gs.st == ST_DEBRIEF || gs.st == ST_ENDING || gs.st == ST_GAMEOVER)) {
             autoCountedStage[gs.stageNo] = true; autoStageSeen[gs.stageNo]++;
             if (showWin) autoStageWin[gs.stageNo]++;
-            if (rescueUsed) autoRescue++;
+            if (rescueUsed) { autoRescue++; if (gs.stageNo == 2) autoRescueStage2++; }
         }
     };
     auto autoFinishRun = [&]() {
@@ -383,7 +383,7 @@ int main(int argc, char **argv) {
         rng.seed(seedVal + (uint32_t)autoRun);
         gs.stageNo = 1; stgFree = false; mahjongFree = false; titleCursor = 0;
         gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false;
-        gs.st = ST_TITLE; gs.stateT = 0; gs.frame = 50;
+        gs.st = ST_TITLE; gs.stateT = 0; gs.frame = 50; gs.paused = false;
     };
     auto autoPrintSummary = [&]() {
         if (!autoMode) return;
@@ -391,7 +391,7 @@ int main(int argc, char **argv) {
         printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun + 1, seedVal);
         for (int s = 1; s <= 3; s++) printf(" stage%d seen=%d win=%d rate=%.1f%%\n", s, autoStageSeen[s], autoStageWin[s], autoStageSeen[s] ? 100.0 * autoStageWin[s] / autoStageSeen[s] : 0.0);
         printf(" ending fail=%d B=%d C=%d A=%d S=%d\n", autoEnding[0], autoEnding[1], autoEnding[2], autoEnding[3], autoEnding[4]);
-        printf(" rescue=%d death hit=%d supply=%d boss=%d\n", autoRescue, autoDeath[1], autoDeath[2], autoDeath[3]);
+        printf(" rescue=%d rescueStage2=%d stage2Seen=%d rescueRate=%.1f%% death hit=%d supply=%d boss=%d\n", autoRescue, autoRescueStage2, autoStageSeen[2], autoStageSeen[2] ? 100.0 * autoRescueStage2 / autoStageSeen[2] : 0.0, autoDeath[1], autoDeath[2], autoDeath[3]);
         printf(" clearAvgSec=%s\n", autoClearCount ? TextFormat("%.2f", autoClearSum / autoClearCount) : "n/a");
         fflush(stdout);
     };
@@ -446,6 +446,7 @@ int main(int argc, char **argv) {
         // ST-1: Stage開始時はSTORY導入を挟む。TITLE直後はstageNo=1から。
         // HP/手持ちはStage継続（全3話通算）。初回のみ初期化は呼び出し側でstageNo==1かつdraftIdx==0の時に行う
         gs.stateT = 0; storyT = 0; storyPage = 0;
+        gs.paused = false;
         gs.st = ST_STORY;
     };
 
@@ -608,10 +609,12 @@ int main(int argc, char **argv) {
     };
 
     while (!WindowShouldClose()) {
-        if (hasBgm) UpdateMusicStream(bgm);
+        if (!shotMode && !autoMode && pad::Pause()) gs.paused = !gs.paused;
+        if (hasBgm && !gs.paused) UpdateMusicStream(bgm);
         // SG-4 Part1: autoModeは固定dt=1/60で更新を進める（GetFrameTimeは上限解除後に暴れうるため使わない）。通常/shotは従来の実dt維持。
         float rawDt = autoMode ? (1.0f / 60.0f) : GetFrameTime();
         if (rawDt > 0.05f) rawDt = 0.05f;
+        if (gs.paused) rawDt = 0; // pause freeze: stateT/timeAcc/flash/hitSlow/shake/cool all derive from rawDt
         gs.frame++;
         float timeScale = (gs.st == ST_DRAFT) ? 0.05f : (hitSlowT > 0 ? 0.25f : 1.0f);
         float dt = rawDt * timeScale;
@@ -633,6 +636,7 @@ int main(int argc, char **argv) {
 
         if ((shotMode || autoMode) && gs.st == ST_TITLE && gs.frame >= 50) { gs.stageNo = 1; storyT = 0; gs.stateT = 0; gs.st = ST_STORY; }
 
+        if (!gs.paused) {
         // ===== 更新 =====
         if (gs.st == ST_TITLE) {
             titleT += rawDt;
@@ -857,9 +861,9 @@ int main(int argc, char **argv) {
                         Vector2 mp = ScreenMouse();
                         for (int i = 0; i < 9; i++) {
                             int col = i % 3, row = i / 3;
-                            float cw2 = 150, ch2 = 120;
-                            float ox = W / 2 - 240, oy = 190;
-                            float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 14);
+                            float cw2 = 132, ch2 = 94;
+                            float ox = W / 2 - (cw2 * 3 + 32) / 2, oy = 170;
+                            float x0 = ox + col * (cw2 + 16), y0 = oy + row * (ch2 + 20);
                             if (mp.x >= x0 && mp.x <= x0 + cw2 && mp.y >= y0 && mp.y <= y0 + ch2) {
                                 gs.cursor = i;
                                 if (!gs.picked[i] && gs.pickCount < 2) { gs.picked[i] = true; gs.pickCount++; }
@@ -1304,6 +1308,7 @@ int main(int argc, char **argv) {
             parts.erase(std::remove_if(parts.begin(), parts.end(), [](auto &p) { return p.life <= 0; }), parts.end());
         }
 
+        } // paused中は更新を止め描画のみ継続
         // ================= 描画 =================
         // SG-4 Part1: autoModeはBeginDrawing..EndDrawingを丸ごとスキップして高速化する（窓は存在するが描画しない）。
         // shotMode/videoModeは通常通り描画される。なお描画内shake rng消費は消える（裁定A受入済み）。
@@ -1726,9 +1731,9 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "2枚選択済み", W / 2, by + 28, 16, WHITE);
             }
             if (!btnShow) {
-                if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定 | B/X: 解除"), W / 2, 682, 20, GOLD);
-                else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（残り%d）", skillFull), W / 2, 682, 20, WHITE);
-                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定 | B/X: 解除 | B/X: 全体リロード（なし）", W / 2, 682, 20, WHITE);
+                if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定"), W / 2, 682, 20, GOLD);
+                else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（残り%d）", skillFull), W / 2, 682, 20, WHITE);
+                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（なし）", W / 2, 682, 20, WHITE);
             }
         }
 
@@ -1852,6 +1857,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
         }
 
+        if (gs.paused) { TexSolid(0, 0, W, H, {0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); jp::TextC(font, "P / START: 再開", W / 2, 390, 20, LIGHTGRAY); }
         // P0 outfit: SHOT footer OFF
         ScreenEndDraw();
         } // SG-4 Part1: autoMode描画スキップの閉じ（if (!autoMode)）

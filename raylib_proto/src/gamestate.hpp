@@ -42,4 +42,5 @@ struct GameState {
     int cmdStock = 0;
     float freezeT = 0;
     int barrierStock = 0;
+    bool paused = false;
 };
