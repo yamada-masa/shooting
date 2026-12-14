@@ -37,8 +37,7 @@ struct GameState {
     int shieldCharges = 0; float shieldRegenT = 0;
     float turretT = 0;
     float rearSpawnT = 6.0f, rearWarnT = 0; bool rearReady = false;
-    int atkBoost = 0;
-    float shieldT = 0, dodgeT = 0;
+    float dodgeT = 0;
     int cmdStock = 0;
     bool paused = false;
 };

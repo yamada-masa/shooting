@@ -475,7 +475,7 @@ int main(int argc, char **argv) {
             gs.myTiles.clear(); gs.bossTiles.clear(); gs.thirdTiles.clear(); gs.allyTiles.clear();
             for (int i = 0; i < 2; i++) { gs.myTiles.push_back(drawWall()); gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         }
-        gs.atkBoost = 0; gs.shieldT = 0; gs.dodgeT = 0;
+        gs.dodgeT = 0;
         // T2: ボス循環の初期化。Stage開始時は非循環
         bossLoopActive = false; bossKo = false;
         // FB対応: ボス実体化の初期化。Stage毎に旗艦が戦場にいる
@@ -512,7 +512,7 @@ int main(int argc, char **argv) {
         gs.stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
         lastMsg = "";
         // STG長め: 開始時リセット (12-18秒の間で調整、実機は14秒)
-        gs.atkBoost = 0; gs.shieldT = 0; gs.dodgeT = 0;
+        gs.dodgeT = 0;
         gs.st = ST_FLY;
     };
 
@@ -602,11 +602,9 @@ int main(int argc, char **argv) {
         }
         lastExtra = 0;
         // 相互干渉: 取った色で次のSTG挙動を変える (見た目だけでなく戦果に効く)
-        gs.atkBoost = reds;      // 紅: 次FLYの攻撃強化
-        gs.shieldT = 6.0f + blus * 2.0f;   // 蒼: 障壁で被弾軽減タイマ (STG中持続)
         gs.dodgeT = 6.0f + grns * 2.0f;    // 碧: 回避と回収率上昇タイマ
         gs.cmdStock += cmds; // 指令はボム備蓄
-        if (reds >= 2) { lastExtra = 4; gs.hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！攻撃強化！"; }
+        if (reds >= 2) { lastExtra = 4; gs.hp -= lastExtra; lastMsg = "紅連動で補給を多めに消費！"; }
         else if (blus >= 2) { gs.hp = std::min(100, gs.hp + 8); lastMsg = "蒼連動で障壁展開！小回復！"; }
         else if (grns >= 2) { lastMsg = "碧連動で機動上昇！回収率上昇！"; }
         else if (cmds >= 1) { lastMsg = "指令で次配置を変更！布陣片を2枚確保！"; }
@@ -734,12 +732,9 @@ int main(int argc, char **argv) {
             if (gs.shootT <= 0 && (int)bullets.size() < 280) {
                 gs.shootT = 0.12f;
                 // 紅=火力: 弾数と弾速が上がる 碧=磁力で回収寄せは別処理
-                int extra = std::min(gs.atkBoost, 2);
-                bullets.push_back({gs.px + 30, gs.py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({gs.px + 30, gs.py - 2, 760 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({gs.px + 10, gs.py - 14, 700, -40});
                 if ((int)gs.myTiles.size() >= 6) bullets.push_back({gs.px + 10, gs.py + 12, 700, 40});
-                if (extra >= 1) bullets.push_back({gs.px + 30, gs.py + 2, 820, 0});
-                if (extra >= 2) bullets.push_back({gs.px + 10, gs.py - 24, 720, -60});
                 // 指令=ボム: たまに全体攻撃 (所持数に応じて)
                 if (gs.cmdStock > 0 && gs.frame % 240 == 0) {
                     gs.cmdStock--;
@@ -813,7 +808,8 @@ int main(int argc, char **argv) {
                     bool lower = (rng() % 2 == 0);
                     float ey = lower ? (float)H - 140.0f : 140.0f;
                     float rvy = lower ? -110.0f : 110.0f;
-                    int k = rng() % 3;
+                    int slot = rng() % 3; // M4-A3: rng draws kept at 2 (lower + slot). slot0=scout(k0,hp1), slot1=sweeper(k2,hp2; rvy kept, kind2 sine overrides y), slot2=lancer/carrier shared draw(k1,hp3); lancer/carrier split is B-class
+                    int k = (slot==0)?0:(slot==1)?2:1;
                     float hpv = (k==1)?3:(k==2)?2:1;
                     addEnemy({-40.0f, ey, 150.0f, hpv, hpv, k, 0, false, rvy});
                     // WPN-3D: 指令4所持時、背後出現の瞬間に反撃弾1発（左端→背後敵へ、vx=-600）。出現1回につき1発、連射なし
@@ -825,7 +821,6 @@ int main(int argc, char **argv) {
                 if (gs.rearSpawnT <= 0) { gs.rearSpawnT = 6.0f; gs.rearReady = true; } // STG9-2: 満了を保持し、前方スポーン時に抽選（落選でもリセットしない）
               }
             }
-            if (gs.shieldT > 0) gs.shieldT -= rawDt;
             if (gs.dodgeT > 0) gs.dodgeT -= rawDt;
             // WPN-3A/3B/3C: 指令1-3所持時の常設最小形（FLYのみ・cmdStockボムは不変）
             {
@@ -1062,12 +1057,9 @@ int main(int argc, char **argv) {
             gs.shootT -= dt;
             if (gs.shootT <= 0 && (int)bullets.size() < 280) {
                 gs.shootT = 0.12f;
-                int extra = std::min(gs.atkBoost, 2);
-                bullets.push_back({gs.px + 30, gs.py - 2, 760 + extra * 60 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
+                bullets.push_back({gs.px + 30, gs.py - 2, 760 + (std::find(gs.myTiles.begin(), gs.myTiles.end(), 4) != gs.myTiles.end() ? 100 : 0), 0});
                 bullets.push_back({gs.px + 10, gs.py - 14, 700, -40});
                 if ((int)gs.myTiles.size() >= 6) bullets.push_back({gs.px + 10, gs.py + 12, 700, 40});
-                if (extra >= 1) bullets.push_back({gs.px + 30, gs.py + 2, 820, 0});
-                if (extra >= 2) bullets.push_back({gs.px + 10, gs.py - 24, 720, -60});
                 // 指令=ボム:専用STGではボス直撃(所持数に応じて)
                 if (gs.cmdStock > 0 && gs.frame % 240 == 0) {
                     gs.cmdStock -= 5;
@@ -1128,7 +1120,6 @@ int main(int argc, char **argv) {
                     }
                 }
             }
-            if (gs.shieldT > 0) gs.shieldT -= rawDt;
             if (gs.dodgeT > 0) gs.dodgeT -= rawDt;
             gs.capT -= dt * (gs.dodgeT > 0 ? 1.5f : 1.0f);
             if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
@@ -1394,7 +1385,8 @@ int main(int argc, char **argv) {
 
         // 背景ゲージ SPEED/MISSILE 等（STG監査反映: 取得色の効果に連動点灯。判定不変）
         const char *gauge[5] = {"SPEED", "MISSILE", "DOUBLE", "LASER", "OPTION"};
-        bool litG[5] = {gs.dodgeT > 0, gs.atkBoost >= 1, (int)gs.myTiles.size() >= 6, gs.cmdStock > 0, gs.shieldT > 0};
+        bool hasRedG = false; for (int tile : gs.myTiles) if (TileColor(tile) == 0) { hasRedG = true; break; }
+        bool litG[5] = {gs.dodgeT > 0, hasRedG, (int)gs.myTiles.size() >= 6, gs.cmdStock > 0, gs.shieldCharges > 0};
         for (int i = 0; i < 5; i++) {
             // 実機の見た目: 効果連動で段階点灯
             bool lit = litG[i];
