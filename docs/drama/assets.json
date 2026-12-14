@@ -11,6 +11,11 @@
       "path": "raylib_proto/assets/img/bg_nebula.png",
       "exists": true,
       "note": "星雲背景。2話・3話で使用。"
+    },
+    "bg_void_core": {
+      "path": "raylib_proto/assets/img/bg_void_core.png",
+      "exists": true,
+      "note": "虚空コア背景。3話で使用（stage JSON未参照のため未使用）。"
     }
   },
   "characters": {
@@ -21,7 +26,8 @@
         "normal": "raylib_proto/assets/img/op_rina_normal.png",
         "smile": "raylib_proto/assets/img/op_rina_smile.png",
         "angry": "raylib_proto/assets/img/op_rina_angry.png",
-        "sad": "raylib_proto/assets/img/op_rina_sad.png"
+        "sad": "raylib_proto/assets/img/op_rina_sad.png",
+        "serious": "raylib_proto/assets/img/rina_serious.png"
       }
     },
     "rival": {
@@ -29,7 +35,8 @@
       "exists": true,
       "expressions": {
         "normal": "raylib_proto/assets/img/rival_normal.png",
-        "angry": "raylib_proto/assets/img/rival_angry.png"
+        "angry": "raylib_proto/assets/img/rival_angry.png",
+        "smile": "raylib_proto/assets/img/rival_smile.png"
       }
     }
   },
@@ -84,11 +91,6 @@
         "status": "TODO",
         "path": null,
         "prompt": "要塞本丸の内部背景。厚い装甲壁、赤い警報灯、無数の砲塔シルエット、奥に双子管制AIの巨大モニター。暗色SF、シネマティック、16:9、テキストなし。"
-      },
-      "bg_void_core": {
-        "status": "TODO",
-        "path": null,
-        "prompt": "虚空コアの背景。星の墓場の中心に脈打つ巨大な黒紫の球体、吸い込まれる数字の光条、破片が周回する。暗色SF、シネマティック、16:9、テキストなし。"
       }
     },
     "characters": {
@@ -106,13 +108,6 @@
         "status": "TODO",
         "path": null,
         "prompt": "中枢人格の顔グラ。ライバルの赤軍服と融合した機械人格、黒紫の亀裂、光る瞳、人間の輪郭が崩れかけている。表情差分: angry。正面バストアップ、透過PNG、テキストなし。"
-      }
-    },
-    "expressions": {
-      "rina_serious": {
-        "status": "TODO",
-        "path": null,
-        "prompt": "リナの真剣表情差分。銀髪パイロットスーツ、眉をわずかに寄せ、口元を結ぶ。既存 op_rina_normal.png と同じ構図・照明で追加生成。透過PNG、テキストなし。"
       }
     },
     "bgm": {

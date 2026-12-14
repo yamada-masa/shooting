@@ -47,18 +47,20 @@ struct FloatText { float x, y, life; std::string s; Color c; };
 // ---- DRAMA-1 Slice1b: テクスチャ解決 + DEBRIEF描画ヘルパー ----
 // 推奨既定で実装（Claude裁定後にloader-design §5差し替え点で追随）。
 // DramaFaceTex: 既存6枚の再利用のみ（R6: 新規ロードなし・昇格なし）。todo/未登録はhas=false（キャラを描かずテキストは描く）。
-static Texture2D DramaFaceTex(const char *id, const char *expr, bool &has, Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry) {
+static Texture2D DramaFaceTex(const char *id, const char *expr, bool &has, Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry, Texture2D texRinaSerious, bool hasRinaSerious, Texture2D texRivalSmile, bool hasRivalSmile) {
     has = false;
     if (!id || !expr) return Texture2D{0};
     if (strcmp(id, "rina") == 0) {
         if (strcmp(expr, "smile") == 0 && hasRinaSmile) { has = true; return texRinaSmile; }
         if (strcmp(expr, "angry") == 0 && hasRinaAngry) { has = true; return texRinaAngry; }
         if (strcmp(expr, "sad") == 0 && hasRinaSad) { has = true; return texRinaSad; }
+        if (strcmp(expr, "serious") == 0 && hasRinaSerious) { has = true; return texRinaSerious; }
         if (strcmp(expr, "normal") == 0 && hasRina) { has = true; return texRina; }
         return Texture2D{0};
     }
     if (strcmp(id, "rival") == 0) {
         if (strcmp(expr, "angry") == 0 && hasRivalAngry) { has = true; return texRivalAngry; }
+        if (strcmp(expr, "smile") == 0 && hasRivalSmile) { has = true; return texRivalSmile; }
         if (strcmp(expr, "normal") == 0 && hasRival) { has = true; return texRival; }
         return Texture2D{0};
     }
@@ -66,20 +68,21 @@ static Texture2D DramaFaceTex(const char *id, const char *expr, bool &has, Textu
 }
 // DramaBgTex [R3差し替え点]: 推奨既定=JSON優先。bg_space_rich→texBg（既存）, bg_nebula→texNebula（新規ロード）, それ以外→has=false。
 // texBgは上書きしない（毎フレーム背景に影響させず、DEBRIEF描画時のみdraw-localで使う）。覆った場合は常にtexBgへ短絡させるだけ。
-static Texture2D DramaBgTex(const char *bgId, bool &has, Texture2D texBg, bool hasBg, Texture2D texNebula, bool hasNebula) {
+static Texture2D DramaBgTex(const char *bgId, bool &has, Texture2D texBg, bool hasBg, Texture2D texNebula, bool hasNebula, Texture2D texBgVoidCore, bool hasBgVoidCore) {
     has = false;
     if (!bgId) return Texture2D{0};
     if (strcmp(bgId, "bg_nebula") == 0 && hasNebula) { has = true; return texNebula; }
     if (strcmp(bgId, "bg_space_rich") == 0 && hasBg) { has = true; return texBg; }
+    if (strcmp(bgId, "bg_void_core") == 0 && hasBgVoidCore) { has = true; return texBgVoidCore; }
     return Texture2D{0};
 }
 // DramaDrawChars: chars[]をpos別に描画（R7既定=chars通り表示。rival非表示にする場合はここにidフィルタ1条件を足す差し替え点）。
 static void DramaDrawChars(const DramaScene &sc, bool allowRival,
-    Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry) {
+    Texture2D texRina, bool hasRina, Texture2D texRinaSmile, bool hasRinaSmile, Texture2D texRinaAngry, bool hasRinaAngry, Texture2D texRinaSad, bool hasRinaSad, Texture2D texRival, bool hasRival, Texture2D texRivalAngry, bool hasRivalAngry, Texture2D texRinaSerious, bool hasRinaSerious, Texture2D texRivalSmile, bool hasRivalSmile) {
     (void)allowRival; // R7差し替え点: rival非表示ならここで char.id=="rival" を弾く（現行JSONデブリーフ2はrinaのみのため見た目不変=制御）
     for (auto &ch : sc.chars) {
         bool has = false;
-        Texture2D t = DramaFaceTex(ch.id.c_str(), ch.expr.c_str(), has, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+        Texture2D t = DramaFaceTex(ch.id.c_str(), ch.expr.c_str(), has, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
         if (!has || t.id == 0 || t.height <= 0) continue;
         float rh = 220;
         float rw = rh * t.width / (float)t.height;
@@ -1490,7 +1493,7 @@ int main(int argc, char **argv) {
             const DramaScene *midScene = (midStage && gDramaOk[gs.stageNo - 1]) ? DramaFindScene(*midStage, "midbattle", 1) : nullptr;
             if (midScene) {
                 TexSolid(0, 520, W, 160, {0, 0, 0, 160}); // QD: band 520-680 (was 520-660) so all lines + close hint fit inside
-                DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+                DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
                 DramaDrawLines(*midScene, font, W / 2, 552, 28); // QD: start 588->552, dy 34->28 (rows 552/580/608, narration bands 546-640)
                 jp::TextC(font, "決定で閉じる", W / 2, 654, 18, GOLD); // QD: below last row band, inside band (was y630 overlapping row2)
             }
@@ -1600,7 +1603,7 @@ int main(int argc, char **argv) {
             bool useJsonStory = storyStage && gDramaOk[gs.stageNo - 1] && storyScene != nullptr;
             if (useJsonStory && storyScene) {
                 bool hasSb = false;
-                Texture2D sbTex = DramaBgTex(storyScene->bg.c_str(), hasSb, texBg, hasBg, texNebula, hasNebula);
+                Texture2D sbTex = DramaBgTex(storyScene->bg.c_str(), hasSb, texBg, hasBg, texNebula, hasNebula, texBgVoidCore, hasBgVoidCore);
                 if (hasSb) TexDraw(sbTex, 0, 0, (float)W, (float)H, Fade(WHITE, 0.45f));
             }
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
@@ -1610,7 +1613,7 @@ int main(int argc, char **argv) {
             const char *stageName = (gs.stageNo == 1) ? "1話:前衛艦隊突破" : (gs.stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (gs.stageNo == 1) ? "巡洋艦長" : (gs.stageNo == 2) ? "双子管制AI" : "中枢人格";
             if (useJsonStory && storyScene) {
-                DramaDrawChars(*storyScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+                DramaDrawChars(*storyScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
             } else {
             Texture2D rinaFace = texRina; bool hrFace = hasRina;
             if (storyPage == 1 && hasRinaSerious) { rinaFace = texRinaSerious; hrFace = true; }
@@ -1861,7 +1864,7 @@ int main(int argc, char **argv) {
             if (debStage) { int dc = DramaCountPhase(*debStage, "debriefing"); if (dc > 0) debPagesDraw = dc; }
             if (useJsonDebrief && debScene) {
                 bool hasDb = false;
-                Texture2D dbTex = DramaBgTex(debScene->bg.c_str(), hasDb, texBg, hasBg, texNebula, hasNebula);
+                Texture2D dbTex = DramaBgTex(debScene->bg.c_str(), hasDb, texBg, hasBg, texNebula, hasNebula, texBgVoidCore, hasBgVoidCore);
                 if (hasDb) TexDraw(dbTex, 0, 0, (float)W, (float)H, Fade(WHITE, 0.45f));
             }
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
@@ -1869,7 +1872,7 @@ int main(int argc, char **argv) {
             TexSolid(0, 180, W, 3, GOLD);
             TexSolid(0, 437, W, 3, GOLD);
             if (useJsonDebrief && debScene) {
-                DramaDrawChars(*debScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+                DramaDrawChars(*debScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
                 DramaDrawLines(*debScene, font, W / 2, 212, 34);
             } else {
             Texture2D debFace = texRina; bool hDeb = hasRina;
