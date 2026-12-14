@@ -5,9 +5,12 @@
 #include "jp.hpp"
 #include "pad.hpp"
 #include "screen.hpp"
+#include "assets.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -122,10 +125,19 @@ static void AddTag(std::string &t0, std::string &t1, const std::string &t) {
 static float CardDur(int id) { return 2.0f + (float)(id % 3) * 0.5f; } // 2.0/2.5/3.0
 
 int main(int argc, char **argv) {
-    bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
+    // g1形式の全argv走査（hog監査推奨）: --shot / --seed S。既定seedなし時は時刻で初期化。
+    bool shotMode = false;
+    unsigned int seedVal = 0;
+    bool hasSeed = false;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--shot") == 0) shotMode = true;
+        if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) { seedVal = (unsigned int)strtoul(argv[++i], nullptr, 10); hasSeed = true; }
+    }
+    srand(hasSeed ? seedVal : (unsigned int)time(nullptr));
     ScreenInit("game_command: 白黒切替×OVERDRIVE");
     SetTargetFPS(60);
     Font font = jp::Load(96);
+    LoadAssets();
     if (!DirectoryExists("shots")) MakeDirectory("shots");
 
     State st = State::TITLE;
@@ -212,7 +224,9 @@ int main(int argc, char **argv) {
         actionId = id; actionT = 0; actionDur = CardDur(id);
         ClearField();
         beamW = 0;
-        booms.push_back({px, py - 80, 10, 0.5f, 0.5f});
+        if (id == 12 && hasSeBomb) PlaySound(seBomb);
+        else if (hasSeDecide) PlaySound(seDecide);
+        if (fxOn) booms.push_back({px, py - 80, 10, 0.5f, 0.5f});
     };
 
     auto FinishAction = [&]() {
@@ -287,6 +301,7 @@ int main(int argc, char **argv) {
                 flyT += rawDt;
                 if (flyT >= flyDur) {
                     st = State::CUTIN_SLOW; timeScale = 0.05f;
+                    if (hasSeShow) PlaySound(seShow);
                     BuildHand(); shotCutinT = 0;
                 }
             } else if (st == State::CUTIN_SLOW) {
@@ -424,10 +439,12 @@ int main(int argc, char **argv) {
                         if (e.hp <= 0) {
                             e.dead = true;
                             score += (s.white == e.white) ? 200 : 100;
-                            booms.push_back({e.x, e.y, 8, 0.35f, 0.35f});
-                            for (int i = 0; i < 8 && (int)parts.size() < 590; i++) {
-                                float a = (float)(rand() % 628) / 100.0f;
-                                parts.push_back({e.x, e.y, cosf(a) * 140, sinf(a) * 140, 0.5f, 0.5f, e.white, 3.0f});
+                            if (fxOn) {
+                                booms.push_back({e.x, e.y, 8, 0.35f, 0.35f});
+                                for (int i = 0; i < 8 && (int)parts.size() < 590; i++) {
+                                    float a = (float)(rand() % 628) / 100.0f;
+                                    parts.push_back({e.x, e.y, cosf(a) * 140, sinf(a) * 140, 0.5f, 0.5f, e.white, 3.0f});
+                                }
                             }
                         }
                         break;
@@ -455,8 +472,8 @@ int main(int argc, char **argv) {
                 if (d2 < 16 * 16) {
                     if (b.white == selfWhite) {
                         b.dead = true; absorb++; score += 30;
-                        if (absorb % 12 == 0) charge++;
-                        for (int i = 0; i < 6 && (int)parts.size() < 595; i++) {
+                        if (absorb % 12 == 0) { charge++; if (hasSeDraft) PlaySound(seDraft); }
+                        if (fxOn) for (int i = 0; i < 6 && (int)parts.size() < 595; i++) {
                             float a = (float)(rand() % 628) / 100.0f;
                             parts.push_back({b.x, b.y, (px - b.x) * 3 + cosf(a) * 60, (py - b.y) * 3 + sinf(a) * 60, 0.35f, 0.35f, b.white, 2.5f});
                         }
@@ -484,6 +501,8 @@ int main(int argc, char **argv) {
             stars[i] += rawDt * 40.0f;
             if (stars[i] > H) stars[i] = 0;
         }
+
+        if (hasBgm && !paused) UpdateMusicStream(bgm);
 
         // ===== 描画 =====
         ScreenBeginDraw();
@@ -572,11 +591,13 @@ int main(int argc, char **argv) {
             if (b.white == selfWhite) DrawCircleLines((int)b.x, (int)b.y, (int)(b.r + 3), Color{150, 255, 180, 140});
         }
         for (auto &p : parts) {
+            if (!fxOn) break;
             float a = std::clamp(p.life / p.max, 0.0f, 1.0f);
             Color c = p.white ? Color{255, 255, 255, (unsigned char)(255 * a)} : Color{50, 50, 60, (unsigned char)(255 * a)};
             DrawCircle((int)p.x, (int)p.y, p.sz * (0.5f + a), c);
         }
         for (auto &b : booms) {
+            if (!fxOn) break;
             float a = std::clamp(b.life / b.max, 0.0f, 1.0f);
             DrawCircleLines((int)b.x, (int)b.y, b.r, Color{255, 200, 120, (unsigned char)(255 * a)});
         }
@@ -600,7 +621,7 @@ int main(int argc, char **argv) {
         jp::Text(font, fxOn ? "演出:ON (F1切替)" : "演出:OFF (F1切替)", PW + 20, 386, 18, GREEN);
         if (densityDown) jp::Text(font, "敵密度低下中", PW + 20, 416, 20, GREEN);
         if (powerBoost) jp::Text(font, "威力上昇中(自傷バフ)", PW + 20, 442, 20, ORANGE);
-        if (st == State::AUTO_FLY && radioT < 6) {
+        if (st == State::AUTO_FLY && radioT < 2) {
             jp::Text(font, OpLine(phase <= 5 ? phase : 5), 30, H - 90, 20, SKYBLUE);
             jp::Text(font, RivalLine(phase <= 5 ? phase : 5), 30, H - 60, 20, PINK);
         }
@@ -674,27 +695,19 @@ int main(int argc, char **argv) {
         // ===== --shot 保存 =====
         if (shotMode) {
             if (!savedTitle && frame >= 10) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g2_title.png");
-                UnloadImage(img);
+                ScreenSaveShot("g2_title.png");
                 savedTitle = true;
             }
             if (st == State::CUTIN_SLOW && !savedCutin && shotCutinT > 0.7f) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g2_cutin.png");
-                UnloadImage(img);
+                ScreenSaveShot("g2_cutin.png");
                 savedCutin = true;
             }
             if (st == State::ACTION_PLAY && !savedAction && actionT > 1.0f) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g2_action.png");
-                UnloadImage(img);
+                ScreenSaveShot("g2_action.png");
                 savedAction = true;
             }
             if (st == State::ENDING && !savedEnding && endT > 0.8f) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g2_ending.png");
-                UnloadImage(img);
+                ScreenSaveShot("g2_ending.png");
                 savedEnding = true;
             }
             if (savedTitle && savedCutin && savedAction && savedEnding) break;
@@ -703,6 +716,7 @@ int main(int argc, char **argv) {
     }
 
     UnloadFont(font);
+    UnloadAssets();
     ScreenClose();
     CloseWindow();
     return 0;
