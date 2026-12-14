@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstdint>
+#include <ctime>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -108,7 +111,14 @@ static void DrawRock(Rock &r, Color fogC) {
 enum State { ST_TITLE, ST_AUTO, ST_CUTIN, ST_ACTION, ST_END };
 
 int main(int argc, char **argv) {
-    bool shotMode = (argc > 1 && std::string(argv[1]) == "--shot");
+    bool shotMode = false;
+    uint32_t seedVal = 12345;
+    bool seedGiven = false;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--shot") == 0) shotMode = true;
+        if (strcmp(argv[i], "--seed") == 0 && i + 1 < argc) { seedVal = (uint32_t)strtoul(argv[++i], nullptr, 10); seedGiven = true; }
+    }
+    srand(seedGiven ? (unsigned int)seedVal : (unsigned int)time(nullptr));
     ScreenInit("game_qte: 3Dレール×OVERDRIVE");
     SetTargetFPS(60);
     Font font = jp::Load(96);
@@ -238,6 +248,7 @@ int main(int argc, char **argv) {
         float rawDt = GetFrameTime();
         if (rawDt > 0.05f) rawDt = 0.05f;
         float dt = rawDt;
+        if (shotMode) dt = 1.0f / 60.0f; // 撮影時の再現性: 固定dt (実時間依存のrand消費・遷移を止める)
         if (IsKeyPressed(KEY_F1)) fx = !fx;
         if (!shotMode) {
             if (pad::Pause()) paused = !paused;
@@ -325,6 +336,7 @@ int main(int argc, char **argv) {
             }
             float need = shotMode ? 2.0f : 8.0f;
             if (flyT >= need) {
+                if (shotMode) srand((unsigned int)seedVal); // 撮影再現性: 手札抽選直前にseedを再初期化
                 state = ST_CUTIN; cutinT = 0; timeScale = 0.05f; flashT = 0.2f;
                 drawHand();
                 // 危機演出: 弾幕を目の前に展開
@@ -344,12 +356,11 @@ int main(int argc, char **argv) {
             for (auto &r : rocks) { r.spin += sdt; }
             if (!shotMode) {
                 pad::Move m = pad::Get();
-                if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A) || m.x < -0.5f) { sel = (sel + (int)hand.size() - 1) % (int)hand.size(); cutinT += 0; }
-                if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D) || m.x > 0.5f) { sel = (sel + 1) % (int)hand.size(); }
-                // 上下でも選べる (簡易デバウンスなしでキー押下のみ)
+                // 左右カーソル: キー押下または冷却付きスティックで移動
                 static int cool = 0;
                 if (cool > 0) cool--;
-                if (cool == 0 && fabsf(m.x) > 0.5f) { sel = (sel + (m.x > 0 ? 1 : (int)hand.size() - 1)) % (int)hand.size(); cool = 12; }
+                if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A) || (cool == 0 && m.x < -0.5f)) { sel = (sel + (int)hand.size() - 1) % (int)hand.size(); if (!IsKeyPressed(KEY_LEFT) && !IsKeyPressed(KEY_A)) cool = 12; }
+                else if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D) || (cool == 0 && m.x > 0.5f)) { sel = (sel + 1) % (int)hand.size(); if (!IsKeyPressed(KEY_RIGHT) && !IsKeyPressed(KEY_D)) cool = 12; }
                 // マウス/タッチ選択
                 Vector2 mp = ScreenMouse();
                 int n = (int)hand.size();
@@ -512,7 +523,7 @@ int main(int argc, char **argv) {
             DrawSphere({sp.x - 0.8f, sp.y, sp.z - 1.2f}, 0.5f, {255, 220, 120, 200});
             DrawSphere({sp.x + 0.8f, sp.y, sp.z - 1.2f}, 0.5f, {255, 220, 120, 200});
         }
-        float pulse = 1.0f + sinf(GetTime() * 30) * 0.25f;
+        float pulse = 1.0f + sinf((shotMode ? (double)frame / 60.0 : GetTime()) * 30) * 0.25f; // 撮影時はframe基準で固定
         DrawSphere({sp.x - 0.55f, sp.y, sp.z + 2.0f}, 0.35f * pulse, {255, 150, 50, 200});
         DrawSphere({sp.x + 0.55f, sp.y, sp.z + 2.0f}, 0.35f * pulse, {120, 200, 255, 200});
         EndBlendMode();
@@ -690,17 +701,13 @@ int main(int argc, char **argv) {
 
         if (shotMode) {
             if (frame == 8 && !sTitle) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g3_title.png");
-                UnloadImage(img);
+                ScreenSaveShot("g3_title.png");
                 sTitle = true;
             }
             if (frame == 12) { phase = 1; tags.clear(); charge = 2; tags.push_back("SYNC"); state = ST_AUTO; startPhase(1); flyT = 7.0f; }
             if (frame == 40 && state == ST_AUTO) { setupShotCutin(); }
             if (frame == 60 && !sCutin) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g3_cutin.png");
-                UnloadImage(img);
+                ScreenSaveShot("g3_cutin.png");
                 sCutin = true;
             }
             if (frame == 66 && state == ST_CUTIN) {
@@ -711,16 +718,12 @@ int main(int argc, char **argv) {
                 enemies.push_back({{-4, 2.0f, -24}, 2, 0, 0});
             }
             if (frame == 84 && !sAction) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g3_action.png");
-                UnloadImage(img);
+                ScreenSaveShot("g3_action.png");
                 sAction = true;
             }
             if (frame == 110) { phase = 5; state = ST_END; endT = 0; ending = 0; ebs.clear(); enemies.clear(); }
             if (frame == 130 && !sEnding) {
-                Image img = LoadImageFromScreen();
-                ExportImage(img, "shots/g3_ending.png");
-                UnloadImage(img);
+                ScreenSaveShot("g3_ending.png");
                 sEnding = true;
             }
             if (frame > 140) break;
