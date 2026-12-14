@@ -25,3 +25,5 @@ std::string BestHint(const std::vector<int> &mine, const int offer[9]);
 void BestPair(const std::vector<int> &mine, const int offer[9], int &bi, int &bj);
 std::string HintOneLine(const std::vector<int> &mine, const int offer[9]);
 void DraftProgress(const FormResult &cur, const FormResult &prv, char out3[3][128]);
+// CA-5: そろい検出(表示専用)。刻子(同牌3枚以上)と順子(同色3連続)に含まれる牌id集合を返す。EvalForm不変
+bool SoloGroups(const std::vector<int> &hand, bool solo[34]);

@@ -1504,12 +1504,12 @@ int main(int argc, char **argv) {
             const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
             jp::TextC(font, t, W/2, 300, 40, GOLD);
             jp::TextC(font, myForm.name.c_str(), W/2, 360, 30, YELLOW);
-            { std::vector<int> ms = SortedTiles(gs.myTiles); float mx2 = W / 2 - (float)ms.size() * 29 / 2; for (size_t mi = 0; mi < ms.size(); mi++) { if (catalogFront) DrawMahjongTile(font, ms[mi], mx2, 410, 26, 48, false); else DrawChipTile(font, ms[mi], mx2, 410, 26, 48, false); mx2 += 29; } }
+            { std::vector<int> ms = SortedTiles(gs.myTiles); bool soloM[34] = {false}; SoloGroups(gs.myTiles, soloM); float mx2 = W / 2 - (float)ms.size() * 29 / 2; for (size_t mi = 0; mi < ms.size(); mi++) { if (catalogFront) DrawMahjongTile(font, ms[mi], mx2, 410, 26, 48, false); else DrawChipTile(font, ms[mi], mx2, 410, 26, 48, false); if (soloM[ms[mi]]) TexFrame((int)mx2 - 2, 408, 30, 52, GOLD); mx2 += 29; } }
           } else {
             TexSolid(0, (int)gs.py - 8, (int)gs.px, 16, RED);
             jp::TextC(font, "ボス必殺技… 敗北", W/2, 300, 40, RED);
             jp::TextC(font, bossForm.name.c_str(), W/2, 360, 30, RED);
-            { std::vector<int> bs = SortedTiles(gs.bossTiles); float bx2 = W / 2 - (float)bs.size() * 29 / 2; for (size_t bi = 0; bi < bs.size(); bi++) { if (catalogFront) DrawMahjongTile(font, bs[bi], bx2, 410, 26, 48, false); else DrawChipTile(font, bs[bi], bx2, 410, 26, 48, false); bx2 += 29; } }
+            { std::vector<int> bs = SortedTiles(gs.bossTiles); bool soloB[34] = {false}; SoloGroups(gs.bossTiles, soloB); float bx2 = W / 2 - (float)bs.size() * 29 / 2; for (size_t bi = 0; bi < bs.size(); bi++) { if (catalogFront) DrawMahjongTile(font, bs[bi], bx2, 410, 26, 48, false); else DrawChipTile(font, bs[bi], bx2, 410, 26, 48, false); if (soloB[bs[bi]]) TexFrame((int)bx2 - 2, 408, 30, 52, GOLD); bx2 += 29; } }
           }
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
@@ -1735,11 +1735,13 @@ int main(int argc, char **argv) {
             TexDarkPanel(0, 512, (float)W, 138, WHITE);
             {
                 std::vector<int> s = SortedTiles(gs.myTiles);
+                bool soloD[34] = {false}; SoloGroups(gs.myTiles, soloD);
                 float hx = 60;
                 for (size_t i = 0; i < s.size() && hx < 900; i++) {
                     // ST-7: 前面時は牌表記
                     if (catalogFront) DrawMahjongTile(font, s[i], hx, 546, 44, 68, false);
                     else DrawChipTile(font, s[i], hx, 546, 44, 68, false);
+                    if (soloD[s[i]]) TexFrame((int)hx - 2, 544, 48, 72, GOLD);
                     hx += 47;
                 }
                 float px2 = hx + 14;
@@ -1827,12 +1829,14 @@ int main(int argc, char **argv) {
             }
             {
                 std::vector<int> sTiles = SortedTiles(gs.myTiles);
+                bool soloX[34] = {false}; SoloGroups(gs.myTiles, soloX);
                 int n = (int)sTiles.size();
                 float cw2 = 78, ch2 = 108;
                 float ox = W / 2 - (n * (cw2 + 6)) / 2, oy = 290;
                 for (int i = 0; i < n; i++) {
                     float x0 = ox + i * (cw2 + 6), y0 = oy;
                     if (catalogFront) DrawMahjongTile(font, sTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor); else DrawChipTile(font, sTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor);
+                    if (soloX[sTiles[i]]) TexFrame((int)x0 - 2, (int)y0 - 2, (int)cw2 + 4, (int)ch2 + 4, Color{255, 180, 0, 220});
                     if (i == gs.discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                     // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
                     if (i == gs.discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);

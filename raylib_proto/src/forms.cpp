@@ -355,6 +355,21 @@ std::string HintOneLine(const std::vector<int> &mine, const int offer[9]) {
     snprintf(b, sizeof(b), "%sまであと2枚！", target);
     return std::string(b);
 }
+// CA-5: そろい検出(表示専用)。刻子(同牌3枚以上)と順子(同色3連続)に属する牌idを立てる。判定には使わない
+bool SoloGroups(const std::vector<int> &hand, bool solo[34]) {
+    for (int i = 0; i < 34; i++) solo[i] = false;
+    int cnt[34] = {0};
+    for (int t : hand) if (t >= 0 && t < 34) cnt[t]++;
+    bool any = false;
+    for (int i = 0; i < 34; i++) if (cnt[i] >= 3) { solo[i] = true; any = true; }
+    for (int c = 0; c < 3; c++) {
+        for (int n = 0; n < 9; n++) {
+            int a = c * 9 + n, b = a + 1, d = a + 2;
+            if (n <= 6 && cnt[a] > 0 && cnt[b] > 0 && cnt[d] > 0) { solo[a] = solo[b] = solo[d] = true; any = true; }
+        }
+    }
+    return any;
+}
 // GF-1: DRAFT陣形行の進捗3要素（探索なし・構造名のみ・数値スコアなし）。
 // 1:現在陣形(完成時cur.name／未完成は「散開陣形」) 2:面子・対子の進み(面子N・対子N) 3:次目標までの不足構造
 void DraftProgress(const FormResult &cur, const FormResult &prv, char out3[3][128]) {
