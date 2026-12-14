@@ -1,30 +1,32 @@
 # STG 3本プロトタイプ (RayLib C++)
 
 グラディウス、斑鳩、スターフォックスを意識した別ジャンル3本。
-日本語表示とコントローラー対応済み。見た目はコード生成テクスチャ + 軽量シェーダで作っている (外部画像なし)。
+日本語表示とコントローラー対応済み。見た目は `assets/` の結線済み画像（img / se / bgm）とコード生成テクスチャで作っている。
 
 ## 構成
 - `src/jp.hpp` — 日本語フォント (同梱TTF + 使用文字をソースから自動収集して豆腐を防ぐ)
 - `src/pad.hpp` — コントローラー + キーボード共通入力
+- `src/screen.hpp` / `src/screen.cpp` — 論理1280x720描画を1920x1080窓へ拡大表示する共通画面 (RES-FHD-1 Option B)
 - `src/g1_side.cpp` — ゲーム1: 横スクロールSTG (グラディウス風) `game_side`
 - `src/g2_command.cpp` — ゲーム2: 白黒切替STG (斑鳩風) `game_command`
 - `src/g3_qte.cpp` — ゲーム3: 3DレールSTG (スターフォックス風) `game_qte`
 - `assets/fonts/MPLUSRounded1c-Bold.ttf` — 日本語フォント (OFL)
+- `assets/img/` `assets/se/` `assets/bgm/` — 結線済みのアセット画像・SE・BGM
 
 ## ビルドと実行
-`build_fresh2` は実際に動作確認済みのビルドディレクトリ。新規ビルドは `build` でも良いが、
-このリポジトリには Git 管理外の確認済みバイナリが `build_fresh2` に残っている。
+現行のビルドディレクトリは `build/` のみ。旧 `build_fresh2/` は退避済みで参照しない。
+`game_side` は POST_BUILD でプロジェクト直下の `shooting.exe` へコピーされる（手動copy不要）。
+
 ```cmd
-cd raylib_proto
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target game_side game_command game_qte
-.\build_fresh2\game_side.exe
-.\build_fresh2\game_command.exe
-.\build_fresh2\game_qte.exe
+..\shooting.exe
+build\game_command.exe
+build\game_qte.exe
 ```
 
 初回は raylib 5.5 を git fetch するので数分かかる。
-**実行は raylib_proto フォルダで行うこと** (フォントを `assets/fonts/` から読むため)。
+実行時のカレントディレクトリには依存しない。フォント・アセット・ドラマJSONは exe 相対で解決される（`jp.hpp` の `ExeDir()`、`assets.cpp` / `drama.cpp` の exe 相対候補）。ただし配布はフォルダ一式とする。exe 単体では `assets/` と `docs/drama/` が無く、画像・音声・ドラマはフォールバックまたは無音に落ちる。
 
 ## 操作 (共通)
 - 移動: 左スティック / 十字キー / WASD・矢印
@@ -40,9 +42,8 @@ cmake --build build --target game_side game_command game_qte
 
 ## スクショ確認
 ```cmd
-cd raylib_proto
-build_fresh2\game_side.exe --shot
-build_fresh2\game_command.exe --shot
-build_fresh2\game_qte.exe --shot
+..\shooting.exe --shot
+build\game_command.exe --shot
+build\game_qte.exe --shot
 ```
-`raylib_proto/shots/` にタイトルとプレイ画面のPNGが出る。動作確認はこれを目視する。
+カレントディレクトリの `shots/` にPNGが出る。ゲーム1の台帳は13面（`g1_title` / `g1_story` / `g1_story2` / `g1_story3` / `g1_debrief` / `g1_draft` / `g1_action` / `g1_bossstg` / `g1_discard1` / `g1_discard2` / `g1_special` / `g1_ending` / `g1_gameover`）。うち `g1_gameover` は保存経路のみ実装済みで現行の追跡12枚には未生成。動作確認はこれを目視する。

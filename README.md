@@ -16,13 +16,14 @@
 
 ## ビルド手順
 
-必要環境: CMake、Ninja、C++コンパイラ。raylib 5.5 は初回configure時に取得される。
+必要環境: CMake、Ninja、C++コンパイラ。raylib 5.5 は初回configure時に取得される。現行のビルドディレクトリは `raylib_proto/build/` のみ。
 
 ```cmd
-cmake -S raylib_proto -B raylib_proto/build_fresh2 -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build raylib_proto/build_fresh2 --target game_side
-copy /y raylib_proto\build_fresh2\game_side.exe shooting.exe
+cmake -S raylib_proto -B raylib_proto/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build raylib_proto/build --target game_side
 ```
+
+`game_side` の POST_BUILD（`raylib_proto/CMakeLists.txt` の `copy_if_different`）が、ビルド完了時に `raylib_proto/build/game_side.exe` をプロジェクト直下の `shooting.exe` へ自動コピーする。手動 `copy` は不要。
 
 ROMは必ずプロジェクト直下の `shooting.exe` を正とする。実行もプロジェクト直下で行う。
 
@@ -30,13 +31,22 @@ ROMは必ずプロジェクト直下の `shooting.exe` を正とする。実行�
 shooting.exe
 ```
 
+画面は 1920x1080 窓に論理 1280x720 の描画を拡大表示する（RES-FHD-1 Option B、`raylib_proto/src/screen.hpp` / `screen.cpp`）。スクリーンショット保存は論理解像度 1280x720 のまま。
+
+### 配布形態
+
+配布はフォルダ一式とする。`shooting.exe` 単体では `raylib_proto/assets/`（img / se / bgm / fonts）と `docs/drama/` の JSON が無く、画像・音声・ドラマ表示はコード生成フォールバックまたは無音に落ちる。`shooting.exe` と同格に `raylib_proto/assets/` と `docs/drama/` を揃えて渡すこと（読み込みは exe 相対で解決されるため、起動時のカレントディレクトリには依存しない）。
+
+残件: `_gen_tmp/`・`raylib_proto/_archived_build_fresh2/`・未追跡画像の `.gitignore` 追加は HOLD 解除時にまとめて行う（現時点では未実施）。
+
 ## 実行オプション
 
 | オプション | 内容 |
 | --- | --- |
 | なし | 通常起動。TITLEから手動で進行する。 |
-| `--shot` | 自動進行でスクリーンショットを `shots/` に保存する（約50秒）。 |
-| `--test-forms` | 陣形判定のテストのみ実行する。 |
+| `--shot` | 自動進行でスクリーンショットを `shots/` に保存する（約50秒）。台帳は13面: `g1_title` / `g1_story` / `g1_story2` / `g1_story3` / `g1_debrief` / `g1_draft` / `g1_action` / `g1_bossstg` / `g1_discard1` / `g1_discard2` / `g1_special` / `g1_ending` / `g1_gameover`。うち `g1_gameover` は保存経路のみ実装済みで、現行の追跡 `shots/` 12枚には未生成（未到達）。 |
+| `--video` | `--shot` 相当の自動進行に加え、`shots/pv_frames/` へPV用フレーム画像を保存する。 |
+| `--test-forms` | 陣形判定のテストのみ実行する（17件）。 |
 | `--auto [N] [--seed S]` | AIが自動で通しプレイし、勝率・Ending分布・平均クリア時間・死因分布を測定する（デモ・確認用）。 |
 
 ## 入力
