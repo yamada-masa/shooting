@@ -1,9 +1,22 @@
 # 完成状況記録（completion-status）
 
 - 記録日: 2026-12-15
-- 記録者: jcode（completion-docs-audit レーン）
+- 記録者: jcode（completion-docs-audit レーン／文書レーン・poodle 後継）
 - 対象: `C:\Users\mys05\project\shooting\shooting`
 - 位置付け: 本書は完成判定の正本メモであり、コードの代替ではない。完了後に hash を追記する運用とし、未完了項目を完了扱いにしない。
+- 最新 HEAD（origin/main）: a1c5580（g3）。系譜は a1c5580 g3 > f871938 g1 > 2d1bdbc g2（祖先関係を隔離 worktree で確認済み）。
+
+## 最新 HEAD 3本の実測記録（最終値確定済み）
+
+記録は hash・実測値つきとし、出典レーンの実測を転記する。本レーンは隔離 worktree（status_wt、detached a1c5580）で origin/main 一致と系譜（2d1bdbc → f871938 → a1c5580）を確認した。src は編集していない。
+
+g3 は最終検証レーン（kitten/cat）で同一 seed 連続2回・4枚ハッシュ完全一致、cutin 手札一致、LoadImageFromScreen 0件、test-forms ALL OK を確認済みであり、最終値確定済みとして記録する。下表の g3 数値は flamingo 実測と最終検証レーンの最終実測による。
+
+| レーン | hash | 実測値（出典レーン実測） |
+|---|---|---|
+| g2 | 2d1bdbc | build 成功／shot 4枚 1280x720（seed 12345） |
+| g1 | f871938 | build EXIT0／test-forms 17 ALL OK／shot 12／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=269.59 |
+| g3 | a1c5580 | build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み） |
 
 ## 完成定義
 
@@ -23,7 +36,7 @@
 - 配布監査: フォルダ一式配布の成立条件（exe 相対解決、CWD 非依存、日本語/テクスチャ表示の 4 経路確認）を中心に確認する監査。JP-MOJIBAKE-1 の完了条件と連動する。
 - 文書分類監査（completion-docs-audit）: docs 全体の未裁定・残件を完成阻害順（P0〜P5）に整理し、自律実装可（A）／人間裁定必須（B）／人間確認のみ（C）に分類した。GF 系の条件付き TODO は記録なしでは BLOCKED、DRAMA 8件は推奨既定で着地済みだが追認記録が未完、という非対称が要点。
 - 文書監査 12項目分類（dolphin、分類 A/B/C/D）: #1 SG-4 合格ラインは集計定義是正が A、合格ライン自体は B／#2 GF-6 は実測 Stage1 95.0% で現行維持推奨（記録のみでクローズ可）／#3 RES-FHD-1 は推奨既定 B 確定／#4-5 DRAMA R1-R8 は推奨既定の承認記録が最短／#6 GF-2、#8 GF-8、#10 R4 松山再判定は B／#9 ASSET 再生成 R1-R13 はサーバー停止のため B（生成不可）だが完成範囲は「結線済み現行画像でプレイ可」を正として D へ切り分け可／#11 STG-9 は C／#12 HOLD 群は C。詳細は下記「統合分類」参照。
-- g3 監査分類（flamingo、分類 B）: 敗北の有無（HP 制か1被弾死か）、自機移動の要否、ロックオン／QTE の要否、g3 --auto 合格ライン、デブリーフ相当を作るか、shot 目視判定はすべて人間裁定必須（B）。分類 A（ScreenSaveShot 化・seed・カーソル一本化・shot 再撮影）は flamingo が実装中であり「進行中」として記録する。
+- g3 監査分類（flamingo、分類 B）: 敗北の有無（HP 制か1被弾死か）、自機移動の要否、ロックオン／QTE の要否、g3 --auto 合格ライン、デブリーフ相当を作るか、shot 目視判定はすべて人間裁定必須（B）。分類 A（ScreenSaveShot 化・seed・カーソル一本化・shot 再撮影）は a1c5580 として着地し、最終検証レーン（kitten/cat）でも最終実測を確認済み。分類 B は完成断定せず残件とする。
 
 ## 実装着地済み（前段までの実測つき完了）
 
@@ -42,10 +55,10 @@
 
 次はサーバー不要で進行中であり、完了後に本書へ hash を追記する。追記までは完了扱いにしない。
 
-- g1 ポーズ／DRAFT 矩形: ポーズと DRAFT 選択矩形の完成必須。hash 追記待ち。
-- g2 ビルド／shot／BGM-SE 結線: g2 のビルド成立、shot 台帳、BGM/SE 結線の完成必須。hash 追記待ち。
-- README 現行化: README を現行状態へ合わせる完成必須。hash 追記待ち。
-- g3 分類 A（flamingo 実装中）: ScreenSaveShot 化・seed・カーソル一本化・shot 再撮影を flamingo が実装中。完了後に hash を追記するまで完了扱いにしない。
+- g1 ポーズ／DRAFT 矩形: f871938／build EXIT0／test-forms 17 ALL OK／shot 12／auto seed42 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% clearAvgSec=269.59（実測を本書へ記録済み。SG-4 合格ライン自体は下記 B のまま残件）。
+- g2 ビルド／shot／BGM-SE 結線: 2d1bdbc／build 成功／shot 4枚 1280x720 seed12345（実測を本書へ記録済み）。
+- README 現行化: 39d3077（系譜上に存在。詳細な実測ゲートは本書の記録対象外）。
+- g3 分類 A: a1c5580／build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致、flamingo 実測。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み）。分類 B は残件。
 
 ## 統合分類（dolphin 12項目・A/B/C/D）
 
@@ -68,11 +81,14 @@
 - R2 敗北 JSON 新設可否: 敗北用台本の新設は物語正本への追記を伴うため裁定必須。現行は勝利時のみ JSON、敗北はハードコード維持。
 - R6 昇格＋cg スキーマ拡張: 未登録アセットの実在マップへの昇格時期・品質基準と、cg_* カテゴリ新設（スキーマ拡張）の是非。HANDOFF で再生成推奨の2件（`cg_ending_starsea`、`boss_central_persona`）を含む。
 - V5／V7 数値投入: V5 は救済 -30 の適用タイミング（即時か次ステージ開始時か）、V7 は 1・9 の角度偏りの実数と「外れ時」判定範囲。配線・検証回帰は自律可だが値投入は裁定後。
-- SG-4 合格ライン自体（dolphin #1 の B 部分）: Stage3 100% が REQ-120-07 の 40〜60% を超過する問題の合格ライン設定。集計定義是正（A）とは分離し、ライン自体は裁定必須。
+- SG-4 合格ライン自体（dolphin #1 の B 部分）: Stage3 100% が REQ-120-07 の 40〜60% を超過する問題の合格ライン設定。集計定義是正（A）とは分離し、ライン自体は裁定必須。f871938 の auto seed42 実測（rescueRate=100.0% 等）は集計値の記録であり、合格ラインの確定や完成断定ではない。
 - ASSET 再生成 R1-R13（dolphin #9 の B 部分）: サーバー停止のため現時点で生成不可。完成範囲を「結線済み現行画像でプレイ可」とする D への切り分け可否も裁定事項。
 - R4 松山再判定（dolphin #10）: 松山側の再判定結果の採否は裁定必須（B）。
 - GF-2（dolphin #6）、GF-8（dolphin #8）: 上記 GF-2/GF-8 と同一の裁定事項であり、重複して数えない。
 - g3 仕様（flamingo 分類 B）: 敗北の有無（HP 制か1被弾死か）、自機移動の要否、ロックオン／QTE の要否、g3 --auto 合格ライン、デブリーフ相当を作るか、shot 目視判定。いずれも自律で決めない。
+
+- S3／M1: S3（STG のみ例外決着、REQ-040-06）を含む当該項目群は人間裁定必須として残件とする。M1 も含め裁定記録があるまで完成断定せず、完成扱いにしない。
+- DRAMA R1-R8 等: 推奨既定で着地した部分があっても、追認記録が完了するまで残件として明記し、完成断定しない。
 
 補足（裁定未記録でも推奨既定で着地済み）: DRAMA の R1（送り粒度）／R3（背景割当）／R4（midbattle は検証のみ）／R5（STORY 同一化）／R7（rival 表示）／R8（speech 書式）は推奨案で実装着地済みである。完了扱いの前に「推奨既定の追認記録」を1括で行うのが最短であり、未記録のまま完了とみなさない。
 
@@ -92,16 +108,17 @@
 - g2 カード別演出: 同上。旧試作仕様の細部であり、完成必須からは分離する。
 - g2 危機ギミック: 同上。旧試作仕様の細部であり、完成必須からは分離する。
 - `.gitignore` への HOLD 群追加: HOLD 未追跡群を ignore へ追加する作業は本件の完成判定から分離する。HOLD 群自体は dolphin #12 で分類 C（人間確認のみ）であり、追加作業の要否も含め完成扱いにしない。
-- g2/g3 の証明手段不足: g2/g3 に --auto／--test-forms が無いことは「証明手段の不足」として残件に残す。合格ライン裁定（g3 --auto 合格ライン含む）が前提のため即実装しない。
+- g2/g3 の証明手段不足: g2/g3 に --auto／--test-forms が無いことは「証明手段の不足」として残件に残す。合格ライン裁定（g3 --auto 合格ライン含む）が前提のため即実装しない。なお g3 の shot 4枚（1280x720・2回ハッシュ一致）は a1c5580 の flamingo 実測と最終検証（kitten/cat）の最終実測で確定済みである。
 
 ## HOLD 未追跡群への非接触
 
 HOLD 未追跡群には接触しない。本書作成にあたってコード編集は行わず、ステージ対象は本書（`docs/completion-status.md`）のみとする。未追跡ファイルの追加・削除・移動を行わない。
 
-## 進行中項目の hash 追記欄（完了時に追記）
+## hash 追記欄（3本実測つき／最終値確定済み）
 
-- g1 ポーズ／DRAFT 矩形: 未追記（進行中）
-- g2 ビルド／shot／BGM-SE 結線: 未追記（進行中）
-- README 現行化: 未追記（進行中）
-- g3 分類 A（ScreenSaveShot 化・seed・カーソル一本化・shot 再撮影、flamingo 実装中）: 未追記（進行中）
-- SG-4 集計の定義是正（A、サーバー不要・即時）: 未追記（未着手）
+- g1: f871938／build EXIT0／test-forms 17 ALL OK／shot 12／auto seed42 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% clearAvgSec=269.59
+- g2: 2d1bdbc／build 成功／shot 4枚 1280x720 seed12345
+- README 現行化: 39d3077
+- g3: a1c5580／build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み）。
+- SG-4 集計の定義是正（A）: f871938 の auto seed42 集計値（rescueRate=100.0% 等）を記録済み。ただし SG-4 合格ライン自体（B）は残件であり、完成断定しない。
+- 人間裁定必須の残件: SG-4 合格ライン、S3／M1、g3 分類 B、DRAMA R1-R8 等は完成断定せず残件として明記する。
