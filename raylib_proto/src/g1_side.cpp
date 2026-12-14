@@ -1149,7 +1149,17 @@ int main(int argc, char **argv) {
                 gs.myTiles = {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}; // shot hook
               }
               if (!gs.bossTiles.empty()) {
-                gs.bossTiles.erase(gs.bossTiles.begin() + (rng() % gs.bossTiles.size()));
+                // M3 REQ-040-02: Stage>=2 boss discards the tile minimizing remaining EvalForm.score (ties: first index, no rng). Stage1 keeps random.
+                if (gs.stageNo >= 2) {
+                  int bIdx = 0, bScore = EvalForm(HandAfterDiscard(gs.bossTiles, 0)).score;
+                  for (int i = 1; i < (int)gs.bossTiles.size(); i++) {
+                    int s = EvalForm(HandAfterDiscard(gs.bossTiles, i)).score;
+                    if (s < bScore) { bScore = s; bIdx = i; }
+                  }
+                  gs.bossTiles.erase(gs.bossTiles.begin() + bIdx);
+                } else {
+                  gs.bossTiles.erase(gs.bossTiles.begin() + (rng() % gs.bossTiles.size()));
+                }
                 if (gs.wall.empty()) buildWall();
                 gs.bossTiles.push_back(drawWall());
               }
