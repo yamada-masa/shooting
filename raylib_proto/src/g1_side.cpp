@@ -584,6 +584,13 @@ int main(int argc, char **argv) {
         gs.confirmed = true; gs.confirmT = 0;
     };
 
+    auto sortedIdxOf = [&](int sortedPos) {
+        std::vector<int> sp = SortedTiles(gs.myTiles);
+        if (sortedPos < 0 || sortedPos >= (int)sp.size()) return -1;
+        int want = sp[sortedPos]; int rank = 0; for (int j = 0; j < sortedPos; j++) if (sp[j] == want) rank++;
+        int seen = 0; for (size_t i = 0; i < gs.myTiles.size(); i++) if (gs.myTiles[i] == want) { if (seen == rank) return (int)i; seen++; }
+        return -1;
+    };
     auto resolveBattle = [&](int result) {
       if (result == 2 && gs.stageNo == 2 && !rescueUsed && EvalForm(gs.bossTiles).role == 4 && EvalForm(gs.myTiles).role != 5) { rescueUsed = true; rescuePending = true; result = 5; }
       battleResult = result;
@@ -1130,7 +1137,7 @@ int main(int argc, char **argv) {
                     if (!gs.myTiles.empty()) {
                         int n = (int)gs.myTiles.size();
                         int k = gs.discardCursor; if (k < 0) k = 0; if (k >= n) k = n - 1;
-                        gs.myTiles.erase(gs.myTiles.begin() + k);
+                        int ok2 = sortedIdxOf(k); if (ok2 >= 0) gs.myTiles.erase(gs.myTiles.begin() + ok2);
                     }
                     // T2/MJ-2: 捨て→引き。山から1枚引いて14枚維持。残り手数があれば続行
                     if (gs.wall.empty()) buildWall();
@@ -1444,10 +1451,12 @@ int main(int argc, char **argv) {
             const char* t = (battleResult == 5) ? "リナ:天元一撃！ 裏ボスごと蒸発！" : (battleResult == 3) ? "例外決着：STGでボス撃破！" : "必殺技発動！ ボス一撃撃破！";
             jp::TextC(font, t, W/2, 300, 40, GOLD);
             jp::TextC(font, myForm.name.c_str(), W/2, 360, 30, YELLOW);
+            { std::vector<int> ms = SortedTiles(gs.myTiles); float mx2 = W / 2 - (float)ms.size() * 29 / 2; for (size_t mi = 0; mi < ms.size(); mi++) { if (catalogFront) DrawMahjongTile(font, ms[mi], mx2, 410, 26, 48, false); else DrawChipTile(font, ms[mi], mx2, 410, 26, 48, false); mx2 += 29; } }
           } else {
             TexSolid(0, (int)gs.py - 8, (int)gs.px, 16, RED);
             jp::TextC(font, "ボス必殺技… 敗北", W/2, 300, 40, RED);
             jp::TextC(font, bossForm.name.c_str(), W/2, 360, 30, RED);
+            { std::vector<int> bs = SortedTiles(gs.bossTiles); float bx2 = W / 2 - (float)bs.size() * 29 / 2; for (size_t bi = 0; bi < bs.size(); bi++) { if (catalogFront) DrawMahjongTile(font, bs[bi], bx2, 410, 26, 48, false); else DrawChipTile(font, bs[bi], bx2, 410, 26, 48, false); bx2 += 29; } }
           }
         }
         // 自機（アセット全チェック: 専用スプライト。無ければ矩形既存のまま）
@@ -1755,20 +1764,21 @@ int main(int argc, char **argv) {
                 int n = (int)gs.myTiles.size();
                 int k = (n > 0) ? std::clamp(gs.discardCursor, 0, n - 1) : 0;
                 if (n > 0) {
-                    std::vector<int> after13 = HandAfterDiscard(gs.myTiles, k);
+                    int ok2 = sortedIdxOf(k);
+                    std::vector<int> after13 = (ok2 >= 0) ? HandAfterDiscard(gs.myTiles, ok2) : gs.myTiles;
                     FormResult after = EvalForm(after13);
                     const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
                     jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 176, 16, YELLOW);
                 }
             }
             {
-                int n = (int)gs.myTiles.size();
-                float cw2 = 76, ch2 = 108;
-                float ox = W / 2 - (std::min(n, 7) * (cw2 + 8)) / 2, oy = 210;
+                std::vector<int> sTiles = SortedTiles(gs.myTiles);
+                int n = (int)sTiles.size();
+                float cw2 = 78, ch2 = 108;
+                float ox = W / 2 - (n * (cw2 + 6)) / 2, oy = 290;
                 for (int i = 0; i < n; i++) {
-                    int col = i % 7, row = i / 7;
-                    float x0 = ox + col * (cw2 + 8), y0 = oy + row * (ch2 + 10);
-                    DrawChipTile(font, gs.myTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor);
+                    float x0 = ox + i * (cw2 + 6), y0 = oy;
+                    if (catalogFront) DrawMahjongTile(font, sTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor); else DrawChipTile(font, sTiles[i], x0, y0, cw2, ch2, i == gs.discardCursor);
                     if (i == gs.discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                     // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
                     if (i == gs.discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
