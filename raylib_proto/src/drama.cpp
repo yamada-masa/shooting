@@ -164,12 +164,16 @@ static bool DramaExprOk(const DramaAssets &a, const std::string &id, const std::
 static float DramaClamp01(double v) { if (v < 0) return 0.0f; if (v > 1) return 1.0f; return (float)v; }
 static const char *DramaReadText(const char *const *cands, int n) {
     const std::string exe = jp::ExeDir();
+    // exe相対候補(配布形態): exe/drama/ < exe/../docs/drama/ < exe/../drama/ < exe/<cand> < exe/../<cand> < CWD相対。exeフォルダ直下に drama/ を置けば読める
     for (int i = 0; i < n; i++) {
         if (!exe.empty()) {
-            std::string ep = exe + "/" + cands[i];
-            if (FileExists((char *)ep.c_str())) { char *t = LoadFileText(ep.c_str()); if (t) return t; }
-            std::string eu = exe + "/../" + cands[i];
-            if (FileExists((char *)eu.c_str())) { char *t = LoadFileText(eu.c_str()); if (t) return t; }
+            const char *base = strrchr(cands[i], '/');
+            const char *fname = base ? base + 1 : cands[i];
+            const char *edirs[] = {"drama/", "../docs/drama/", "../drama/", "", "../"};
+            for (int e = 0; e < 5; e++) {
+                std::string ep = exe + "/" + edirs[e] + fname;
+                if (FileExists((char *)ep.c_str())) { char *t = LoadFileText(ep.c_str()); if (t) return t; }
+            }
         }
         if (!FileExists((char *)cands[i])) continue;
         char *t = LoadFileText(cands[i]);

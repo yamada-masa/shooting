@@ -29,7 +29,12 @@ add_executable(game_side src/g1_side.cpp src/drama.cpp src/forms.cpp src/texdraw
 link_win(game_side)
 # ROMは必ずプロジェクト直下に shooting.exe として出す (g1試作を本体扱い)
 # 退避済み開発ビルドは _archived_build_fresh2/ を参照（現行は build/）。直下へコピーする
-add_custom_command(TARGET game_side POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:game_side> ${CMAKE_SOURCE_DIR}/../shooting.exe)
+add_custom_command(TARGET game_side POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:game_side> ${CMAKE_SOURCE_DIR}/../shooting.exe
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_SOURCE_DIR}/build/drama
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../docs/drama/assets.json ${CMAKE_SOURCE_DIR}/build/drama/assets.json
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../docs/drama/stage1.json ${CMAKE_SOURCE_DIR}/build/drama/stage1.json
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../docs/drama/stage2.json ${CMAKE_SOURCE_DIR}/build/drama/stage2.json
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../docs/drama/stage3.json ${CMAKE_SOURCE_DIR}/build/drama/stage3.json)
 add_executable(game_command src/g2_command.cpp src/assets.cpp src/screen.cpp)
 link_win(game_command)
 add_executable(game_qte src/g3_qte.cpp src/screen.cpp)

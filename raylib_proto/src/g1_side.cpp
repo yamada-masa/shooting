@@ -325,6 +325,7 @@ int main(int argc, char **argv) {
     int actionFx = 0;
     float flyDur = 14.0f;
     float bossDurNow = 8.0f; // BOSS-1専用STG時間(実機8s/shot1s)。道中flyDurとは別管理
+    float midbattleT = 0; bool midbattleShown = false; // 物語反映: ST_BOSS突入時midbattleオーバーレイ(1stage1回)。autoでは無効
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
     bool showWin = false, allyHelp = false;
     bool goGameOver = false;
@@ -999,6 +1000,7 @@ int main(int argc, char **argv) {
                     enemies.clear();
                     bullets.erase(std::remove_if(bullets.begin(), bullets.end(), [](auto &b) { return b.foe && !b.dead; }), bullets.end());
                     bossDurNow = (shotMode || autoMode) ? 1.0f : 8.0f;
+                    midbattleT = 0; midbattleShown = true;
                     gs.stateT = 0; gs.st = ST_BOSS;
                     if (hasSeShow) PlaySound(seShow);
                 }
@@ -1010,6 +1012,8 @@ int main(int argc, char **argv) {
         } else if (gs.st == ST_BOSS) {
             // BOSS-1専用STG:雑魚なし/戦闘ボス本体(boss_battle)のみ。N=3循環のSTG部分
             // 時間切れ→DISCARD(1枚捨て→1枚引き)を繰り返す。自機HPは100+被弾-6/-2体系と整合
+            if (midbattleShown && !autoMode) { midbattleT += rawDt; if (midbattleT >= 3.0f || (midbattleT > 0.5f && pad::Decide())) { midbattleShown = false; midbattleT = 0; } }
+            if (!midbattleShown) {
             if (!shotMode && !autoMode) {
                 pad::Move mmb = pad::Get();
                 gs.px += mmb.x * 460 * rawDt;
@@ -1096,6 +1100,7 @@ int main(int argc, char **argv) {
             if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
+            }
             if (gs.stateT >= bossDurNow) { autoCycle += 1; gs.discardCursor = 0; gs.discardT = 0; gs.discardTurnsLeft = 3; gs.stateT = 0; gs.st = ST_DISCARD; bullets.clear(); caps.clear(); enemies.clear(); }
         } else if (gs.st == ST_DISCARD) {
             // ST-3: 最終手作り。14枚→不要1枚を捨てて13枚＋待ち表示。判定はEvalFormのまま、捨ては見た目＋1枚除外
@@ -1440,6 +1445,16 @@ int main(int argc, char **argv) {
                 if (EvalForm(b).role != 0) near = true;
               }
               if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 154, 18, RED);
+            }
+        }
+        if (gs.st == ST_BOSS && midbattleShown && !autoMode) {
+            const DramaStage *midStage = (gs.stageNo >= 1 && gs.stageNo <= 3) ? &gDramaStages[gs.stageNo - 1] : nullptr;
+            const DramaScene *midScene = (midStage && gDramaOk[gs.stageNo - 1]) ? DramaFindScene(*midStage, "midbattle", 1) : nullptr;
+            if (midScene) {
+                TexSolid(0, 520, W, 140, {0, 0, 0, 160});
+                DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
+                DramaDrawLines(*midScene, font, W / 2, 588, 34);
+                jp::TextC(font, "決定で閉じる", W / 2, 630, 18, GOLD);
             }
         }
         if (gs.st == ST_SPECIAL) {
@@ -1883,7 +1898,7 @@ int main(int argc, char **argv) {
             if (gs.st == ST_DEBRIEF && !shotDebrief && debriefT > 0.5f) { ScreenSaveShot("g1_debrief.png"); shotDebrief = true; }
             if (gs.st == ST_DRAFT && !shotDraft && gs.draftIdx == 0 && gs.draftT > 1.2f) { ScreenSaveShot("g1_draft.png"); shotDraft = true; }
             if (gs.st == ST_ACTION && !shotAction && gs.draftIdx == 0 && actionT > 0.2f) { ScreenSaveShot("g1_action.png"); shotAction = true; }
-            if (gs.st == ST_BOSS && !shotBossStg && gs.stateT > 0.5f) { ScreenSaveShot("g1_bossstg.png"); shotBossStg = true; }
+            if (gs.st == ST_BOSS && !shotBossStg && ((midbattleShown && !autoMode) || gs.stateT > 0.5f)) { ScreenSaveShot("g1_bossstg.png"); shotBossStg = true; }
             if (gs.st == ST_DISCARD && !shotDiscard1 && gs.discardTurnsLeft == 3 && gs.discardT > 0.2f) { ScreenSaveShot("g1_discard1.png"); shotDiscard1 = true; }
             if (gs.st == ST_DISCARD && !shotDiscard2 && gs.discardTurnsLeft == 2 && gs.discardT > 0.2f) { ScreenSaveShot("g1_discard2.png"); shotDiscard2 = true; }
             if (gs.st == ST_SPECIAL && !shotShow && specialT > 0.5f) { ScreenSaveShot("g1_special.png"); shotShow = true; }
