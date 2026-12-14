@@ -1930,6 +1930,7 @@ int main(int argc, char **argv) {
         }
 
         if (gs.paused) { TexSolid(0, 0, W, H, {0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); jp::TextC(font, "P / START: 再開", W / 2, 390, 20, LIGHTGRAY); }
+        if (hasVignette) DrawTexture(texVignette, 0, 0, WHITE);
         // P0 outfit: SHOT footer OFF
         ScreenEndDraw();
         } // SG-4 Part1: autoMode描画スキップの閉じ（if (!autoMode)）

@@ -28,6 +28,7 @@ extern Texture2D texSelf;
 extern Texture2D texEn0;
 extern Texture2D texEn1;
 extern Texture2D texEn2;
+extern Texture2D texVignette;
 
 extern bool hasBg;
 extern bool hasBgVoidCore;
@@ -52,6 +53,7 @@ extern bool hasSelf;
 extern bool hasEn0;
 extern bool hasEn1;
 extern bool hasEn2;
+extern bool hasVignette;
 
 extern Sound seDecide;
 extern Sound seDraft;

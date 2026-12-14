@@ -28,6 +28,7 @@ Texture2D texSelf = {0};
 Texture2D texEn0 = {0};
 Texture2D texEn1 = {0};
 Texture2D texEn2 = {0};
+Texture2D texVignette = {0};
 
 bool hasBg = false;
 bool hasBgVoidCore = false;
@@ -52,6 +53,7 @@ bool hasSelf = false;
 bool hasEn0 = false;
 bool hasEn1 = false;
 bool hasEn2 = false;
+bool hasVignette = false;
 
 Sound seDecide = {0};
 Sound seDraft = {0};
@@ -193,6 +195,8 @@ void LoadAssets() {
         for (auto p : cE1) if (FileExists((char *)p)) { texEn1 = LoadTexture(p); hasEn1 = (texEn1.id != 0); break; }
         const char *cE2[] = {withExe("raylib_proto/assets/img/enemy_2_v2.png").c_str(), withExe("assets/img/enemy_2_v2.png").c_str(), withExeUp("assets/img/enemy_2_v2.png").c_str(), "raylib_proto/assets/img/enemy_2_v2.png", "assets/img/enemy_2_v2.png", "img/enemy_2_v2.png"};
         for (auto p : cE2) if (FileExists((char *)p)) { texEn2 = LoadTexture(p); hasEn2 = (texEn2.id != 0); break; }
+        const char *cVg[] = {withExe("raylib_proto/assets/img/vignette.png").c_str(), withExe("assets/img/vignette.png").c_str(), withExeUp("assets/img/vignette.png").c_str(), "raylib_proto/assets/img/vignette.png", "assets/img/vignette.png", "img/vignette.png"};
+        for (auto p : cVg) if (FileExists((char *)p)) { texVignette = LoadTexture(p); hasVignette = (texVignette.id != 0); break; }
     }
     // 受入アセット4: SE/BGM (無ければ無音のまま。AudioDevice必須化しない)
     {
@@ -261,6 +265,7 @@ void UnloadAssets() {
     if (hasEn0) UnloadTexture(texEn0);
     if (hasEn1) UnloadTexture(texEn1);
     if (hasEn2) UnloadTexture(texEn2);
+    if (hasVignette) UnloadTexture(texVignette);
     if (hasAudio) {
         if (hasSeDecide) UnloadSound(seDecide);
         if (hasSeDraft) UnloadSound(seDraft);
