@@ -1489,10 +1489,10 @@ int main(int argc, char **argv) {
             const DramaStage *midStage = (gs.stageNo >= 1 && gs.stageNo <= 3) ? &gDramaStages[gs.stageNo - 1] : nullptr;
             const DramaScene *midScene = (midStage && gDramaOk[gs.stageNo - 1]) ? DramaFindScene(*midStage, "midbattle", 1) : nullptr;
             if (midScene) {
-                TexSolid(0, 520, W, 140, {0, 0, 0, 160});
+                TexSolid(0, 520, W, 160, {0, 0, 0, 160}); // QD: band 520-680 (was 520-660) so all lines + close hint fit inside
                 DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry);
-                DramaDrawLines(*midScene, font, W / 2, 588, 34);
-                jp::TextC(font, "決定で閉じる", W / 2, 630, 18, GOLD);
+                DramaDrawLines(*midScene, font, W / 2, 552, 28); // QD: start 588->552, dy 34->28 (rows 552/580/608, narration bands 546-640)
+                jp::TextC(font, "決定で閉じる", W / 2, 654, 18, GOLD); // QD: below last row band, inside band (was y630 overlapping row2)
             }
         }
         if (gs.st == ST_SPECIAL) {
