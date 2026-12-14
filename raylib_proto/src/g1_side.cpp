@@ -1880,7 +1880,6 @@ int main(int argc, char **argv) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
             const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : (gameOverReason==3) ? "ボス必殺技…作戦中止" : "補給切れ…作戦中止";
             jp::TextC(font, goMsg, W / 2, 240, 56, RED);
-            jp::TextC(font, TextFormat("強奪 %d/6  得点 %d", std::min(gs.draftIdx + 1, 6), gs.score), W / 2, 330, 26, WHITE);
             jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
         }
 
