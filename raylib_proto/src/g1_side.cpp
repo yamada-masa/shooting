@@ -536,29 +536,66 @@ int main(int argc, char **argv) {
             if (gs.picked[i]) { gs.myTiles.push_back(gs.offer[i]); offerOwner[i] = 1; }
             else rest.push_back(i);
         }
-        int hbi = -1, hbj = -1;
-        BestPair(gs.myTiles, gs.offer, hbi, hbj);
-        int bcnt[34] = {0}; for (int t : gs.bossTiles) bcnt[t]++;
-        int bcol[3] = {0,0,0}; for (int t : gs.bossTiles) if (TileColor(t) < 3) bcol[TileColor(t)]++;
-        auto bscore = [&](int t) -> int {
+        // CA-6/REQ-020-06〜11: CPU取得の共通式 score(t)=3*P+2*S+1*C をボス・第三・味方で共用。
+        // 提示の残り7枚を ボス→第三→味方 の順に各2枚ずつ順次選ぶ (処理順序も配分順に一致させる)。
+        // Stage2は指令+5 (REQ-020-07)、Stage3 (およびフリー一局) は勢力別BestPair候補+4 (REQ-020-08/09)。
+        // Stage1はランダム基調＋時に候補 (REQ-020-09)。同点は固定シードrngで決定し再現可能 (REQ-020-10)。
+        auto cpuBase = [&](const int *cnt, int t) -> int {
           int c = TileColor(t), n = TileNum(t), s = 0;
-          if (bcnt[t] >= 1) s += 3;
+          if (cnt[t] >= 1) s += 3;                                   // P: 同牌あり
           if (c < 3) {
-            if (n >= 2 && bcnt[t-1] > 0) s += 2;
-            if (n <= 8 && bcnt[t+1] > 0) s += 2;
-            if (bcol[c] >= 3) s += 1;
+            int b = c * 9 + (n - 1);
+            auto has = [&](int num) { return num >= 1 && num <= 9 && cnt[c * 9 + (num - 1)] > 0; };
+            if ((has(n - 2) && has(n - 1)) || (has(n - 1) && has(n + 1)) || (has(n + 1) && has(n + 2))) s += 2; // S: 同色順子候補
+            int colCnt[3] = {0, 0, 0};
+            for (int k = 0; k < 27; k++) colCnt[k / 9] += cnt[k];
+            int mx = colCnt[0]; for (int k = 1; k < 3; k++) if (colCnt[k] > mx) mx = colCnt[k];
+            if (colCnt[c] == mx && mx > 0) s += 1;                   // C: 手で最多の色
           }
-          if (gs.stageNo == 2 && c == 3) s += 5;
-          if (gs.stageNo == 3 && hbi >= 0 && (t == gs.offer[hbi] || t == gs.offer[hbj])) s += 4;
           return s;
         };
-        std::sort(rest.begin(), rest.end(), [&](int a, int b) { return bscore(gs.offer[a]) > bscore(gs.offer[b]); });
-        // rest: 7枚 → 敵2 第三2 友軍2 流し1
-        for (int k = 0; k < 2 && k < (int)rest.size(); k++) { gs.bossTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 2; }
-        for (int k = 2; k < 4 && k < (int)rest.size(); k++) { gs.thirdTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 3; }
+        auto cpuStage = [&]() -> int { return mahjongFree ? 3 : gs.stageNo; };
+        auto cpuPick2 = [&](std::vector<int> &hand, int owner) {
+          for (int pick = 0; pick < 2 && (int)rest.size() > 1; pick++) {
+            int stage = cpuStage();
+            int cnt[34] = {0};
+            for (int t : hand) if (t >= 0 && t < 34) cnt[t]++;
+            int bpi = -1, bpj = -1;
+            bool useBest = (stage == 3);
+            if (useBest) BestPair(hand, gs.offer, bpi, bpj);
+            auto scoreOf = [&](int idx) -> int {
+              int t = gs.offer[idx];
+              int s = cpuBase(cnt, t);
+              if (stage == 2 && TileColor(t) == 3) s += 5;
+              if (useBest && bpi >= 0 && (idx == bpi || idx == bpj)) s += 4;
+              return s;
+            };
+            int bestPos = -1, bestS = -1;
+            if (stage == 1) {
+              // REQ-020-09: ランダム基調＋時に候補 (対子・順子候補を確率で優先)
+              std::vector<int> cand;
+              for (int i = 0; i < (int)rest.size(); i++) if (cpuBase(cnt, gs.offer[rest[i]]) >= 2) cand.push_back(i);
+              if (!cand.empty() && (rng() % 3) == 0) bestPos = cand[rng() % cand.size()];
+              else bestPos = (int)(rng() % rest.size());
+            } else {
+              // 同点は固定シードrngで決定的に選ぶ (REQ-020-10)。rngはseedVal固定/auto per-run reseed済み
+              for (int i = 0; i < (int)rest.size(); i++) {
+                int s = scoreOf(rest[i]);
+                if (s > bestS || (s == bestS && (rng() % 2) == 0)) { bestS = s; bestPos = i; }
+              }
+            }
+            if (bestPos < 0) bestPos = 0;
+            int idx = rest[bestPos];
+            hand.push_back(gs.offer[idx]);
+            offerOwner[idx] = owner;
+            rest.erase(rest.begin() + bestPos);
+          }
+        };
+        cpuPick2(gs.bossTiles, 2);
+        cpuPick2(gs.thirdTiles, 3);
         // 通常時は味方取得を流し扱いで隠す。裏ボス時のみ開示
-        for (int k = 4; k < 6 && k < (int)rest.size(); k++) { gs.allyTiles.push_back(gs.offer[rest[k]]); offerOwner[rest[k]] = 5; }
-        if ((int)rest.size() >= 7) offerOwner[rest[6]] = 5;
+        cpuPick2(gs.allyTiles, 5);
+        if (!rest.empty()) offerOwner[rest[0]] = 5;
         // 補給消費: 毎回3-4 + 紅2枚なら追加4
         lastDrain = 3 + (rng() % 2);
         gs.hp -= lastDrain;
