@@ -389,7 +389,7 @@ int main(int argc, char **argv) {
     auto autoPrintSummary = [&]() {
         if (!autoMode) return;
         // SG-4 Part1 runs=修正: autoRunはrestartAutoRunで増える「次run index」であり、完走数はautoRun+1。
-        printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun + 1, seedVal);
+        printf("AUTO SUMMARY runs=%d seed=%u\n", autoRun + 1, seedVal); // SG-4: runs=完走数(autoRun+1)。stage別win分母はseen(到達stage数)
         for (int s = 1; s <= 3; s++) printf(" stage%d seen=%d win=%d rate=%.1f%%\n", s, autoStageSeen[s], autoStageWin[s], autoStageSeen[s] ? 100.0 * autoStageWin[s] / autoStageSeen[s] : 0.0);
         printf(" ending fail=%d B=%d C=%d A=%d S=%d\n", autoEnding[0], autoEnding[1], autoEnding[2], autoEnding[3], autoEnding[4]);
         printf(" rescue=%d rescueStage2=%d stage2Seen=%d rescueRate=%.1f%% death hit=%d supply=%d boss=%d\n", autoRescue, autoRescueStage2, autoStageSeen[2], autoStageSeen[2] ? 100.0 * autoRescueStage2 / autoStageSeen[2] : 0.0, autoDeath[1], autoDeath[2], autoDeath[3]);
@@ -683,6 +683,7 @@ int main(int argc, char **argv) {
             }
         } else if (gs.st == ST_FLY) {
             gs.xpTickT += rawDt; if (gs.xpTickT >= 5.0f) { gs.xp++; gs.xpTickT -= 5.0f; }
+            if (!shotMode && gs.draftIdx < kDrafts && gs.stateT >= flyDur && gs.xp < kXpNeed) gs.xp = kXpNeed; // S2安全弁: flyDur満了でxp補填しドラフト発火させる(REQ-010-07)。shotは短縮flyDurで早期発火しないよう除外、auto分岐(::848付近)は不変
             // STG-5: DRAFT復帰後の自動移動(線形補間 retPx/retPy)を廃止。入力のみで移動、無入力なら位置維持。
             // グラディウス風: 自機は手動操作 (コントローラーとキーボード両対応) 弾は自動
             if (!shotMode && !autoMode) {
