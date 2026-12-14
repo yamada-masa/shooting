@@ -287,7 +287,7 @@ int main(int argc, char **argv) {
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
     int battleResult = 0;   // 1=自役完成 2=ボス役完成 3=STG撃破 5=リナ救済
     float specialT = 0;
-    bool rescueUsed = false;
+    bool rescueUsed = false; bool rescuePending = false;
     bool shotFirstCycle = true;
     // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
     float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
@@ -455,10 +455,11 @@ int main(int argc, char **argv) {
         // 初回（gs.stageNo==1）はHP初期化＋Stage1教材。2話以降は手持ちだけ作り直し
         bool freshRun = (gs.stageNo == 1);
         if (freshRun) {
-            gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false;
+            gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; rescueUsed = false; rescuePending = false;
             killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
             skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
         }
+        if (!freshRun && rescuePending) { rescuePending = false; gs.hp -= 30; if (gs.hp < 1) gs.hp = 1; }
         buildWall();
         if (!mahjongFree && freshRun) {
             // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
@@ -584,7 +585,7 @@ int main(int argc, char **argv) {
     };
 
     auto resolveBattle = [&](int result) {
-      if (result == 2 && gs.stageNo == 2) { rescueUsed = true; gs.hp -= 30; if (gs.hp < 1) gs.hp = 1; result = 5; }
+      if (result == 2 && gs.stageNo == 2 && !rescueUsed && EvalForm(gs.bossTiles).role == 4 && EvalForm(gs.myTiles).role != 5) { rescueUsed = true; rescuePending = true; result = 5; }
       battleResult = result;
       bool win = (result == 1 || result == 3 || result == 5);
       if (win) { gs.score += 1000; gs.hp = std::min(100, gs.hp + 10); }
