@@ -40,7 +40,5 @@ struct GameState {
     int atkBoost = 0;
     float shieldT = 0, dodgeT = 0;
     int cmdStock = 0;
-    float freezeT = 0;
-    int barrierStock = 0;
     bool paused = false;
 };

@@ -315,10 +315,8 @@ int main(int argc, char **argv) {
     bool mineActive = false; float mineX = 0, mineY = 0, mineT = 0; // 指令2設置雷: 設置1個＋再設置CD4.0秒
     float cmd3T = 0; // 指令3追尾弾: クールダウン2.5秒（対象indexはBullet.homeIdに保持）
     auto ownCmd = [&](int num) { for (int t : gs.myTiles) if (TileColor(t) == 3 && TileNum(t) == num) return true; return false; }; // 指令所持判定: tile id 27+num-1
-    int rerollStock = 0; // 敵破壊で得るリロール権 (次ドラフト1枚交換)
     int killCount = 0; // STG撃墜数→次ドラフトのスキルに変換
-    int skillFull = 0, skillOne = 0; // 全体と個別
-    int skillFreeze = 0, skillCall = 0, skillWall = 0; // 凍結 色呼び 障壁
+    int skillFull = 0; // 全体リロード残数
     float actionT = 0;
     const float actionDur = 1.0f;
     float actionDurNow = 1.0f;
@@ -457,8 +455,7 @@ int main(int argc, char **argv) {
         bool freshRun = (gs.stageNo == 1);
         if (freshRun) {
             gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; rescueUsed = false; rescuePending = false; tengenAchieved = false;
-            killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
-            skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
+            killCount = 0; skillFull = 0; gs.cmdStock = 0;
         }
         if (!freshRun && rescuePending) { rescuePending = false; gs.hp -= 30; if (gs.hp < 1) gs.hp = 1; }
         buildWall();
@@ -498,8 +495,7 @@ int main(int argc, char **argv) {
 
     auto startRunOld = [&]() {
         gs.hp = 100; gs.score = 0; gs.draftIdx = 0;
-        killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
-        skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
+        killCount = 0; skillFull = 0; gs.cmdStock = 0;
         buildWall();
         // Stage1教材: 紅5(id4)・蒼5(id13)固定配布。山から除去して5枚目不変を守る
         auto takeFixed = [&](int id) -> int {
