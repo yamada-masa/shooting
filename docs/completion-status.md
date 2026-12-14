@@ -4,7 +4,7 @@
 - 記録者: jcode（completion-docs-audit レーン／文書レーン・poodle 後継）
 - 対象: `C:\Users\mys05\project\shooting\shooting`
 - 位置付け: 本書は完成判定の正本メモであり、コードの代替ではない。完了後に hash を追記する運用とし、未完了項目を完了扱いにしない。
-- 最新 HEAD（origin/main）: 1e488f8（文書）。系譜は 1e488f8 > eeaa052 > a1c5580 g3 > f871938 g1 > 2d1bdbc g2。S6/Q-A 以降は本書の追記コミットで記録する。
+- 最新 HEAD（origin/main）: 568850c（M5）。系譜は 568850c M5 > 1212d38 > 440520d S2 > 7a94d7b story > c8cda86 Q-A > b35fdf1 S6 > 1e488f8 > eeaa052 > a1c5580 g3 > f871938 g1 > 2d1bdbc g2。
 
 ## 最新 HEAD 3本の実測記録（最終値確定済み）
 
@@ -19,6 +19,9 @@ g3 は最終検証レーン（kitten/cat）で同一 seed 連続2回・4枚ハ�
 | g3 | a1c5580 | build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み） |
 | g1 S6 | b35fdf1 | 隔離 worktree（status_qa_wt、detached c8cda86）で独立実測: build 成功（game_side Linking完了・エラーなし）／test-forms 17 ALL OK／shot seed42 12枚 1280x720（g1 台帳12枚）／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=269.59。下記 Q-A と同一基点の実測であり、S6 単独の差分実測ではない（系譜上 S6=b35fdf1 → Q-A=c8cda86） |
 | g1 Q-A（牌1行ソート） | c8cda86 | 上記と同一の隔離実測（build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59）。本レーンの独立実測基点は c8cda86 |
+| g1 story（midbattle＋配布形JSON） | 7a94d7b | chick 実測: build／test-forms／shot12／auto seed42 実測済み（出典レーン実測）。配布形 JSON 読み込み（exe 相対）を含む。本レーンの独立再実測基点は下記 M5（568850c）であり、本行は出典レーン実測の転記 |
+| g1 S2 | 440520d | chick 実測の転記に加え、注記として「shot 10/12 で DEBRIEF 付近ハング、M5 で 12/12 再確認」を記録する。flyDur safety valve（XP 補填で DRAFT 発火）を含む。本レーンの独立再実測基点は下記 M5 |
+| g1 M5 | 568850c | 隔離 worktree（status_m5_wt、detached 568850c）で独立再実測: build 成功（game_side Linking完了・エラーなし）／test-forms ALL OK（EXIT0）／shot seed42 12/12 1280x720（PNG寸法12枚とも確認・export失敗なし）／auto seed42: rescue=6, rescueStage2=3, stage2Seen=3, rescueRate=100.0%, clearAvgSec=261.20, ending B=3（fail=0, C=0, A=0, S=0）。coordinator 転記の chick 実測（build OK／test-forms ALL OK／shot 12/12／auto3 runs=3 rescue=6 rescueStage2=3 ending B=3）と一致 |
 
 ## 完成定義
 
@@ -124,5 +127,8 @@ HOLD 未追跡群には接触しない。本書作成にあたってコード編
 - g3: a1c5580／build EXIT0／--shot --seed 42 で4枚 1280x720・2回ハッシュ完全一致（flamingo 実測）。最終検証（kitten/cat）でも同一 seed 連続2回で4枚ハッシュ完全一致・cutin 手札一致・LoadImageFromScreen 0件・test-forms ALL OK を確認済み（最終値確定済み）。
 - g1 S6: b35fdf1／隔離実測（基点 c8cda86）build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59（Q-A と同一基点の実測。S6 単独差分ではない）
 - g1 Q-A（牌1行ソート）: c8cda86／隔離実測 build 成功／test-forms 17 ALL OK／shot seed42 12枚 1280x720／auto seed42 rescue=6 rescueRate=100.0% clearAvgSec=269.59
+- g1 story: 7a94d7b／chick 実測 build／test-forms／shot12／auto seed42 実測済み（midbattle＋配布形JSON）。本レーンの独立再実測基点は M5（568850c）
+- g1 S2: 440520d／chick 実測の転記。注記「shot 10/12 で DEBRIEF 付近ハング、M5 で 12/12 再確認」。本レーンの独立再実測基点は M5（568850c）
+- g1 M5: 568850c／隔離再実測 build 成功／test-forms ALL OK（EXIT0）／shot seed42 12/12 1280x720／auto seed42 rescue=6 rescueStage2=3 stage2Seen=3 rescueRate=100.0% clearAvgSec=261.20 ending B=3（fail=0）
 - SG-4 集計の定義是正（A）: f871938 の auto seed42 集計値（rescueRate=100.0% 等）を記録済み。ただし SG-4 合格ライン自体（B）は残件であり、完成断定しない。
 - 人間裁定必須の残件: SG-4 合格ライン、S3／M1、g3 分類 B、DRAMA R1-R8 等は完成断定せず残件として明記する。
