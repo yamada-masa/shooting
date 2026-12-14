@@ -287,7 +287,7 @@ int main(int argc, char **argv) {
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
     int battleResult = 0;   // 1=自役完成 2=ボス役完成 3=STG撃破 5=リナ救済
     float specialT = 0;
-    bool rescueUsed = false; bool rescuePending = false;
+    bool rescueUsed = false; bool rescuePending = false; bool tengenAchieved = false;
     bool shotFirstCycle = true;
     // FB対応: ボス戦実体化＋キャラ劇往復の器。判定はEvalForm維持、演出・進行のみ
     float bossX = 1400, bossY = 300, bossHP = 100, bossMaxHP = 100;
@@ -366,7 +366,7 @@ int main(int argc, char **argv) {
         int code = 0;
         if (gs.st == ST_ENDING && endWin == 1) {
             code = 1;
-            if (myForm.score >= 3000 && gs.hp >= 50) code = 4;
+            if (tengenAchieved && gs.hp >= 50) code = 4;
             else if (gs.hp >= 70 || myForm.score >= 1000) code = 3;
             else { int gc = 0; for (int t : gs.myTiles) if (TileColor(t) == 2) gc++; if (gc >= 6) code = 2; else code = 1; }
             if (rescueUsed) code = 1;
@@ -382,7 +382,7 @@ int main(int argc, char **argv) {
         autoCountedEnd = false;
         rng.seed(seedVal + (uint32_t)autoRun);
         gs.stageNo = 1; stgFree = false; mahjongFree = false; titleCursor = 0;
-        gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false;
+        gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; endWin = 0; showWin = false; rescueUsed = false; tengenAchieved = false;
         gs.st = ST_TITLE; gs.stateT = 0; gs.frame = 50; gs.paused = false;
     };
     auto autoPrintSummary = [&]() {
@@ -455,7 +455,7 @@ int main(int argc, char **argv) {
         // 初回（gs.stageNo==1）はHP初期化＋Stage1教材。2話以降は手持ちだけ作り直し
         bool freshRun = (gs.stageNo == 1);
         if (freshRun) {
-            gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; rescueUsed = false; rescuePending = false;
+            gs.hp = 100; gs.score = 0; gameOverReason = 0; goGameOver = false; rescueUsed = false; rescuePending = false; tengenAchieved = false;
             killCount = 0; skillFull = 0; skillOne = 0; rerollStock = 0; gs.cmdStock = 0;
             skillFreeze = 0; skillCall = 0; skillWall = 0; gs.freezeT = 0; gs.barrierStock = 0;
         }
@@ -591,7 +591,7 @@ int main(int argc, char **argv) {
       if (win) { gs.score += 1000; gs.hp = std::min(100, gs.hp + 10); }
       else { gameOverReason = 3; }
       endWin = win ? 1 : 0; showWin = win; goGameOver = !win;
-      myForm = EvalForm(gs.myTiles); bossForm = EvalForm(gs.bossTiles);
+      myForm = EvalForm(gs.myTiles); bossForm = EvalForm(gs.bossTiles); if (myForm.role == 5) tengenAchieved = true;
       // REQ-100-04: 初めて成立した役だけbitを立てて保存（敗北時も記録）。FormResultにcompleted欄は無いため
       // role!=0=完成役、role==0は統制陣形(name=="統制陣形"・mentsu==4)だけbit10。散開陣形(role0未完成)は記録しない
       {
@@ -1826,7 +1826,7 @@ int main(int argc, char **argv) {
             // ST-4: Ending S/A/B/C＋GameOverの分岐をStage通算で確定。文言1行案（数字なし）
             const char *endRank = "作戦成功！";
             if (endWin == 1) {
-                bool hasTen = (myForm.score >= 3000);
+                bool hasTen = tengenAchieved;
                 int greenCnt = 0; for (int t : gs.myTiles) if (TileColor(t) == 2) greenCnt++;
                 if (hasTen && gs.hp >= 50) endRank = "伝説の編隊！ (S)";
                 else if (gs.hp >= 70 || myForm.score >= 1000) endRank = "エースの帰還！ (A)";
