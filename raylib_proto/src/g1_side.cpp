@@ -98,6 +98,8 @@ static void DramaDrawLines(const DramaScene &sc, Font &font, int x0, int y0, flo
             std::string s = ln.speaker + ":「" + ln.text + "」";
             jp::TextC(font, s.c_str(), (float)x0, y, 20, WHITE);
         } else {
+            Vector2 nm = MeasureTextEx(font, ln.text.c_str(), 20, 1.0f); // QC-C2: narration band (dark {0,0,0,150}, same family as ending band)
+            TexSolid((int)((float)x0 - nm.x / 2 - 8), (int)(y - 6), (int)(nm.x + 16), 32, {0, 0, 0, 150});
             jp::TextC(font, ln.text.c_str(), (float)x0, y, 20, LIGHTGRAY);
         }
         y += dy;
@@ -1629,6 +1631,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 320, 20, WHITE);
             } else if (storyPage == 1) {
                 jp::TextC(font, "ボスは一筋縄ではいかない", W / 2, 280, 20, WHITE);
+                TexSolid(W / 2 - 230, 304, 460, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
                 jp::TextC(font, "数字を奪い合い有利な陣形で追い詰める", W / 2, 308, 20, LIGHTGRAY);
                 const char *msg1 = (gs.stageNo == 1) ? "リナ:「真ん中の数字だけ集めな！端と紫は後でいいよ」"
                     : (gs.stageNo == 2) ? "リナ:「敵旗艦、指令チップを異常集積中……止められるなら今！」"
@@ -1636,6 +1639,7 @@ int main(int argc, char **argv) {
                 jp::TextC(font, msg1, W / 2, 340, 20, WHITE);
             } else {
                 jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 280, 20, WHITE);
+                TexSolid(W / 2 - 210, 304, 420, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
                 jp::TextC(font, "捨て1枚→引き1枚で手を整える", W / 2, 308, 20, LIGHTGRAY);
                 jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 20, WHITE);
             }
@@ -1782,8 +1786,8 @@ int main(int argc, char **argv) {
                     jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, gs.offer).c_str()), W / 2, 657, 18, GOLD);
                 }
             } else {
-                TexSolid(W / 2 - 110, 653, 220, 30, {0, 0, 0, 160});
-                jp::TextC(font, TextFormat("補給 -%d", lastDrain + lastExtra), W / 2, 657, 20, YELLOW);
+                TexSolid(W / 2 - 110, 660, 220, 30, {0, 0, 0, 160}); // QC-C1: band moved 7px below guide-band top (653) to clear gold line y=650/gap; guide row y=682 untouched
+                jp::TextC(font, TextFormat("補給 -%d", lastDrain + lastExtra), W / 2, 664, 20, YELLOW);
             }
             // 修正(確定ボタン): 通常プレイのみ。shot/autoでは出さない（撮影構図を変えない）
             // 矩形は入力側と同一: x=W/2-110, y=656, w=220, h=44（ガイドレーン帯653-720の内側）
@@ -1875,9 +1879,10 @@ int main(int argc, char **argv) {
             if (debriefPage == 0) {
                 jp::TextC(font, showWin ? "リナ:「うまくやったね！」" : "リナ:「次は陣形を整えて出直しだよ」", W / 2, 260, 26, GOLD);
                 jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
-                if (!showWin && battleResult == 2) jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 350, 20, LIGHTGRAY); // GF-5: ボス役完成敗北のみ構造1行
+                if (!showWin && battleResult == 2) { TexSolid(W / 2 - 170, 344, 340, 32, {0, 0, 0, 150}); jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 350, 20, LIGHTGRAY); } // GF-5/QC-C2: band only when line drawn: ボス役完成敗北のみ構造1行
             } else {
                 jp::TextC(font, gs.stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
+                TexSolid(W / 2 - 80, 316, 160, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY supply line
                 jp::TextC(font, TextFormat("補給 %d", gs.hp), W / 2, 320, 20, LIGHTGRAY);
             }
             }
