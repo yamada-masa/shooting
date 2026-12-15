@@ -172,7 +172,7 @@ FormResult EvalForm(const std::vector<int> &tiles) {
             if (cnt[id] >= 2) hasPair = true;
         }
         if (ok && have == 13 && hasPair) {
-            return {3000, "天元一撃陣", "国士無双相当", 4, 1, 0, 5, 13, true};
+            return {3000, "孤立の一撃陣", "国士無双相当", 4, 1, 0, 5, 13, true};
         }
     }
     // 完成形(4面子1雀頭)を全雀頭候補で試す
@@ -229,8 +229,8 @@ FormResult EvalForm(const std::vector<int> &tiles) {
         int useCol = -1; bool mixed = false;
         for (int c = 0; c < 3; c++) { bool any = false; for (int n = 0; n < 9; n++) if (cnt[c * 9 + n] > 0) any = true; if (any) { if (useCol < 0) useCol = c; else mixed = true; } }
         if (useCol >= 0 && !mixed) {
-            if (!hasHonor) return {1200, "清一色陣", "チンイツ相当", 4, 1, 0, 10, 0, false};
-            return {950, "混一色陣", "ホンイツ相当", 4, 1, 0, 9, 0, false};
+            if (!hasHonor) return {1200, "単色統一陣", "チンイツ相当", 4, 1, 0, 10, 0, false};
+            return {950, "混色統一陣", "ホンイツ相当", 4, 1, 0, 9, 0, false};
         }
     }
     // I-3: 対々和1家族のみ。4刻子+雀頭。新規絵なし、既存を壊さない
@@ -239,16 +239,16 @@ FormResult EvalForm(const std::vector<int> &tiles) {
             int c2[34]; memcpy(c2, cnt, sizeof(c2)); c2[p] -= 2;
             int pon = 0; bool ok = true;
             for (int i = 0; i < 34; i++) { if (c2[i] == 3) pon++; else if (c2[i] != 0) { ok = false; break; } }
-            if (ok && pon == 4) return {850, "対々和陣", "トイトイ相当", 4, 1, 0, 8, 0, false};
+            if (ok && pon == 4) return {850, "三連核陣", "トイトイ相当", 4, 1, 0, 8, 0, false};
         }
     }
     // I-2: 一気通貫1系統のみ。同色123-456-789を含む完成形。新規絵なし、既存を壊さない
-    if (found && HasIkkiJun(cnt)) return {900, "一気通貫陣", "イッキ相当", 4, 1, 0, 7, 0, false};
+    if (found && HasIkkiJun(cnt)) return {900, "全域連鎖陣", "イッキ相当", 4, 1, 0, 7, 0, false};
     // I-1: 指令刻み1家族のみ。完成形に指令牌の刻子1つ以上 (大三元除く)。新規絵なし、既存5陣形を壊さない
     if (found) {
         bool hasCmdPon = false;
         for (int i = 27; i < 34; i++) if (cnt[i] >= 3) { hasCmdPon = true; break; }
-        if (hasCmdPon) return {800, "指令刻み陣", "役牌相当", 4, 1, 0, 6, 0, false};
+        if (hasCmdPon) return {800, "指令核陣", "役牌相当", 4, 1, 0, 6, 0, false};
     }
     if (found) {
         if (foundTanyao && foundShuntsu) return {1000, "完全連動陣", "タンヤオ+ピンフ複合(通称タンピン)", 4, 1, 1, 3, 0, false};
@@ -288,7 +288,7 @@ std::string HintFor(const std::vector<int> &mine, const std::vector<int> &cand) 
     t.insert(t.end(), cand.begin(), cand.end());
     FormResult r = EvalForm(t);
     char b[160];
-    snprintf(b, sizeof(b), "%s 面子%d 対%d", r.name.c_str(), r.mentsu, r.pairs);
+    snprintf(b, sizeof(b), "%s 連鎖%d 核%d", r.name.c_str(), r.mentsu, r.pairs);
     return std::string(b);
 }
 // SG-4 Part2: 1枚捨てた後の形(EvalForm.score)が最大になる捨て位置。同点は小さいindex優先で決定的。
@@ -336,13 +336,13 @@ std::string HintOneLine(const std::vector<int> &mine, const int offer[9]) {
     if (bi < 0) return "候補なし";
     if (best.role == 5) {
         char b[96];
-        snprintf(b, sizeof(b), "天元一撃まであと2枚！ 13種中%d種・対子%s", best.kokProgress, best.kokPair ? "あり" : "なし");
+        snprintf(b, sizeof(b), "孤立の一撃まであと2枚！ 13種中%d種・核%s", best.kokProgress, best.kokPair ? "あり" : "なし");
         return std::string(b);
     }
     // 対々和狙いは刻子/対子の素性を出す
     if (best.role == 8) {
         char b[96];
-        snprintf(b, sizeof(b), "対々和まであと2枚！（刻子そろい狙い・対子%d）", best.pairs);
+        snprintf(b, sizeof(b), "三連核まであと2枚！（核そろい狙い・核%d）", best.pairs);
         return std::string(b);
     }
     // 現状の到達形から次に狙える本命だけ出す（中堅→連鎖→完全の順で段階化）

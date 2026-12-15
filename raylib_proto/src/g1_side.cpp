@@ -153,32 +153,32 @@ int main(int argc, char **argv) {
             if (!ok) fails++;
         };
         // 指令刻み: 赤123 赤456 碧789 指令1x3 + 指令4x2
-        check("I1-honor-pon", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令刻み陣", 6);
+        check("I1-honor-pon", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令核陣", 6);
         // 回帰: タンヤオ順子のみ (赤234 赤567 碧234 碧567 + 赤8x2)
         check("reg-tanyao-shuntsu", {1,2,3, 4,5,6, 11,12,13, 14,15,16, 7,7}, "完全連動陣", 3);
         // 回帰: 大三元は指令刻みに負けない (盾機核刻子 + 赤123 + 蒼5x2)
         check("reg-daisan", {31,31,31, 32,32,32, 33,33,33, 0,1,2, 13,13}, "三核連結陣", 4);
         // I-2: 一気通貫。赤123-456-789 + 蒼11 + 碧1x2
-        check("I2-ikki", {0,1,2, 3,4,5, 6,7,8, 9,10,11, 18,18}, "一気通貫陣", 7);
+        check("I2-ikki", {0,1,2, 3,4,5, 6,7,8, 9,10,11, 18,18}, "全域連鎖陣", 7);
         // I-2回帰: 指令刻みは残る
-        check("reg-I1-still", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令刻み陣", 6);
+        check("reg-I1-still", {0,1,2, 3,4,5, 15,16,17, 27,27,27, 30,30}, "指令核陣", 6);
         // I-3: 対々和。赤111 赤222 蒼333 碧444 + 赤5x2
-        check("I3-toitoi", {0,0,0, 1,1,1, 9,9,9, 18,18,18, 4,4}, "対々和陣", 8);
+        check("I3-toitoi", {0,0,0, 1,1,1, 9,9,9, 18,18,18, 4,4}, "三連核陣", 8);
         // I-4: 清一色。赤111-999 + 赤11 + 赤22
-        check("I4-chinitsu", {0,0,0, 1,1,1, 2,2,2, 3,3,3, 0,0}, "清一色陣", 10);
+        check("I4-chinitsu", {0,0,0, 1,1,1, 2,2,2, 3,3,3, 0,0}, "単色統一陣", 10);
         // I-4: 混一色。赤111 赤222 赤333 + 指令1x3 + 指令4x2
-        check("I4-honitsu", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
+        check("I4-honitsu", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混色統一陣", 9);
         // 回帰: 散開未完成
         check("reg-sankai", {0,4,9}, "散開陣形", 0);
         // REQ-120-01: 端牌入り全順子を許容するか (連鎖連結陣 role2)
         check("reg-pinfu-terminal", {0,1,2, 6,7,8, 9,10,11, 21,22,23, 17,17}, "連鎖連結陣", 2);
-        check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混一色陣", 9);
+        check("reg-honitsu-toitoi", {0,0,0, 1,1,1, 2,2,2, 27,27,27, 30,30}, "混色統一陣", 9);
         check("reg-kokushi-13", {0,8,9,17,18,26,27,28,29,30,31,32,33}, "散開陣形", 0);
         // REQ-120-01補足: 国士13種+対子1つは天元一撃陣(role5)かつkp13/kokPair。新規1件
         {
           FormResult kr = EvalForm({0,8,9,17,18,26,27,28,29,30,31,32,33,0});
-          bool ok = (kr.name == "天元一撃陣" && kr.role == 5 && kr.kokProgress == 13 && kr.kokPair);
-          printf("reg-kokushi-pair: got %s(role %d kp %d kokPair %d) want 天元一撃陣(role 5 kp 13 kokPair 1) %s\n", kr.name.c_str(), kr.role, kr.kokProgress, kr.kokPair ? 1 : 0, ok ? "OK" : "NG");
+          bool ok = (kr.name == "孤立の一撃陣" && kr.role == 5 && kr.kokProgress == 13 && kr.kokPair);
+          printf("reg-kokushi-pair: got %s(role %d kp %d kokPair %d) want 孤立の一撃陣(role 5 kp 13 kokPair 1) %s\n", kr.name.c_str(), kr.role, kr.kokProgress, kr.kokPair ? 1 : 0, ok ? "OK" : "NG");
           if (!ok) fails++;
         }
         check("reg-chiitoitsu-none", {0,0,2,2,4,4,9,9,11,11,18,18,27,27}, "散開陣形", 0);
@@ -1872,7 +1872,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, cur.name.c_str(), W / 2, 130, 26, LIGHTGRAY); // READ-1: 22->26
             // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
             {
-                const char *waitMsg = (cur.role != 0) ? TextFormat("完成まであと1種: %s", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
+                const char *waitMsg = (cur.role != 0) ? TextFormat("完成まであと1種: %s", cur.name.c_str()) : "狙い:中堅集結（真ん中集め）";
                 jp::TextC(font, waitMsg, W / 2, 164, 26, GOLD); // READ-1: 22->26, y 160->164
             }
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
@@ -1883,7 +1883,7 @@ int main(int argc, char **argv) {
                     int ok2 = sortedIdxOf(k);
                     std::vector<int> after13 = (ok2 >= 0) ? HandAfterDiscard(gs.myTiles, ok2) : gs.myTiles;
                     FormResult after = EvalForm(after13);
-                    const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
+                    const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "連鎖づくり");
                     jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 198, 26, YELLOW); // READ-1: 20->26, y 188->198
                 }
             }
