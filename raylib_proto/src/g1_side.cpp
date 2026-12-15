@@ -1804,7 +1804,7 @@ int main(int argc, char **argv) {
             if (!btnShow) {
                 if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定"), W / 2, 686, 24, GOLD);
                 else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（残り%d）", skillFull), W / 2, 686, 24, WHITE);
-                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（なし）", W / 2, 686, 22, WHITE);
+                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（なし）", W / 2, 686, 24, WHITE);
             }
         }
 
