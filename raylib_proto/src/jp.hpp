@@ -148,18 +148,30 @@ inline Font Load(int fontSize = 96) {
     return GetFontDefault();
 }
 
+// READ-1: size-dependent outline (thick black edge). <24px=1, 24-35px=2, >=36px=3.
+inline int OutlinePx(float size) { return (size >= 36.0f) ? 3 : (size >= 24.0f) ? 2 : 1; }
 inline void Text(Font f, const char *s, float x, float y, float size, Color c) {
-    const Color oc = {30, 30, 40, 235};
-    const int off[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
-    for (auto &o : off) DrawTextEx(f, s, {x + (float)o[0], y + (float)o[1]}, size, 1.0f, oc);
+    const Color oc = {0, 0, 0, 255};
+    const int px = OutlinePx(size);
+    for (int dy = -px; dy <= px; dy++)
+        for (int dx = -px; dx <= px; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            if (px > 1 && dx != 0 && dy != 0 && (dx > 0) != (dy > 0) && (dx < 0) != (dy < 0)) continue; // keep N/S/E/W diagonals at mid distance only (corners stay square)
+            DrawTextEx(f, s, {x + (float)dx, y + (float)dy}, size, 1.0f, oc);
+        }
     DrawTextEx(f, s, {x, y}, size, 1.0f, c);
 }
 inline void TextC(Font f, const char *s, float cx, float y, float size, Color c) {
     Vector2 m = MeasureTextEx(f, s, size, 1.0f);
     float x = cx - m.x / 2;
-    const Color oc = {30, 30, 40, 235};
-    const int off[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
-    for (auto &o : off) DrawTextEx(f, s, {x + (float)o[0], y + (float)o[1]}, size, 1.0f, oc);
+    const Color oc = {0, 0, 0, 255};
+    const int px = OutlinePx(size);
+    for (int dy = -px; dy <= px; dy++)
+        for (int dx = -px; dx <= px; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            if (px > 1 && dx != 0 && dy != 0 && (dx > 0) != (dy > 0) && (dx < 0) != (dy < 0)) continue; // keep N/S/E/W diagonals at mid distance only (corners stay square)
+            DrawTextEx(f, s, {x + (float)dx, y + (float)dy}, size, 1.0f, oc);
+        }
     DrawTextEx(f, s, {x, y}, size, 1.0f, c);
 }
 } // namespace jp
