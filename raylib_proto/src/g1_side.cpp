@@ -286,7 +286,7 @@ int main(int argc, char **argv) {
     float hitSlowT = 0, hitSrcX = 0, hitSrcY = 0; int hitSrcKind = 0; // GF-4: 1=敵接触 2=敵弾
     GameState gs; // Step5b: gs.hp/gs.score/gs.draftIdx/gs.wall/tiles aggregated
     int gameOverReason = 0; // 1=hit 2=supply
-    const int kXpNeed = 20; // Step5f: gs.xp/gs.xpTickT moved to GameState
+    const int kXpNeed = 40; // STG-LONG: 20->40 (fly 45s) // Step5f: gs.xp/gs.xpTickT moved to GameState
     const int kDrafts = 6;
     bool bossLoopActive = false;
     bool bossKo = false; // BOSS-1:STGでボス撃破フラグ。ST_BOSS突入毎に初期化
@@ -326,7 +326,7 @@ int main(int argc, char **argv) {
     const float actionDur = 1.0f;
     float actionDurNow = 1.0f;
     int actionFx = 0;
-    float flyDur = 14.0f;
+    float flyDur = 45.0f; // STG-LONG: 14->45s (shot/auto short keep)
     float bossDurNow = 8.0f; // BOSS-1専用STG時間(実機8s/shot1s)。道中flyDurとは別管理
     float midbattleT = 0; bool midbattleShown = false; // 物語反映: ST_BOSS突入時midbattleオーバーレイ(1stage1回)。autoでは無効
     FormResult myForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, bossForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false}, allyForm{0, "散開陣形", "", 0, 0, 0, 0, 0, false};
@@ -493,7 +493,7 @@ int main(int argc, char **argv) {
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         gs.px = 240; gs.py = 360; scroll = 0; gs.shootT = 0; gs.spawnT = 0; gs.capT = 3; flash = 0; shake = 0;
         // FB対応レビュー指摘: shot時は1話完結を短尺化（STORY往復＋デブリーフ到達を9000F内に収める）
-        gs.stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 14.0f;
+        gs.stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 45.0f;
         lastMsg = "";
         gs.st = ST_FLY;
     };
@@ -514,7 +514,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 2; i++) { gs.bossTiles.push_back(drawWall()); gs.thirdTiles.push_back(drawWall()); gs.allyTiles.push_back(drawWall()); }
         bullets.clear(); enemies.clear(); parts.clear(); caps.clear(); ftexts.clear();
         gs.px = 240; gs.py = 360; scroll = 0; gs.shootT = 0; gs.spawnT = 0; gs.capT = 3; flash = 0; shake = 0;
-        gs.stateT = 0; flyDur = shotMode ? 1.6f : 14.0f;
+        gs.stateT = 0; flyDur = shotMode ? 1.6f : 45.0f;
         lastMsg = "";
         // STG長め: 開始時リセット (12-18秒の間で調整、実機は14秒)
         gs.dodgeT = 0;
@@ -769,7 +769,7 @@ int main(int argc, char **argv) {
             // BOSS-1:道中FLYは雑魚のみ。ボス本体は出さない(予告小影は描画側・旗艦tex)。専用STG=ST_BOSSに分離
             if (gs.spawnT <= 0) {
                 // G: 群配置のみ。種類/HP/速度は既存のまま、弾幕変更なし、新規絵なし
-                gs.spawnT = 1.6f;
+                float flyRate = (flyDur > 0) ? std::min(1.0f, std::max(0.0f, gs.stateT / flyDur)) : 0.0f; gs.spawnT = 1.6f - 0.8f * flyRate; // STG-LONG: spawn 1.6s->0.8s ramp
                 int wave = stgFree ? (int)(rng() % 4) : (int)((gs.frame / 100 + gs.draftIdx * 2) % 4); // ST-5
                 float ey = (float)(150 + rng() % (H - 300));
                 if (ey < 140) ey = 140;
@@ -788,7 +788,7 @@ int main(int argc, char **argv) {
                 } else {
                     addEnemy({(float)W + 40, ey, -190, 1, 1, 0});
                     addEnemy({(float)W + 120, ey + 40, -190, 1, 1, 0});
-                }
+                } if (flyRate >= 0.5f) addEnemy({(float)W + 160, ey, -190, 1, 1, 0}); // STG-LONG: late +1
                 // STG9-1: 前方斜めD3/D9を前方枠の内数として間引き混入（新規タイマーなし）
                 if (rng() % 4 == 0) {
                     if (rng() % 2 == 0) addEnemy({(float)W + 40, (float)H - 140, -190, 1, 1, 0, 0, false, -134.3f});
@@ -875,7 +875,7 @@ int main(int argc, char **argv) {
             }
             // 蒼障壁: 被弾軽減表示 碧機動: 敵弾が当たりにくく補給が出やすく
             gs.capT -= dt * (gs.dodgeT > 0 ? 1.5f : 1.0f);
-            if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
+            if (gs.capT <= 0) { gs.capT = 3.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); } // STG-LONG cap periodic 5s->3s
             // 無敵: 衝突しても減らない
             // T2: ボス循環中はDRAFTではなくDISCARD（捨て→引き）へ
             // SG-4基盤: autoはxp不足で詰まるため残りxpを最小限補う（AI自動化・高速化の本編は別チケット。shotは不変）
@@ -1040,7 +1040,7 @@ int main(int argc, char **argv) {
                 }
                 else {
                     // FB対応レビュー指摘: shot時はFLY短縮（実機14s→shot0.8s・判定不変）
-                    gs.st = ST_FLY; gs.stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 14.0f; lastMsgT = 3.0f; // GF-3: 復帰後3秒HUDに残す
+                    gs.st = ST_FLY; gs.stateT = 0; flyDur = (shotMode || autoMode) ? 0.8f : 45.0f; lastMsgT = 3.0f; // GF-3: 復帰後3秒HUDに残す
                 }
             }
         } else if (gs.st == ST_BOSS) {
@@ -1127,7 +1127,7 @@ int main(int argc, char **argv) {
             }
             if (gs.dodgeT > 0) gs.dodgeT -= rawDt;
             gs.capT -= dt * (gs.dodgeT > 0 ? 1.5f : 1.0f);
-            if (gs.capT <= 0) { gs.capT = 5.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); }
+            if (gs.capT <= 0) { gs.capT = 3.0f; caps.push_back({(float)W + 30, (float)(120 + rng() % (H - 240))}); } // STG-LONG cap periodic 5s->3s
             // BOSS-1:時間切れ→DISCARD(1枚捨て→1枚引き)。決着は陣形完成
             // MJ-2: 1回の麻雀パートで自摸→捨てを複数回回す
             }
@@ -1275,11 +1275,11 @@ int main(int argc, char **argv) {
                         }
                         if (e.hp <= 0) {
                             e.dead = true; gs.score += e.kind == 1 ? 150 : 100;
-                            killCount++; gs.xp += 2; // D: 全体リロード1種に絞り。他4種は凍結
+                            killCount++; gs.xp += (gs.st == ST_FLY && flyDur > 0 && gs.stateT / flyDur >= 0.5f) ? 3 : 2; // STG-LONG: late kill xp+3 // D: 全体リロード1種に絞り。他4種は凍結
                             if (killCount >= 4) { killCount = 0; skillFull++; ftexts.push_back({e.x, e.y - 24, 1.2f, "全体リロード+1", SKYBLUE}); }
                             burst(e.x, e.y, ORANGE, 12, 280);
                             if (hasSeBomb) PlaySound(seBomb);
-                            if (rng() % 3 == 0) caps.push_back({e.x, e.y});
+                            if ((int)(rng() % 4) < ((gs.st == ST_FLY && flyDur > 0 && gs.stateT / flyDur >= 0.5f) ? 2 : 1)) caps.push_back({e.x, e.y}); // STG-LONG: drop 1/4->1/2
                             ftexts.push_back({e.x, e.y, 0.8f, "+100", YELLOW});
                         }
                         break;
@@ -1307,7 +1307,7 @@ int main(int argc, char **argv) {
                 float dx = c.x - gs.px, dy = c.y - gs.py;
                 if (!c.dead && dx * dx + dy * dy < 38 * 38) {
                     c.dead = true; gs.score += 50;
-                    gs.hp += 4; if (gs.hp > 100) gs.hp = 100; gs.xp += 1; // 補給で体力回復 (「補給に注意」の実体)
+                    gs.hp += 4; if (gs.hp > 100) gs.hp = 100; gs.xp += 2; // STG-LONG: cap xp+1->+2 // 補給で体力回復 (「補給に注意」の実体)
                     burst(c.x, c.y, GOLD, 10, 220);
                     ftexts.push_back({c.x, c.y - 16, 0.9f, "補給+4", GOLD});
                 }
