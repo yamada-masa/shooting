@@ -16,16 +16,11 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "前衛の残骸から回収された管制信号は、要塞本丸で再編されていた。", "wait": 0.6 },
-        { "type": "narration", "text": "守るのは、双子管制AI。", "wait": 0.6 },
-        { "type": "narration", "text": "二つの思考で先読みする守護者だ。", "wait": 0.6 },
-        { "type": "narration", "text": "その瞳は、こちらの一手先ではなく、二手先を見ている。", "wait": 0.6 },
-        { "type": "narration", "text": "要塞の壁は厚く、砲火は絶えない。", "wait": 0.6 },
-        { "type": "narration", "text": "前衛を破った勢いだけでは、とても届かない。", "wait": 0.6 },
-        { "type": "narration", "text": "それでも、退くわけにはいかない。", "wait": 0.6 },
-        { "type": "narration", "text": "後ろには人類圏がある。", "wait": 0.6 },
-        { "type": "speech", "speaker": "リナ", "text": "敵旗艦、指令チップを異常集積中……止められるなら今！", "wait": 1.0 },
-        { "type": "narration", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 0.8 }
+        { "type": "narration", "text": "回収した管制信号は要塞本丸で再編されていた。守るのは双子管制AIだ。", "wait": 0.6 },
+        { "type": "narration", "text": "双子はこちらの二手先を読む。要塞の壁は厚く、砲火は絶えない。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "敵旗艦が指令チップを集めています。止められるなら、今です！", "wait": 1.0 },
+        { "type": "narration", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 0.8 },
+        { "type": "narration", "text": "後ろには人類圏がある。退くわけにはいかない。", "wait": 0.6 }
 
       ]
     },
@@ -42,15 +37,11 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "リナが叫ぶ。", "wait": 0.6 },
-        { "type": "narration", "text": "声がかすかに震えていた。", "wait": 0.6 },
-        { "type": "narration", "text": "あの双子を、彼女もどこかで見知っているのかもしれない。", "wait": 0.6 },
-        { "type": "narration", "text": "双子は数字を吸い上げ、こちらの手を腐らせようとしていた。", "wait": 0.6 },
-        { "type": "narration", "text": "君は数字を奪い返し、陣形で窒息させにかかる。", "wait": 0.6 },
-        { "type": "narration", "text": "だが、五回目のドラフトの直前、警告が響いた。", "wait": 0.6 },
-        { "type": "narration", "text": "ボスとこちらのチームの駆け引きで戦うんだ。", "wait": 0.7 },
+        { "type": "speech", "speaker": "リナ", "text": "まさか……三枚目の指令が揃うなんて！", "wait": 1.0 },
+        { "type": "narration", "text": "リナの声は震えていた。あの双子をどこかで見知っているのかもしれない。", "wait": 0.6 },
+        { "type": "narration", "text": "双子は数字を吸い上げ、こちらの手を腐らせようとしている。", "wait": 0.6 },
+        { "type": "narration", "text": "ボスは一筋縄ではいかない。ボスとこちらのチームの駆け引きで戦うんだ。相手に合わせず、こちらの陣形で主導権を握る。", "wait": 0.7 },
         { "type": "narration", "text": "数字を奪い合い、有利な陣形を作ってボスを追い詰める。", "wait": 0.8 }
-
       ]
     },
     {
@@ -66,9 +57,9 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "speech", "speaker": "リナ", "text": "まさか……指令、三枚目だよ！", "wait": 1.0 },
+        { "type": "narration", "text": "君は数字を奪い返し、陣形で双子の手を窒息させにかかる。", "wait": 0.6 },
+        { "type": "narration", "text": "だが五回目のドラフトの直前、警告が響いた。", "wait": 0.6 },
         { "type": "narration", "text": "双子管制AIが三核連結陣を完成させた。", "wait": 0.6 }
-
       ]
     },
     {
@@ -84,14 +75,11 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "召喚された裏ボス——自動迎撃AI——が、戦域を覆う。", "wait": 0.6 },
-        { "type": "narration", "text": "自動迎撃AIの弾幕は、隙間なく戦域を埋めていく。", "wait": 0.6 },
-        { "type": "narration", "text": "前に出れば撃ち抜かれ、下がれば囲まれる。", "wait": 0.6 },
-        { "type": "narration", "text": "絶望的な火力。", "wait": 0.6 },
+        { "type": "narration", "text": "裏ボス・自動迎撃AIが戦域を覆った。隙間なく埋め尽くす弾幕が迫る。", "wait": 0.6 },
+        { "type": "narration", "text": "前に出れば撃ち抜かれ、下がれば囲まれる。絶望的な火力だった。", "wait": 0.6 },
         { "type": "narration", "text": "誰もが負けを覚悟した、その時だった。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "十三の孤立、一つの帰結。見てな", "wait": 1.0 },
-        { "type": "narration", "text": "リナの声が、静かに響いた。", "wait": 0.6 }
-
+        { "type": "narration", "text": "リナの声が静かに響き、彼女の手札は天元一撃陣へ変わっていった。", "wait": 0.6 }
       ]
     },
     {
@@ -107,13 +95,9 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "彼女の手札が、天元一撃陣——国士——へと変わっていく。", "wait": 0.6 },
-        { "type": "narration", "text": "国士——十三種の孤立した数字が、一つの帰結へ収束する。", "wait": 0.6 },
-        { "type": "narration", "text": "リナが最も信じる陣形だった。", "wait": 0.6 },
-        { "type": "narration", "text": "閃光が裏ボスごと戦域を薙ぎ払った。", "wait": 0.6 },
-        { "type": "narration", "text": "誰もが終わったと思った戦線が、静かにひっくり返った。", "wait": 0.6 },
+        { "type": "narration", "text": "十三種の孤立した数字が一つの帰結へ収束した。これがリナの天元一撃陣だ。", "wait": 0.6 },
+        { "type": "narration", "text": "閃光が裏ボスごと戦域を薙ぎ払った。終わったと思われた戦線が静かにひっくり返った。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 }
-
       ]
     },
     {
@@ -128,11 +112,8 @@
         { "id": "rina", "expr": "normal", "pos": "left" }
       ],
       "lines": [
-        { "type": "narration", "text": "君は息を呑んだ。", "wait": 0.6 },
-        { "type": "narration", "text": "彼女は、かつて同じ戦法で仲間を失っていた。", "wait": 0.6 },
-        { "type": "narration", "text": "だから今度こそ、数字の駆け引きで勝たせると誓っている。", "wait": 0.6 },
+        { "type": "narration", "text": "君は息を呑んだ。かつて同じ戦法で仲間を失ったリナは、今度こそ数字の駆け引きで勝たせると誓っている。", "wait": 0.6 },
         { "type": "narration", "text": "牌は再びリセットされ、残るは虚空コアのみとなった。", "wait": 0.6 }
-
       ]
     }
   ]

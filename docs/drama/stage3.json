@@ -16,16 +16,11 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "虚空コアの前で待っていたのは、敵指揮官のライバルだった。", "wait": 0.6 },
-        { "type": "narration", "text": "黒長髪の赤軍服。", "wait": 0.6 },
-        { "type": "narration", "text": "中枢人格と一体化し、最後の壁として立ちはだかる。", "wait": 0.6 },
-        { "type": "narration", "text": "その姿は、もはや人間の輪郭を失いかけていた。", "wait": 0.6 },
-        { "type": "narration", "text": "それでも声だけは、かつてのライバルのままだった。", "wait": 0.6 },
-        { "type": "narration", "text": "虚空コアは、星の墓場の中心で脈打っていた。", "wait": 0.6 },
-        { "type": "narration", "text": "近づくものの数字を、根こそぎ呑み込むように。", "wait": 0.6 },
+        { "type": "narration", "text": "虚空コアの前で待っていたのは敵指揮官のライバルだった。黒長髪に赤い軍服をまとい、中枢人格と一体化していた。", "wait": 0.6 },
+        { "type": "narration", "text": "その姿は人間の輪郭を失いかけていたが、声だけはかつてのライバルのままだった。", "wait": 0.6 },
+        { "type": "narration", "text": "虚空コアは星の墓場の中心で脈打ち、近づく者の数字を根こそぎ呑み込もうとしていた。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "次はあたしは助けないよ。あんたが決めな", "wait": 1.0 },
         { "type": "narration", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 0.8 }
-
       ]
     },
     {
@@ -41,13 +36,10 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "リナの声は、突き放すようで、どこか温かかった。", "wait": 0.6 },
-        { "type": "narration", "text": "その言葉は、突き放しではなかった。", "wait": 0.6 },
-        { "type": "narration", "text": "信頼の裏返しだった。", "wait": 0.6 },
-        { "type": "narration", "text": "彼女は、君が自分で決める日を待っていた。", "wait": 0.6 },
-        { "type": "narration", "text": "ボスとこちらのチームの駆け引きで戦うんだ。", "wait": 0.7 },
+        { "type": "narration", "text": "リナの声は突き放すようで、どこか温かかった。", "wait": 0.6 },
+        { "type": "narration", "text": "その言葉は突き放しではなく、信頼の裏返しだった。彼女は君が自分で決める日を待っていた。", "wait": 0.6 },
+        { "type": "narration", "text": "ボスは一筋縄ではいかない。ボスとこちらのチームの駆け引きで戦うんだ。相手の読みに合わせず、自分の目で選ぶ。", "wait": 0.7 },
         { "type": "narration", "text": "数字を奪い合い、有利な陣形を作ってボスを追い詰める。", "wait": 0.8 }
-
       ]
     },
     {
@@ -63,15 +55,10 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "中枢人格は、全ての数字を呑み込もうとしている。", "wait": 0.6 },
-        { "type": "narration", "text": "中枢の読みは深い。", "wait": 0.6 },
-        { "type": "narration", "text": "捨てるべき牌と、残すべき牌が、逆さまに見える。", "wait": 0.6 },
-        { "type": "narration", "text": "助けは来ない。", "wait": 0.6 },
-        { "type": "narration", "text": "己の手だけが頼りだ。", "wait": 0.6 },
-        { "type": "narration", "text": "君は捨てと引きを繰り返し、中枢の読みを崩す。", "wait": 0.6 },
-        { "type": "narration", "text": "やがて、国士の形が指先に浮かんだ。", "wait": 0.6 },
+        { "type": "narration", "text": "中枢人格はすべての数字を呑み込もうとしていた。深い読みの前では、捨てるべき牌と残すべき牌が逆さまに見える。", "wait": 0.6 },
+        { "type": "narration", "text": "助けは来ない。自分の手だけが頼りだ。捨てと引きを繰り返し、中枢の読みを崩せ。", "wait": 0.6 },
+        { "type": "narration", "text": "やがて国士の形が指先に浮かんだ。けれど迷いはなかった。数字はもう君の手の中にある。", "wait": 0.6 },
         { "type": "speech", "speaker": "ライバル", "text": "決着は今だ", "wait": 1.0 }
-
       ]
     },
     {
@@ -87,13 +74,8 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "けれど、迷いはなかった。", "wait": 0.6 },
-        { "type": "narration", "text": "数字は、もう君の手の中にある。", "wait": 0.6 },
-        { "type": "narration", "text": "ライバルが笑う。", "wait": 0.6 },
-        { "type": "narration", "text": "君は十四枚を開いた。", "wait": 0.6 },
-        { "type": "narration", "text": "天元一撃陣が、虚空コアを貫く。", "wait": 0.6 },
-        { "type": "speech", "speaker": "ライバル", "text": "決着は今だ", "wait": 1.0 }
-
+        { "type": "speech", "speaker": "ライバル", "text": "決着は今だ", "wait": 1.0 },
+        { "type": "narration", "text": "ライバルが笑った。君は十四枚を開き、天元一撃陣で虚空コアを貫いた。", "wait": 0.6 }
       ]
     },
     {
@@ -109,11 +91,9 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "静寂。", "wait": 0.6 },
-        { "type": "narration", "text": "コアは砕け、星の海が戻ってきた。", "wait": 0.6 },
+        { "type": "narration", "text": "静寂が降り、コアは砕けた。星の海が戻ってきた。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 },
-        { "type": "narration", "text": "リナの声が、涙をこらえて震えていた。", "wait": 0.6 }
-
+        { "type": "narration", "text": "リナの声が涙をこらえて震えていた。作戦は終了した。", "wait": 0.6 }
       ]
     },
     {
@@ -129,14 +109,8 @@
         { "id": "rival", "expr": "angry", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "作戦終了。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "次は帰投だよ", "wait": 1.0 },
-        { "type": "narration", "text": "生きて返った。", "wait": 0.6 },
-        { "type": "narration", "text": "それが全てだ。", "wait": 0.6 },
-        { "type": "narration", "text": "星の海が、ゆっくりと呼吸するように瞬いた。", "wait": 0.6 },
-        { "type": "narration", "text": "帰る場所がある。", "wait": 0.6 },
-        { "type": "narration", "text": "それだけで、十分だった。", "wait": 0.6 }
-
+        { "type": "narration", "text": "生きて返った。それがすべてだ。星の海がゆっくりと呼吸するように瞬き、帰る場所があることを思い出させた。", "wait": 0.6 }
       ]
     }
   ]

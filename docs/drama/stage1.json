@@ -16,17 +16,10 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "軌道哨戒線が破られた。", "wait": 0.6 },
-        { "type": "narration", "text": "敵の前衛艦隊が三層の防衛線を食い破り、人類圏へ迫っている。", "wait": 0.6 },
-        { "type": "narration", "text": "新人パイロットの君は、たった一機の戦闘機で出撃する。", "wait": 0.6 },
-        { "type": "narration", "text": "機体の装甲は薄く、積める弾も多くない。", "wait": 0.6 },
-        { "type": "narration", "text": "それでも、行くしかない。", "wait": 0.6 },
-        { "type": "narration", "text": "戦場は暗い。", "wait": 0.6 },
-        { "type": "narration", "text": "星の光も、敵の爆炎に飲み込まれている。", "wait": 0.6 },
-        { "type": "narration", "text": "レーダーには無数の影。", "wait": 0.6 },
-        { "type": "speech", "speaker": "リナ", "text": "君は戦闘機で出撃し、ボスを倒すんだ", "wait": 1.0 },
-        { "type": "narration", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 0.8 }
-
+        { "type": "narration", "text": "軌道哨戒線が破られた。前衛艦隊が人類圏へ迫っている。", "wait": 0.6 },
+        { "type": "narration", "text": "君は薄い装甲の戦闘機一機で出撃するしかない。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "君は戦闘機で出撃し、ボスを倒すんだ。", "wait": 1.0 },
+        { "type": "narration", "text": "レーダーに無数の影が映る。前衛艦隊は待ち構えている。", "wait": 0.6 }
       ]
     },
     {
@@ -42,17 +35,10 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "前衛艦隊は、こちらを待ち構えていた。", "wait": 0.6 },
-        { "type": "narration", "text": "無線の向こうで、管制官のリナが言った。", "wait": 0.6 },
-        { "type": "narration", "text": "銀髪のパイロットスーツ姿が、頭の中に浮かぶ。", "wait": 0.6 },
-        { "type": "narration", "text": "彼女はいつも、パイロットを生きて返すことだけを願っている。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "生きて返しな！", "wait": 1.0 },
-        { "type": "narration", "text": "彼女の声には、祈りにも似た強さがあった。", "wait": 0.6 },
-        { "type": "narration", "text": "かつて、同じ戦法で仲間を失った。", "wait": 0.6 },
-        { "type": "narration", "text": "その悔いを、まだ背負っている。", "wait": 0.6 },
-        { "type": "narration", "text": "ボスとこちらのチームの駆け引きで戦うんだ。", "wait": 0.7 },
+        { "type": "narration", "text": "彼女の声には祈りのような強さがある。かつて同じ戦法で仲間を失い、その悔いを今も背負っているからだ。", "wait": 0.6 },
+        { "type": "narration", "text": "ボスは一筋縄ではいかない。ボスとこちらのチームの駆け引きで戦うんだ。", "wait": 0.7 },
         { "type": "narration", "text": "数字を奪い合い、有利な陣形を作ってボスを追い詰める。", "wait": 0.8 }
-
       ]
     },
     {
@@ -68,17 +54,9 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "前衛艦隊の旗頭は、巡洋艦長だった。", "wait": 0.6 },
-        { "type": "narration", "text": "老練な武人で、正面からの陣形勝負を好む。", "wait": 0.6 },
-        { "type": "narration", "text": "挑戦者の器量を、正面から試したいのだという。", "wait": 0.6 },
-        { "type": "narration", "text": "相手が老将なら、こちらは新人のままでは終われない。", "wait": 0.6 },
-        { "type": "narration", "text": "だが、一筋縄ではいかない。", "wait": 0.6 },
-        { "type": "narration", "text": "この戦争の流儀は、弾だけではない。", "wait": 0.6 },
-        { "type": "narration", "text": "指令チップという数字を奪い合い、有利な陣形を作った側が、ボスを追い詰めるのだ。", "wait": 0.6 },
-        { "type": "speech", "speaker": "リナ", "text": "真ん中の数字だけ集めな！端と紫は後でいいよ", "wait": 1.0 },
-        { "type": "narration", "text": "リナの声が怒気を帯びる。", "wait": 0.6 },
-        { "type": "narration", "text": "チップ強奪の駆け引きが始まった。", "wait": 0.6 }
-
+        { "type": "narration", "text": "旗頭の巡洋艦長は正面勝負を好む老将だ。挑戦者の器量を正面から試したいらしい。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "真ん中の数字だけ集めな！端の数字と紫の牌は後でいいよ", "wait": 1.0 },
+        { "type": "narration", "text": "リナの声に怒気が帯びる。チップ強奪の駆け引きが始まった。", "wait": 0.6 }
       ]
     },
     {
@@ -94,13 +72,9 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "端と紫は、今は要らない。", "wait": 0.6 },
-        { "type": "narration", "text": "真ん中の数字を揃え、形をまとめる。", "wait": 0.6 },
-        { "type": "narration", "text": "それが、最初に覚える勝ち方だった。", "wait": 0.6 },
-        { "type": "narration", "text": "九枚から二枚を選び、捨て一枚、引き一枚で手を整える。", "wait": 0.6 },
-        { "type": "narration", "text": "十四枚そろえば決戦だ。", "wait": 0.6 },
-        { "type": "narration", "text": "迷っている暇はない。", "wait": 0.6 }
-
+        { "type": "narration", "text": "紫の牌は後回しにし、端の数字も今は拾わない。真ん中の数字を揃えて形をまとめる。", "wait": 0.6 },
+        { "type": "narration", "text": "それが最初に覚える勝ち方だ。九枚から二枚を選び、捨て一枚と引き一枚で手を整える。", "wait": 0.6 },
+        { "type": "narration", "text": "十四枚そろえば決戦だ。迷わず決めなければ、敵に数字を奪われる。相手も味方も同じ山を見ているからだ。", "wait": 0.6 }
       ]
     },
     {
@@ -116,15 +90,11 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "敵も、味方も、同じ山を見ている。", "wait": 0.6 },
+        { "type": "narration", "text": "敵も味方も同じ山の数字を見ていた。油断できない駆け引きを制した。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "陣形ができたら決戦だよ", "wait": 1.0 },
-        { "type": "narration", "text": "巡洋艦長の旗艦が、砲火を上げる。", "wait": 0.6 },
-        { "type": "narration", "text": "君はできた陣形——中堅集結陣——で、旗艦の懐へ飛び込んだ。", "wait": 0.6 },
-        { "type": "narration", "text": "閃光。", "wait": 0.6 },
-        { "type": "narration", "text": "旗艦は沈み、海域が開ける。", "wait": 0.6 },
-        { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 },
-        { "type": "narration", "text": "リナが微笑んだ。", "wait": 0.6 }
-
+        { "type": "narration", "text": "巡洋艦長の旗艦が砲火を上げた。君は中堅集結陣で旗艦の懐へ飛び込んだ。", "wait": 0.6 },
+        { "type": "narration", "text": "閃光が走り、旗艦は沈んだ。海域が開けた瞬間、リナが微笑んだ。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 }
       ]
     },
     {
@@ -139,9 +109,8 @@
         { "id": "rina", "expr": "normal", "pos": "left" }
       ],
       "lines": [
-        { "type": "narration", "text": "奪った牌はここでリセットされる。", "wait": 0.6 },
-        { "type": "narration", "text": "振り返らず、次の海域へ進む。", "wait": 0.6 }
-
+        { "type": "narration", "text": "奪った牌はここでリセットされる。振り返らず、次の海域へ進む。", "wait": 0.6 },
+        { "type": "speech", "speaker": "リナ", "text": "次の海域へ急ごう", "wait": 1.0 }
       ]
     }
   ]
