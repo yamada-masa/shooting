@@ -1492,10 +1492,10 @@ int main(int argc, char **argv) {
             const DramaStage *midStage = (gs.stageNo >= 1 && gs.stageNo <= 3) ? &gDramaStages[gs.stageNo - 1] : nullptr;
             const DramaScene *midScene = (midStage && gDramaOk[gs.stageNo - 1]) ? DramaFindScene(*midStage, "midbattle", 1) : nullptr;
             if (midScene) {
-                TexSolid(0, 520, W, 175, {0, 0, 0, 160}); // QD: band 520-680 (was 520-660) so all lines + close hint fit inside
+                TexSolid(0, 500, W, 220, {0, 0, 0, 160}); // MID-FIT: band 500-720
                 DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
-                DramaDrawLines(*midScene, font, W / 2, 552, 40); // QD: start 588->552, dy 34->28 (rows 552/580/608, narration bands 546-640)
-                jp::TextC(font, "決定で閉じる", W / 2, 668, 22, GOLD); // QD: below last row band, inside band (was y630 overlapping row2)
+                DramaDrawLines(*midScene, font, W / 2, 528, 27); // MID-FIT: rows528..690 (7 lines) band500-720
+                jp::Text(font, "決定で閉じる", (float)W - 180, 694, 22, GOLD); // MID-FIT: bottom-right corner inside band
             }
         }
         if (gs.st == ST_SPECIAL) {
@@ -1607,9 +1607,9 @@ int main(int argc, char **argv) {
                 if (hasSb) TexDraw(sbTex, 0, 0, (float)W, (float)H, Fade(WHITE, 0.45f));
             }
             if (gT_PanelDark.id) TexDraw(gT_PanelDark, 0, 0, (float)W, (float)H, Fade(WHITE, 0.85f)); else TexSolid(0, 0, W, H, {0, 0, 0, 150});
-            TexBluePanel(0, 160, (float)W, 300, WHITE);
+            TexBluePanel(0, 160, (float)W, 400, WHITE); // STORY-FIT: panel 160-560 for 10 lines
             TexSolid(0, 160, W, 3, SKYBLUE);
-            TexSolid(0, 457, W, 3, SKYBLUE);
+            TexSolid(0, 557, W, 3, SKYBLUE); // STORY-FIT: band edge 457->557
             const char *stageName = (gs.stageNo == 1) ? "1話:前衛艦隊突破" : (gs.stageNo == 2) ? "2話:要塞本丸" : "3話:虚空コア殲滅戦";
             const char *bossName = (gs.stageNo == 1) ? "巡洋艦長" : (gs.stageNo == 2) ? "双子管制AI" : "中枢人格";
             if (useJsonStory && storyScene) {
@@ -1628,7 +1628,7 @@ int main(int argc, char **argv) {
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
             jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
             if (useJsonStory && storyScene) {
-                DramaDrawLines(*storyScene, font, W / 2, 280, 40);
+                DramaDrawLines(*storyScene, font, W / 2, 280, 28); // STORY-FIT: 10 lines rows280..532 band160-557 guide653
             } else if (storyPage == 0) {
                 jp::TextC(font, "君は戦闘機で出撃しボスを倒すんだ", W / 2, 276, 24, WHITE);
                 jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 322, 24, WHITE);
@@ -1873,7 +1873,7 @@ int main(int argc, char **argv) {
             TexSolid(0, 437, W, 3, GOLD);
             if (useJsonDebrief && debScene) {
                 DramaDrawChars(*debScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
-                DramaDrawLines(*debScene, font, W / 2, 212, 40);
+                DramaDrawLines(*debScene, font, W / 2, 212, 28); // DEB-FIT: 8 lines rows212..408 band180-437
             } else {
             Texture2D debFace = texRina; bool hDeb = hasRina;
             if (showWin && hasRinaSmile) { debFace = texRinaSmile; hDeb = true; }
