@@ -95,15 +95,34 @@ static void DramaDrawChars(const DramaScene &sc, bool allowRival,
 // DramaDrawLines [R8差し替え点]: 既定書式 speech="speaker:「text」"/narration=無地（薄色）。全行積み上げ（R1: シーン単位送り、waitは未消費）。
 // 書式はここ1箇所に閉じる（プレート化なら本ヘルパー内のレイアウトだけ置換）。
 static void DramaDrawLines(const DramaScene &sc, Font &font, int x0, int y0, float dy) {
+    // READ-1 overflow fix: per-line auto-fit. Measure first, step down 26->24->22->20
+    // only while the line exceeds the usable width (1240px at center: 20px margins).
+    // dy (caller row pitch) is unchanged; narration band height follows the fitted size
+    // (26px->42 unchanged, 24px->40, 22px->38) so a shrunk row cannot overlap the next row.
+    const float kFitSizes[] = {26.0f, 24.0f, 22.0f, 20.0f};
+    float avail = 2.0f * std::min((float)x0 - 20.0f, (float)(W - x0) - 20.0f);
+    if (avail < 0.0f) avail = 0.0f;
     float y = (float)y0;
     for (auto &ln : sc.lines) {
         if (ln.type == "speech") {
             std::string s = ln.speaker + ":「" + ln.text + "」";
-            jp::TextC(font, s.c_str(), (float)x0, y, 26, WHITE);
+            float sz = kFitSizes[0];
+            for (float cand : kFitSizes) {
+                sz = cand;
+                if (MeasureTextEx(font, s.c_str(), cand, 1.0f).x <= avail) break;
+            }
+            jp::TextC(font, s.c_str(), (float)x0, y, sz, WHITE);
         } else {
-            Vector2 nm = MeasureTextEx(font, ln.text.c_str(), 26, 1.0f); // QC-C2: narration band (dark {0,0,0,150}, same family as ending band)
-            TexSolid((int)((float)x0 - nm.x / 2 - 8), (int)(y - 8), (int)(nm.x + 16), 42, {0, 0, 0, 150});
-            jp::TextC(font, ln.text.c_str(), (float)x0, y, 26, LIGHTGRAY);
+            float sz = kFitSizes[0];
+            Vector2 nm{};
+            for (float cand : kFitSizes) {
+                sz = cand;
+                nm = MeasureTextEx(font, ln.text.c_str(), cand, 1.0f);
+                if (nm.x <= avail) break;
+            }
+            int bandH = (int)sz + 16; // 26px->42 (as before); shrinks with the line
+            TexSolid((int)((float)x0 - nm.x / 2 - 8), (int)(y - 8), (int)(nm.x + 16), bandH, {0, 0, 0, 150}); // QC-C2: narration band (dark {0,0,0,150}, same family as ending band)
+            jp::TextC(font, ln.text.c_str(), (float)x0, y, sz, LIGHTGRAY);
         }
         y += dy;
     }
