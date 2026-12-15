@@ -99,11 +99,11 @@ static void DramaDrawLines(const DramaScene &sc, Font &font, int x0, int y0, flo
     for (auto &ln : sc.lines) {
         if (ln.type == "speech") {
             std::string s = ln.speaker + ":「" + ln.text + "」";
-            jp::TextC(font, s.c_str(), (float)x0, y, 20, WHITE);
+            jp::TextC(font, s.c_str(), (float)x0, y, 24, WHITE);
         } else {
-            Vector2 nm = MeasureTextEx(font, ln.text.c_str(), 20, 1.0f); // QC-C2: narration band (dark {0,0,0,150}, same family as ending band)
-            TexSolid((int)((float)x0 - nm.x / 2 - 8), (int)(y - 6), (int)(nm.x + 16), 32, {0, 0, 0, 150});
-            jp::TextC(font, ln.text.c_str(), (float)x0, y, 20, LIGHTGRAY);
+            Vector2 nm = MeasureTextEx(font, ln.text.c_str(), 24, 1.0f); // QC-C2: narration band (dark {0,0,0,150}, same family as ending band)
+            TexSolid((int)((float)x0 - nm.x / 2 - 8), (int)(y - 7), (int)(nm.x + 16), 38, {0, 0, 0, 150});
+            jp::TextC(font, ln.text.c_str(), (float)x0, y, 24, LIGHTGRAY);
         }
         y += dy;
     }
@@ -1398,7 +1398,7 @@ int main(int argc, char **argv) {
             Color bg = lit ? Color{60, 120, 220, 90} : Color{30, 40, 70, 70};
             (void)bg; TexDraw(gT_GaugeBg, (float)(140 + i * 200), 66, 190, 26, lit ? WHITE : Fade(WHITE, 0.55f));
             if (lit) TexDraw(gT_GaugeBar, (float)(140 + i * 200), 66, 190, 5, WHITE);
-            jp::Text(font, gauge[i], 146 + i * 200, 70, 18, lit ? WHITE : GRAY);
+            jp::Text(font, gauge[i], 146 + i * 200, 68, 22, lit ? WHITE : LIGHTGRAY);
         }
 
         // BOSS-4: 実体描画はホワイトリスト FLY/ACTION/BOSS のみ（麻雀画面 DRAFT/DISCARD/SPECIAL 除外）。背景・UIは不変
@@ -1406,7 +1406,7 @@ int main(int argc, char **argv) {
         if (showEnt) for (auto &c : caps) {
             float p = 0.6f + 0.4f * sinf(gs.timeAcc * 6 + c.x * 0.05f);
             TexDraw(gT_Cap, (float)((int)(c.x + shx) - 18), (float)((int)c.y - 18), 36, 36, Fade(WHITE, p));
-            jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 11, 18, BLACK);
+            jp::Text(font, "P", (int)(c.x + shx) - 6, (int)c.y - 12, 22, BLACK);
         }
         if (showEnt) for (auto &e : enemies) {
             Color glow = e.kind == 0 ? RED : (e.kind == 1 ? ORANGE : VIOLET);
@@ -1443,7 +1443,7 @@ int main(int argc, char **argv) {
                 TexDraw(gT_HpBar, (float)((int)(e.x + shx) - 20), (float)((int)e.y - 24), (float)((int)(40 * e.hp / e.maxHp)), 5, RED);
             }
         }
-        if (showEnt && mineActive) { DrawCircle((int)(mineX + shx), (int)mineY, 10, SKYBLUE); DrawCircleLines((int)(mineX + shx), (int)mineY, 16, WHITE); DrawCircleLines((int)(mineX + shx), (int)mineY, 60, Fade(SKYBLUE, 0.35f)); jp::Text(font, "雷", (int)(mineX + shx) - 7, (int)mineY - 9, 16, WHITE); } // WPN-3B: 設置雷表示
+        if (showEnt && mineActive) { DrawCircle((int)(mineX + shx), (int)mineY, 13, SKYBLUE); DrawCircleLines((int)(mineX + shx), (int)mineY, 19, WHITE); DrawCircleLines((int)(mineX + shx), (int)mineY, 60, Fade(SKYBLUE, 0.35f)); jp::Text(font, "雷", (int)(mineX + shx) - 9, (int)mineY - 11, 20, WHITE); } // WPN-3B: 設置雷表示
         if (showEnt) for (auto &b : bullets) {
             // Bullet routing: tile textures are chips/UI only; self/foe bullets and capsule pickups use dedicated v2 textures (bullet_self_v2/bullet_foe_v2/cap_ring_v2).
             if (b.foe) {
@@ -1476,26 +1476,26 @@ int main(int argc, char **argv) {
         // UI-1: LASERゲージ(y=66-92, x=740-930帯)と重なるため帯/文字を下へ退避
         if (gs.st == ST_BOSS) {
             // RETREAT-2: ゲージ帯(61-92)と分離。帯開始yを93以降へ下げ、テキスト3行を帯内に収める
-            TexSolid(0, 99, W, 78, {40, 6, 10, 190});
-            jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 106, 22, GOLD);
-            jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 132, 18, WHITE);
+            TexSolid(0, 99, W, 90, {40, 6, 10, 190});
+            jp::TextC(font, "先に陣形を完成させろ！ 完成=必殺技", W/2, 102, 26, GOLD);
+            jp::TextC(font, "戦闘ボスを叩け！ 時間切れで捨て→引き", W/2, 136, 24, WHITE);
             {
               bool near = false;
               for (int t = 0; t < 34 && !near; t++) {
                 std::vector<int> b = gs.bossTiles; b.push_back(t);
                 if (EvalForm(b).role != 0) near = true;
               }
-              if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 154, 18, RED);
+              if (near) jp::TextC(font, "警告：敵陣形 完成間近", W/2, 162, 24, RED);
             }
         }
         if (gs.st == ST_BOSS && midbattleShown && !autoMode) {
             const DramaStage *midStage = (gs.stageNo >= 1 && gs.stageNo <= 3) ? &gDramaStages[gs.stageNo - 1] : nullptr;
             const DramaScene *midScene = (midStage && gDramaOk[gs.stageNo - 1]) ? DramaFindScene(*midStage, "midbattle", 1) : nullptr;
             if (midScene) {
-                TexSolid(0, 520, W, 160, {0, 0, 0, 160}); // QD: band 520-680 (was 520-660) so all lines + close hint fit inside
+                TexSolid(0, 520, W, 175, {0, 0, 0, 160}); // QD: band 520-680 (was 520-660) so all lines + close hint fit inside
                 DramaDrawChars(*midScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
-                DramaDrawLines(*midScene, font, W / 2, 552, 28); // QD: start 588->552, dy 34->28 (rows 552/580/608, narration bands 546-640)
-                jp::TextC(font, "決定で閉じる", W / 2, 654, 18, GOLD); // QD: below last row band, inside band (was y630 overlapping row2)
+                DramaDrawLines(*midScene, font, W / 2, 552, 40); // QD: start 588->552, dy 34->28 (rows 552/580/608, narration bands 546-640)
+                jp::TextC(font, "決定で閉じる", W / 2, 668, 22, GOLD); // QD: below last row band, inside band (was y630 overlapping row2)
             }
         }
         if (gs.st == ST_SPECIAL) {
@@ -1553,9 +1553,9 @@ int main(int argc, char **argv) {
             TexDarkPanel(0, 120, (float)W, 70, {0, 0, 0, 150});
             jp::TextC(font, TextFormat("必殺布陣展開！ %d/6", std::min(gs.draftIdx + 1, 6)), W / 2, 128, 34, GOLD);
             // AH: 因果1行を既存帯に乗せる。紅/蒼/碧/指令のDRAFT→次STG効果。数字なし、新規絵なし
-            if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 166, 18, WHITE);
+            if (!lastMsg.empty()) jp::TextC(font, lastMsg.c_str(), W / 2, 168, 22, WHITE);
         }
-        for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 18, f.c);
+        for (auto &f : ftexts) jp::Text(font, f.s.c_str(), f.x + shx, f.y, 22, f.c);
         if (hitSlowT > 0) { // GF-4: 被弾源ハイライト（枠＋点滅）＋自機周囲フラッシュ
             if (gs.frame % 20 < 14) TexFrame(hitSrcX + shx - 26, hitSrcY - 26, 52, 52, hitSrcKind == 1 ? RED : ORANGE);
             if (flash > 0) TexRing((int)(gs.px + shx), (int)gs.py, 44, RED);
@@ -1565,8 +1565,8 @@ int main(int argc, char **argv) {
         if (gs.st != ST_STORY && gs.st != ST_DEBRIEF && gs.st != ST_TITLE && gs.st != ST_ENDING && gs.st != ST_GAMEOVER) {
         // HUD: 文字は最小、体力バー+絵の手札+進み具合だけ
         TexDarkPanel(0, 0, (float)W, 60, WHITE);
-        jp::Text(font, "LIFE 1", 12, 8, 20, WHITE);
-        jp::Text(font, TextFormat("補給 %d", gs.hp), 120, 8, 18, WHITE);
+        jp::Text(font, "LIFE 1", 12, 8, 24, WHITE);
+        jp::Text(font, TextFormat("補給 %d", gs.hp), 120, 8, 22, WHITE);
         TexDraw(gT_HpBack, 12, 36, 240, 12, WHITE);
         TexDraw(gT_HpBar, 12, 36, 240.0f * std::max(0,gs.hp) / 100.0f, 12, WHITE);
         {
@@ -1584,7 +1584,7 @@ int main(int argc, char **argv) {
                 TexDot((int)dx, 24, 6, done ? GOLD : Color{60, 60, 80, 255});
             }
         }
-        if (lastMsgT > 0 && !lastMsg.empty()) jp::Text(font, lastMsg.c_str(), W - 470, 8, 18, WHITE); // GF-3: HUD帯右寄せ1行（手札列・ドット群と重ならない位置）
+        if (lastMsgT > 0 && !lastMsg.empty()) jp::Text(font, lastMsg.c_str(), W - 470, 8, 22, WHITE); // GF-3: HUD帯右寄せ1行（手札列・ドット群と重ならない位置）
         } // P0 HUD gate end
         if (gs.st == ST_FLY) {
             TexDraw(gT_GaugeBar, 0, 60, (float)((int)(W * std::min(1.0f, gs.xp / (float)kXpNeed))), 4, WHITE);
@@ -1628,28 +1628,28 @@ int main(int argc, char **argv) {
             jp::TextC(font, stageName, W / 2, 190, 36, GOLD);
             jp::TextC(font, TextFormat("ボス:%s", bossName), W / 2, 232, 24, RED);
             if (useJsonStory && storyScene) {
-                DramaDrawLines(*storyScene, font, W / 2, 280, 34);
+                DramaDrawLines(*storyScene, font, W / 2, 280, 40);
             } else if (storyPage == 0) {
-                jp::TextC(font, "君は戦闘機で出撃しボスを倒すんだ", W / 2, 280, 20, WHITE);
-                jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 320, 20, WHITE);
+                jp::TextC(font, "君は戦闘機で出撃しボスを倒すんだ", W / 2, 276, 24, WHITE);
+                jp::TextC(font, "リナ:「生きて返しな！」", W / 2, 322, 24, WHITE);
             } else if (storyPage == 1) {
-                jp::TextC(font, "ボスは一筋縄ではいかない", W / 2, 280, 20, WHITE);
-                TexSolid(W / 2 - 230, 304, 460, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
-                jp::TextC(font, "数字を奪い合い有利な陣形で追い詰める", W / 2, 308, 20, LIGHTGRAY);
+                jp::TextC(font, "ボスは一筋縄ではいかない", W / 2, 276, 24, WHITE);
+                TexSolid(W / 2 - 230, 302, 460, 38, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
+                jp::TextC(font, "数字を奪い合い有利な陣形で追い詰める", W / 2, 306, 24, LIGHTGRAY);
                 const char *msg1 = (gs.stageNo == 1) ? "リナ:「真ん中の数字だけ集めな！端と紫は後でいいよ」"
                     : (gs.stageNo == 2) ? "リナ:「敵旗艦、指令チップを異常集積中……止められるなら今！」"
                     : "リナ:「次はあたしは助けないよ。あんたが決めな」";
-                jp::TextC(font, msg1, W / 2, 340, 20, WHITE);
+                jp::TextC(font, msg1, W / 2, 344, 24, WHITE);
             } else {
-                jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 280, 20, WHITE);
-                TexSolid(W / 2 - 210, 304, 420, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
-                jp::TextC(font, "捨て1枚→引き1枚で手を整える", W / 2, 308, 20, LIGHTGRAY);
-                jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 340, 20, WHITE);
+                jp::TextC(font, "操作:9枚から2枚選択→14枚で決戦", W / 2, 276, 24, WHITE);
+                TexSolid(W / 2 - 210, 302, 420, 38, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY line (same family as ending band)
+                jp::TextC(font, "捨て1枚→引き1枚で手を整える", W / 2, 306, 24, LIGHTGRAY);
+                jp::TextC(font, "リナ:「陣形ができたら決戦だよ」", W / 2, 344, 24, WHITE);
             }
             // UI3-3: ページ番号と決定行を帯線(y=457)の外、下部ガイドレーンへ統一
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
-            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 660, 20, WHITE);
-            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
+            jp::TextC(font, TextFormat("(%d/3)", storyPage + 1, 3), W / 2, 656, 24, WHITE);
+            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 692, 24, GREEN);
         }
 
         if (gs.st == ST_TITLE) {
@@ -1668,26 +1668,26 @@ int main(int argc, char **argv) {
                 // AQ: ロゴ単独化。帯下にゲーム文字を退避し重なり解消
                 DrawTexturePro(texLogo, {0, 0, (float)texLogo.width, (float)texLogo.height}, {W / 2 - lw / 2, 180, lw, lh}, {0, 0}, 0, WHITE);
                 // ST-4: TITLEメニュー。上下選択＋決定で分岐（0=出撃/1=フリー/2=前面切替）
-                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 500, 24, titleCursor == 0 ? YELLOW : GRAY);
-                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 525, 22, titleCursor == 1 ? YELLOW : GREEN);
-                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 550, 18, titleCursor == 2 ? YELLOW : GRAY);
-                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 572, 16, GRAY);
+                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 500, 24, titleCursor == 0 ? YELLOW : WHITE);
+                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 525, 22, titleCursor == 1 ? YELLOW : WHITE);
+                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 554, 22, titleCursor == 2 ? YELLOW : WHITE);
+                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 580, 20, WHITE);
                 // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
-                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 588, 18, GOLD);
-                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中" : "図鑑:チップ表示中", W / 2, 588, 18, GRAY);
+                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 602, 22, GOLD);
+                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中" : "図鑑:チップ表示中", W / 2, 602, 22, WHITE);
             } else {
                 jp::TextC(font, "横スクロール強奪ドラフト試作", W / 2, 195, 50, WHITE);
                 // ST-4: TITLEメニュー（no-logo側も同様）
-                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 315, 24, titleCursor == 0 ? YELLOW : GRAY);
-                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 340, 22, titleCursor == 1 ? YELLOW : GREEN);
-                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 365, 20, titleCursor == 2 ? YELLOW : GRAY);
-                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 390, 18, GRAY);
+                jp::TextC(font, TextFormat("%s 出撃:ストーリー3話", titleCursor == 0 ? "▶" : " "), W / 2, 315, 24, titleCursor == 0 ? YELLOW : WHITE);
+                jp::TextC(font, TextFormat("%s フリー一局:ランダム山+CPU強", titleCursor == 1 ? "▶" : " "), W / 2, 342, 22, titleCursor == 1 ? YELLOW : WHITE);
+                jp::TextC(font, TextFormat("%s 前面麻雀:牌表記+役名直出し", titleCursor == 2 ? "▶" : " "), W / 2, 369, 22, titleCursor == 2 ? YELLOW : WHITE);
+                jp::TextC(font, "移動:十字/WASD 決定:Z/Enter/パッドA", W / 2, 396, 22, WHITE);
                 // H: TITLE図鑑1行。前面ONなら絵前面、OFFならチップ既定
-                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 418, 16, GOLD);
-                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中 Cで前面" : "図鑑:チップ表示中", W / 2, 418, 16, GRAY);
+                if (catalogFront) jp::TextC(font, "図鑑:前面で絵を確認", W / 2, 424, 22, GOLD);
+                else jp::TextC(font, catalogUnlocked ? "図鑑:チップ表示中 Cで前面" : "図鑑:チップ表示中", W / 2, 424, 22, WHITE);
                 // ST-4: エンドコンテンツ導線（no-logo側も同様）
-                jp::TextC(font, "フリー一局:ランダム山+CPU強 (準備中)", W / 2, 434, 16, GRAY);
-                jp::TextC(font, "前面麻雀:牌表記+役名直出し (準備中)", W / 2, 450, 16, GRAY);
+                jp::TextC(font, "フリー一局:ランダム山+CPU強 (準備中)", W / 2, 452, 20, WHITE);
+                jp::TextC(font, "前面麻雀:牌表記+役名直出し (準備中)", W / 2, 478, 20, WHITE);
             }
         }
 
@@ -1697,8 +1697,8 @@ int main(int argc, char **argv) {
             TexDarkPanel(0, 93, (float)W, 557, WHITE);
             TexSolid(0, 93, W, 3, GOLD);
             TexSolid(0, 650, W, 3, GOLD);
-            jp::TextC(font, TextFormat("%d/6", gs.draftIdx + 1), W / 2, 100, 24, GOLD);
-            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 128, 18, GOLD);
+            jp::TextC(font, TextFormat("%d/6", gs.draftIdx + 1), W / 2, 96, 24, GOLD);
+            jp::TextC(font, "9枚から強い2枚を残せ", W / 2, 126, 22, GOLD);
             int bbi = -1, bbj = -1;
             BestPair(gs.myTiles, gs.offer, bbi, bbj);
             std::vector<int> cand;
@@ -1725,10 +1725,10 @@ int main(int argc, char **argv) {
                 // UI3-1: カーソル牌の外側(上)の余白に行間20px内へ状態ラベル。牌上には被せない
                 if (isCur) {
                     const char *lab = (gs.pickCount >= 2) ? "決定で確定" : (gs.picked[i] ? "決定で解除" : (gs.pickCount == 1 ? "決定で選択（あと1枚）" : "決定で選択"));
-                    jp::Text(font, lab, (int)x0, (int)y0 - 21, 18, WHITE);
+                    jp::Text(font, lab, (int)x0, (int)y0 - 22, 22, WHITE);
                 }
                 if (isBest) TexDot((int)(x0 + cw2 - 12), (int)y0 + 12, 9, GOLD);
-                if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 16), (int)y0 + 2, 18, BLACK);
+                if (isBest) jp::Text(font, "!", (int)(x0 + cw2 - 17), (int)y0 + 1, 22, BLACK);
                 if (isPk) TexDot((int)(x0 + 14), (int)(y0 + ch2 - 7), 7, BLACK);
                 if (gs.confirmed && offerOwner[i] >= 2) {
                     Color oc = offerOwner[i] == 2 ? RED : (offerOwner[i] == 3 ? VIOLET : (offerOwner[i] == 4 ? SKYBLUE : GRAY));
@@ -1744,22 +1744,22 @@ int main(int argc, char **argv) {
                 float hx = 60;
                 for (size_t i = 0; i < s.size() && hx < 900; i++) {
                     // ST-7: 前面時は牌表記
-                    if (catalogFront) DrawMahjongTile(font, s[i], hx, 546, 44, 68, false);
-                    else DrawChipTile(font, s[i], hx, 546, 44, 68, false);
-                    if (soloD[s[i]]) TexFrame((int)hx - 2, 544, 48, 72, GOLD);
+                    if (catalogFront) DrawMahjongTile(font, s[i], hx, 574, 44, 68, false);
+                    else DrawChipTile(font, s[i], hx, 574, 44, 68, false);
+                    if (soloD[s[i]]) TexFrame((int)hx - 2, 572, 48, 72, GOLD);
                     hx += 47;
                 }
                 float px2 = hx + 14;
                 for (size_t i = 0; i < cand.size() && px2 < W - 60; i++) {
-                    if (catalogFront) DrawMahjongTile(font, cand[i], px2, 546, 44, 68, false);
-                    else DrawChipTile(font, cand[i], px2, 546, 44, 68, false);
-                    TexFrame((int)px2 - 2, 544, 48, 72, GOLD);
+                    if (catalogFront) DrawMahjongTile(font, cand[i], px2, 574, 44, 68, false);
+                    else DrawChipTile(font, cand[i], px2, 574, 44, 68, false);
+                    TexFrame((int)px2 - 2, 572, 48, 72, GOLD);
                     px2 += 47;
                 }
                 if (!gs.confirmed && (int)cand.size() == 1) {
-                    if (catalogFront) DrawMahjongTile(font, gs.offer[gs.cursor], px2, 546, 44, 68, true);
-                    else DrawChipTile(font, gs.offer[gs.cursor], px2, 546, 44, 68, true);
-                    TexFrame((int)px2 - 2, 544, 48, 72, Fade(WHITE, 0.7f));
+                    if (catalogFront) DrawMahjongTile(font, gs.offer[gs.cursor], px2, 574, 44, 68, true);
+                    else DrawChipTile(font, gs.offer[gs.cursor], px2, 574, 44, 68, true);
+                    TexFrame((int)px2 - 2, 572, 48, 72, Fade(WHITE, 0.7f));
                 }
             }
             // GF-1+UI3-1: 陣形帯(501-530)へ進捗3要素。配置変更せず候補牌3行目とパネルの間(開始y505)に2行固定
@@ -1770,12 +1770,12 @@ int main(int argc, char **argv) {
                 char prog[3][128]; DraftProgress(cur, prv, prog);
                 std::string line1 = std::string(prog[0]) + " | " + prog[1];
                 char lb[256]; snprintf(lb, sizeof(lb), "%s | %s", line1.c_str(), prog[2]);
-                jp::TextC(font, line1.c_str(), W / 2, 504, 20, GOLD);
-                jp::TextC(font, prog[2], W / 2, 524, 20, WHITE);
+                jp::TextC(font, line1.c_str(), W / 2, 496, 24, GOLD);
+                jp::TextC(font, prog[2], W / 2, 524, 24, WHITE);
                 (void)lb;
-                if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 535, 18, RED); }
-                else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 535, 18, GOLD);
-                else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 535, 18, GOLD);
+                if (warnOn) { char wb[64]; snprintf(wb, sizeof(wb), "警告:指令%d枚目 敵旗艦集積中", bc + 1); jp::TextC(font, wb, W / 2, 552, 22, RED); }
+                else if (uraOn) jp::TextC(font, TextFormat("(%s)", cur.ura.c_str()), W / 2, 552, 22, GOLD);
+                else if (cur.name != prv.name) jp::TextC(font, TextFormat("%s -> %s", cur.name.c_str(), prv.name.c_str()), W / 2, 552, 22, GOLD);
             }
             // ST-7: 前面モード時は裏役名（タンヤオ等）をそのまま出す。クリア後アンロック維持
             // U: 警告1行。2周目以降(gs.draftIdx>=3)で敵指令集積を警告。数字スコア・陣形名は出さない
@@ -1786,11 +1786,11 @@ int main(int argc, char **argv) {
             if (!gs.confirmed) {
                 if (!btnShow) {
                     const char *dots = gs.pickCount == 0 ? "o o" : (gs.pickCount == 1 ? "● o" : "● ●");
-                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, gs.offer).c_str()), W / 2, 657, 18, GOLD);
+                    jp::TextC(font, TextFormat("%s  %s", dots, HintOneLine(gs.myTiles, gs.offer).c_str()), W / 2, 657, 22, GOLD);
                 }
             } else {
                 TexSolid(W / 2 - 110, 660, 220, 30, {0, 0, 0, 160}); // QC-C1: band moved 7px below guide-band top (653) to clear gold line y=650/gap; guide row y=682 untouched
-                jp::TextC(font, TextFormat("補給 -%d", lastDrain + lastExtra), W / 2, 664, 20, YELLOW);
+                jp::TextC(font, TextFormat("補給 -%d", lastDrain + lastExtra), W / 2, 662, 24, YELLOW);
             }
             // 修正(確定ボタン): 通常プレイのみ。shot/autoでは出さない（撮影構図を変えない）
             // 矩形は入力側と同一: x=W/2-110, y=656, w=220, h=44（ガイドレーン帯653-720の内側）
@@ -1798,13 +1798,13 @@ int main(int argc, char **argv) {
                 float bx = (float)W / 2 - 110, by = 656;
                 TexSolid((int)bx, (int)by, 220, 44, {50, 45, 20, 235});
                 TexFrame((int)bx, (int)by, 220, 44, GOLD);
-                jp::TextC(font, "確定", W / 2, by + 6, 20, GOLD);
-                jp::TextC(font, "2枚選択済み", W / 2, by + 28, 16, WHITE);
+                jp::TextC(font, "確定", W / 2, by + 4, 24, GOLD);
+                jp::TextC(font, "2枚選択済み", W / 2, by + 28, 20, WHITE);
             }
             if (!btnShow) {
-                if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定"), W / 2, 682, 20, GOLD);
-                else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（残り%d）", skillFull), W / 2, 682, 20, WHITE);
-                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（なし）", W / 2, 682, 20, WHITE);
+                if (gs.pickCount >= 2 && !gs.confirmed) jp::TextC(font, TextFormat("2枚選択済み: 決定で確定"), W / 2, 686, 24, GOLD);
+                else if (skillFull > 0) jp::TextC(font, TextFormat("←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（残り%d）", skillFull), W / 2, 686, 24, WHITE);
+                else jp::TextC(font, "←→↑↓/十字・スティック: 移動 | A/Z・決定: 選択・確定・解除 | B/X/Esc: 全体リロード（なし）", W / 2, 686, 22, WHITE);
             }
         }
 
@@ -1814,11 +1814,11 @@ int main(int argc, char **argv) {
             // UI3-2: 見出し4行は帯(93-186)内に固定間隔28pxで収める
             jp::TextC(font, "最終手作り:不要な1枚を捨てろ", W / 2, 100, 24, GOLD);
             FormResult cur = EvalForm(gs.myTiles);
-            jp::TextC(font, cur.name.c_str(), W / 2, 128, 20, LIGHTGRAY);
+            jp::TextC(font, cur.name.c_str(), W / 2, 130, 22, LIGHTGRAY);
             // MJ-1: 待ち表示（捨て後の狙いを1行で）。判定不変・数字なし
             {
                 const char *waitMsg = (cur.role != 0) ? TextFormat("完成まであと1種: %s", cur.name.c_str()) : "待ち:中堅集結狙い（真ん中集め）";
-                jp::TextC(font, waitMsg, W / 2, 154, 18, GOLD);
+                jp::TextC(font, waitMsg, W / 2, 160, 22, GOLD);
             }
             // MJ-4: カーソル位置の捨て候補を捨てた時の残り13枚形と次の狙いを1行表示
             {
@@ -1829,7 +1829,7 @@ int main(int argc, char **argv) {
                     std::vector<int> after13 = (ok2 >= 0) ? HandAfterDiscard(gs.myTiles, ok2) : gs.myTiles;
                     FormResult after = EvalForm(after13);
                     const char* next = (after.role != 0) ? "完成狙い" : ((after.mentsu >= 3 || after.pairs >= 1) ? "中堅集結狙い" : "面子づくり");
-                    jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 176, 16, YELLOW);
+                    jp::TextC(font, TextFormat("捨てると: %s  次: %s", after.name.c_str(), next), W / 2, 188, 20, YELLOW);
                 }
             }
             {
@@ -1844,12 +1844,12 @@ int main(int argc, char **argv) {
                     if (soloX[sTiles[i]]) TexFrame((int)x0 - 2, (int)y0 - 2, (int)cw2 + 4, (int)ch2 + 4, Color{255, 180, 0, 220});
                     if (i == gs.discardCursor) TexFrame((int)x0 - 3, (int)y0 - 3, (int)cw2 + 6, (int)ch2 + 6, GOLD);
                     // UI3-2: カーソル牌の外側(上)へ「決定で捨てる」。牌上には被せない
-                    if (i == gs.discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 18, 16, GOLD);
+                    if (i == gs.discardCursor) jp::Text(font, "←決定で捨てる", (int)x0 + 2, (int)y0 - 20, 20, GOLD);
                 }
             }
             // UI3-2: 旧プロンプト(y=560)を廃止し下部ガイドレーン(651-720)へ常時表示
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
-            jp::TextC(font, "←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）", W / 2, 680, 20, WHITE);
+            jp::TextC(font, "←→/十字・スティック: 移動 | A/Z・決定: 捨てる | B/X: なし（戻る操作なし）", W / 2, 684, 24, WHITE);
         }
 
 
@@ -1873,7 +1873,7 @@ int main(int argc, char **argv) {
             TexSolid(0, 437, W, 3, GOLD);
             if (useJsonDebrief && debScene) {
                 DramaDrawChars(*debScene, true, texRina, hasRina, texRinaSmile, hasRinaSmile, texRinaAngry, hasRinaAngry, texRinaSad, hasRinaSad, texRival, hasRival, texRivalAngry, hasRivalAngry, texRinaSerious, hasRinaSerious, texRivalSmile, hasRivalSmile);
-                DramaDrawLines(*debScene, font, W / 2, 212, 34);
+                DramaDrawLines(*debScene, font, W / 2, 212, 40);
             } else {
             Texture2D debFace = texRina; bool hDeb = hasRina;
             if (showWin && hasRinaSmile) { debFace = texRinaSmile; hDeb = true; }
@@ -1881,18 +1881,18 @@ int main(int argc, char **argv) {
             if (hDeb) { float rh = 220; float rw = rh * debFace.width / (float)debFace.height; DrawTexturePro(debFace, {0, 0, (float)debFace.width, (float)debFace.height}, {60, 180, rw, rh}, {0, 0}, 0, WHITE); }
             if (debriefPage == 0) {
                 jp::TextC(font, showWin ? "リナ:「うまくやったね！」" : "リナ:「次は陣形を整えて出直しだよ」", W / 2, 260, 26, GOLD);
-                jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 320, 20, WHITE);
-                if (!showWin && battleResult == 2) { TexSolid(W / 2 - 170, 344, 340, 32, {0, 0, 0, 150}); jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 350, 20, LIGHTGRAY); } // GF-5/QC-C2: band only when line drawn: ボス役完成敗北のみ構造1行
+                jp::TextC(font, showWin ? myForm.name.c_str() : TextFormat("敗因:%s", LoseReason(myForm, bossForm)), W / 2, 314, 24, WHITE);
+                if (!showWin && battleResult == 2) { TexSolid(W / 2 - 170, 342, 340, 38, {0, 0, 0, 150}); jp::TextC(font, LoseReflect(myForm, bossForm), W / 2, 348, 24, LIGHTGRAY); } // GF-5/QC-C2: band only when line drawn: ボス役完成敗北のみ構造1行
             } else {
                 jp::TextC(font, gs.stageNo >= 3 ? "作戦終了：次は帰投だよ" : "次の海域へ進むよ", W / 2, 260, 26, WHITE);
-                TexSolid(W / 2 - 80, 316, 160, 28, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY supply line
-                jp::TextC(font, TextFormat("補給 %d", gs.hp), W / 2, 320, 20, LIGHTGRAY);
+                TexSolid(W / 2 - 80, 314, 160, 38, {0, 0, 0, 150}); // QC-C2: band behind LIGHTGRAY supply line
+                jp::TextC(font, TextFormat("補給 %d", gs.hp), W / 2, 318, 24, LIGHTGRAY);
             }
             }
             // UI3-3: ページ番号と決定行を帯線(y=437)の外、下部ガイドレーンへ統一
             TexSolid(0, 653, W, 67, {0, 0, 0, 160});
-            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 660, 20, WHITE);
-            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 684, 20, GREEN);
+            jp::TextC(font, TextFormat("(%d/%d)", debriefPage + 1, debPagesDraw), W / 2, 656, 24, WHITE);
+            jp::TextC(font, "A/Z・決定: 次へ", W / 2, 692, 24, GREEN);
         }
 
         if (gs.st == ST_ENDING) {
@@ -1910,29 +1910,29 @@ int main(int argc, char **argv) {
                 jp::TextC(font, endRank, W / 2, 240, 56, GOLD);
                 jp::TextC(font, myForm.name.c_str(), W / 2, 320, 40, YELLOW);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-                TexSolid(W / 2 - 260, 386, 520, 56, {0, 0, 0, 150});
-                jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 390, 20, WHITE);
+                TexSolid(W / 2 - 260, 382, 520, 64, {0, 0, 0, 150});
+                jp::TextC(font, TextFormat("通算: %s", myForm.name.c_str()), W / 2, 388, 24, WHITE);
                 // H: ENDING通算1行。図鑑の答え合わせは1行のみ
-                if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 412, 20, GOLD);
-                else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 412, 20, WHITE);
-                { int pop = 0, mm = discoveredMask; while (mm) { pop += mm & 1; mm >>= 1; } jp::TextC(font, TextFormat("図鑑 %d/11", pop), W / 2, 458, 18, GOLD); }
-                if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 436, 22, SKYBLUE);
+                if (catalogFront) jp::TextC(font, TextFormat("図鑑記録: %s", myForm.name.c_str()), W / 2, 416, 24, GOLD);
+                else jp::TextC(font, "図鑑記録:チップで記録ずみ", W / 2, 416, 24, WHITE);
+                { int pop = 0, mm = discoveredMask; while (mm) { pop += mm & 1; mm >>= 1; } jp::TextC(font, TextFormat("図鑑 %d/11", pop), W / 2, 452, 22, GOLD); }
+                if (allyHelp) jp::TextC(font, "友軍との連携が勝利を呼んだ", W / 2, 478, 22, SKYBLUE);
             } else {
                 jp::TextC(font, "作戦失敗…", W / 2, 240, 56, {255, 120, 120, 255});
                 jp::TextC(font, bossForm.name.c_str(), W / 2, 320, 40, RED);
                 // 数字は出さない (絵表示ルール: 陣形名1行だけ)
-                jp::TextC(font, TextFormat("補給 %d で帰還", gs.hp), W / 2, 420, 22, LIGHTGRAY);
+                jp::TextC(font, TextFormat("補給 %d で帰還", gs.hp), W / 2, 420, 24, LIGHTGRAY);
             }
-            if (gs.stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 470, 22, WHITE);
+            if (gs.stateT > 1.0f) jp::TextC(font, shotMode ? "自動で終了…" : "決定でタイトルへ", W / 2, 506, 22, WHITE);
         }
         if (gs.st == ST_GAMEOVER) {
             TexSolid(0, 0, W, H, {20, 0, 0, 200});
             const char* goMsg = (gameOverReason==1) ? "被弾撃墜…作戦中止" : (gameOverReason==3) ? "ボス必殺技…作戦中止" : "補給切れ…作戦中止";
             jp::TextC(font, goMsg, W / 2, 240, 56, RED);
-            jp::TextC(font, "決定で再出撃", W / 2, 380, 24, GRAY);
+            jp::TextC(font, "決定で再出撃", W / 2, 380, 24, WHITE);
         }
 
-        if (gs.paused) { TexSolid(0, 0, W, H, {0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); jp::TextC(font, "P / START: 再開", W / 2, 390, 20, LIGHTGRAY); }
+        if (gs.paused) { TexSolid(0, 0, W, H, {0, 0, 0, 140}); jp::TextC(font, "一時停止中", W / 2, 330, 48, WHITE); jp::TextC(font, "P / START: 再開", W / 2, 390, 24, LIGHTGRAY); }
         if (hasVignette) DrawTexture(texVignette, 0, 0, WHITE);
         // P0 outfit: SHOT footer OFF
         ScreenEndDraw();
