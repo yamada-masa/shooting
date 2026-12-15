@@ -58,7 +58,7 @@
       ],
       "lines": [
         { "type": "narration", "text": "君は数字を奪い返し、陣形で双子の手を窒息させにかかる。", "wait": 0.6 },
-        { "type": "narration", "text": "だが五回目のドラフトの直前、警告が響いた。", "wait": 0.6 },
+        { "type": "narration", "text": "だが五回目の選び直しの直前、警告が響いた。", "wait": 0.6 },
         { "type": "narration", "text": "双子管制AIが三核連結陣を完成させた。", "wait": 0.6 }
       ]
     },
@@ -79,7 +79,7 @@
         { "type": "narration", "text": "前に出れば撃ち抜かれ、下がれば囲まれる。絶望的な火力だった。", "wait": 0.6 },
         { "type": "narration", "text": "誰もが負けを覚悟した、その時だった。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "十三の孤立、一つの帰結。見てな", "wait": 1.0 },
-        { "type": "narration", "text": "リナの声が静かに響き、彼女の手札は天元一撃陣へ変わっていった。", "wait": 0.6 }
+        { "type": "narration", "text": "リナの声が静かに響き、彼女の編隊は孤立の一撃へ変わっていった。", "wait": 0.6 }
       ]
     },
     {
@@ -95,7 +95,7 @@
         { "id": "rival", "expr": "normal", "pos": "right" }
       ],
       "lines": [
-        { "type": "narration", "text": "十三種の孤立した数字が一つの帰結へ収束した。これがリナの天元一撃陣だ。", "wait": 0.6 },
+        { "type": "narration", "text": "十三種の孤立した数字が一つの帰結へ収束した。これがリナの孤立の一撃だ。", "wait": 0.6 },
         { "type": "narration", "text": "閃光が裏ボスごと戦域を薙ぎ払った。終わったと思われた戦線が静かにひっくり返った。", "wait": 0.6 },
         { "type": "speech", "speaker": "リナ", "text": "うまくやったね！", "wait": 1.0 }
       ]
@@ -113,7 +113,7 @@
       ],
       "lines": [
         { "type": "narration", "text": "君は息を呑んだ。かつて同じ戦法で仲間を失ったリナは、今度こそ数字の駆け引きで勝たせると誓っている。", "wait": 0.6 },
-        { "type": "narration", "text": "牌は再びリセットされ、残るは虚空コアのみとなった。", "wait": 0.6 }
+        { "type": "narration", "text": "チップは再びリセットされ、残るは虚空コアのみとなった。", "wait": 0.6 }
       ]
     }
   ]

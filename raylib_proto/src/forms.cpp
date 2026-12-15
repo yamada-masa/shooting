@@ -56,24 +56,24 @@ const char *LoseReason(const FormResult &mine, const FormResult &boss) {
     if (aDone && bDone) {
         if (mine.score == boss.score) return "同格";
         // 点数の内訳差で主因を1語に
-        if (mine.mentsu != boss.mentsu) return "面子差";
-        if (mine.pairs != boss.pairs) return "対子差";
+        if (mine.mentsu != boss.mentsu) return "連鎖差";
+        if (mine.pairs != boss.pairs) return "核差";
         if (mine.tanyao != boss.tanyao) return "中堅差";
         return "格差";
     }
-    if (mine.mentsu != boss.mentsu) return "面子差";
-    if (mine.pairs != boss.pairs) return "対子差";
+    if (mine.mentsu != boss.mentsu) return "連鎖差";
+    if (mine.pairs != boss.pairs) return "核差";
     if (mine.tanyao != boss.tanyao) return "中堅差";
     return "同格";
 }
 // GF-5: 敗北の振り返り1行（数値は出さない）。差分から「○○まであと1つ」形を返す
 const char *LoseReflect(const FormResult &mine, const FormResult &boss) {
-    if (mine.mentsu < boss.mentsu) return "連鎖連結まであと面子1";
-    if (mine.pairs < boss.pairs) return "あと対子1";
+    if (mine.mentsu < boss.mentsu) return "連鎖連結まであと1つ";
+    if (mine.pairs < boss.pairs) return "あと核1つ";
     if (!mine.tanyao && boss.tanyao) return "あと中堅1";
     if (mine.mentsu == boss.mentsu && mine.pairs == boss.pairs && mine.tanyao == boss.tanyao) return "同格：あと一手届かず";
-    if (mine.mentsu != boss.mentsu) return "連鎖連結まであと面子1";
-    if (mine.pairs != boss.pairs) return "あと対子1";
+    if (mine.mentsu != boss.mentsu) return "連鎖連結まであと1つ";
+    if (mine.pairs != boss.pairs) return "あと核1つ";
     return "同格：あと一手届かず";
 }
 int CompareForm(const FormResult &a, const FormResult &b) {
@@ -375,14 +375,14 @@ bool SoloGroups(const std::vector<int> &hand, bool solo[34]) {
 void DraftProgress(const FormResult &cur, const FormResult &prv, char out3[3][128]) {
     const char *curName = (cur.role != 0) ? cur.name.c_str() : "散開陣形";
     snprintf(out3[0], 128, "現在:%s", curName);
-    snprintf(out3[1], 128, "面子%d・対子%d", cur.mentsu, cur.pairs);
+    snprintf(out3[1], 128, "連鎖%d・核%d", cur.mentsu, cur.pairs);
     if (cur.role == 5) snprintf(out3[2], 128, "次目標:完成維持");
-    else if (cur.kokProgress >= 11 && !cur.kokPair) snprintf(out3[2], 128, "天元一撃まであと対子");
-    else if (cur.kokProgress >= 11 && cur.kokPair) snprintf(out3[2], 128, "天元一撃まであと種");
+    else if (cur.kokProgress >= 11 && !cur.kokPair) snprintf(out3[2], 128, "孤立の一撃まであと核");
+    else if (cur.kokProgress >= 11 && cur.kokPair) snprintf(out3[2], 128, "孤立の一撃まであと少し");
     else if (cur.role >= 1 && cur.role < 3 && !cur.tanyao) snprintf(out3[2], 128, "次目標:完全連動まであと中堅");
-    else if (cur.role >= 1 && cur.role < 3) snprintf(out3[2], 128, "次目標:完全連動まであと面子");
+    else if (cur.role >= 1 && cur.role < 3) snprintf(out3[2], 128, "次目標:完全連動まであと連鎖");
     else if (prv.role > cur.role) snprintf(out3[2], 128, "あと2枚で%s", prv.name.c_str());
-    else if (cur.mentsu < 4) snprintf(out3[2], 128, "次目標:%sまであと面子", cur.role >= 2 ? "完全連動" : (cur.role >= 1 ? "連鎖連結" : "中堅集結"));
-    else if (cur.pairs < 1) snprintf(out3[2], 128, "次目標:連鎖連結まであと対子");
+    else if (cur.mentsu < 4) snprintf(out3[2], 128, "次目標:%sまであと連鎖", cur.role >= 2 ? "完全連動" : (cur.role >= 1 ? "連鎖連結" : "中堅集結"));
+    else if (cur.pairs < 1) snprintf(out3[2], 128, "次目標:連鎖連結まであと核");
     else snprintf(out3[2], 128, "次目標:完成形維持");
 }
